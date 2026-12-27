@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wHD/toWIGf7jGkWvSSYwCbBccPjkV2pQQsXlFrNzx70=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Hausplaner 3D</title>
+<link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:Archivo;font-weight:400;src:url(vendor/fonts/archivo-400.woff2) format("woff2")}
+@font-face{font-family:Archivo;font-weight:500 600;src:url(vendor/fonts/archivo-600.woff2) format("woff2")}
+@font-face{font-family:Archivo;font-weight:700;src:url(vendor/fonts/archivo-700.woff2) format("woff2")}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#11161c);--ink:light-dark(#13202c,#e7edf3);--mute:light-dark(#5a6774,#9aa7b4);--line:light-dark(#d8dee4,#2a333d);--panel:light-dark(#f2f5f8,#18202a);--bp:#143a6b;--bp2:#0e2a4f;--acc:#ff5a1f;--sky:light-dark(#d7e6f2,#1a2633)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{line-height:1.1;margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{background:var(--bp);color:#fff;display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px 16px;position:sticky;top:0;z-index:20}
+header h1{font-size:22px;font-weight:700;letter-spacing:-.01em}
+header small{display:block;font-size:13px;opacity:.8;font-weight:400}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;background:var(--bp2);padding:4px;border-radius:10px}
+.tabs button{border:0;background:none;color:#cfe0f5;padding:8px 14px;border-radius:7px;min-height:40px;font-weight:600}
+.tabs button[aria-pressed=true]{background:#fff;color:var(--bp)}
+.hd-act{margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap}
+.hd-act button{background:none;border:1px solid #ffffff55;color:#fff;border-radius:8px;padding:8px 12px;min-height:40px;font-weight:600}
+.hd-act button.pri{background:var(--acc);border-color:var(--acc)}
+
+.app{display:grid;grid-template-columns:minmax(0,1fr) 380px;align-items:start}
+@media(max-width:1000px){.app{grid-template-columns:minmax(0,1fr)}}
+#view{position:relative;isolation:isolate;height:min(68vh,760px);min-height:400px;background:var(--sky);overflow:hidden;touch-action:none}
+#view canvas{display:block}
+.ov{position:absolute;display:flex;flex-wrap:wrap;gap:6px;z-index:3}
+.ov.tl{top:10px;left:10px}.ov.tr{top:10px;right:10px;justify-content:flex-end}.ov.bl{bottom:10px;left:10px;right:10px}
+.ov.tc{top:56px;left:10px}
+.chip{border:1px solid #0002;background:light-dark(#ffffffe6,#141b23e6);border-radius:20px;padding:6px 12px;min-height:36px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
+.chip[aria-pressed=false]{opacity:.45}
+.chip i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.chip.sel{background:var(--bp);color:#fff}
+.tool{border-radius:8px}
+.tool.sel{background:var(--acc);color:#fff;border-color:var(--acc)}
+#hint{position:absolute;right:10px;bottom:56px;font-size:13px;background:light-dark(#ffffffd9,#141b23d9);padding:5px 10px;border-radius:6px;z-index:3;max-width:60%}
+.lbl{font:600 12px/1.2 Archivo,sans-serif;color:#13202c;background:#ffffffe8;border-left:3px solid var(--c,#143a6b);padding:3px 6px;border-radius:3px;white-space:nowrap;pointer-events:none}
+.lbl.room{background:#ffffffcc;border:0;text-align:center}
+.lbl.room span{display:block;font-weight:400;font-size:12px;color:#5a6774}
+.lbl.main{background:#13202ce0;color:#fff}
+#walk{position:absolute;right:10px;bottom:96px;display:none;grid-template-columns:repeat(3,44px);gap:4px;z-index:3}
+#walk button{height:44px;border-radius:8px;border:1px solid #0002;background:light-dark(#fff,#1c242d);font-weight:700}
+
+.sec{padding:18px 16px 8px;border-top:1px solid var(--line)}
+.sec h2{font-size:24px;font-weight:700;letter-spacing:-.01em}
+.sec .sub{color:var(--mute);margin:4px 0 12px;font-size:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-bottom:10px}
+.ctl label{display:flex;gap:8px;align-items:center;font-size:14px}
+.ctl input[type=range]{width:min(320px,60vw);accent-color:var(--acc)}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 12px;min-height:40px;font-weight:600}
+.btn.pri{background:var(--bp);color:#fff;border-color:var(--bp)}
+.btn.warn{color:#b3261e}
+select,input[type=number],input[type=text],input[type=date],textarea{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:6px 8px;font-size:15px;min-height:38px}
+#secWrap{background:#fff;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+#sec{display:block;width:100%;height:auto}
+#sec text{font-family:Archivo,sans-serif}
+#secLeg{list-style:none;padding:0;margin:12px 0 0;display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px 16px;font-size:14px}
+#secLeg li{display:flex;gap:8px;align-items:center}
+#secLeg b{flex:none;width:22px;height:22px;border-radius:50%;border:2px solid;display:grid;place-items:center;font-size:12px}
+
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:start;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n{text-align:end;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-inline-end:6px}
+#checks{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:6px}
+#checks li{padding:8px 12px;border-radius:6px;background:var(--panel);border-left:4px solid #2e9e4f;font-size:14px}
+#checks li.warn{border-color:var(--acc)}
+#checks li.info{border-color:#1f6fd1}
+.note{font-size:13px;color:var(--mute);margin:12px 0 20px}
+
+aside{border-inline-start:1px solid var(--line);background:var(--panel)}
+@media(max-width:1000px){aside{border:0;border-top:1px solid var(--line)}}
+aside details{border-bottom:1px solid var(--line)}
+aside summary{padding:14px 16px;font-weight:700;font-size:17px;cursor:pointer;min-height:44px}
+.pb{padding:0 16px 16px;display:grid;gap:10px}
+.g2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px}
+.f{display:grid;gap:3px;font-size:13px;color:var(--mute)}
+.f input,.f select,.f textarea{color:var(--ink);width:100%}
+.ck{display:flex;gap:8px;align-items:center;font-size:14px;min-height:38px}
+.ftabs{display:flex;gap:4px;flex-wrap:wrap}
+.ftabs button{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:6px 12px;min-height:38px;font-weight:600}
+.ftabs button[aria-pressed=true]{background:var(--bp);color:#fff;border-color:var(--bp)}
+.room{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;display:grid;gap:6px}
+.room.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.room .top{display:flex;gap:6px}
+.room .top input{flex:1}
+.g4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.g4 input{width:100%;padding:4px 6px}
+.room small{color:var(--mute)}
+.room .ph{border:0;background:none;color:var(--bp);font-weight:600;padding:0;text-align:start;text-decoration:underline}
+.x{border:1px solid var(--line);background:none;border-radius:6px;width:38px}
+textarea{width:100%;min-height:80px}
+.h3{font-size:13px;font-weight:700;color:var(--ink);margin-top:4px}
+
+.dz{border:2px dashed var(--bp);border-radius:10px;padding:16px;text-align:center;background:var(--bg);display:grid;gap:8px;justify-items:center}
+.dz b{font-size:16px}
+.dz span{font-size:13px;color:var(--mute)}
+.ul{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;display:grid;gap:6px}
+.ul .top{display:flex;gap:8px;align-items:center}
+.ul img{width:56px;height:42px;object-fit:cover;border-radius:4px;border:1px solid var(--line);flex:none}
+.ul .nm{flex:1;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ul input[type=range]{width:100%;accent-color:var(--acc)}
+.gal{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.gal button{border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:0;overflow:hidden;display:grid;text-align:start}
+.gal img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.gal span{font-size:12px;padding:3px 5px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+#drop{position:fixed;inset:0;z-index:50;background:#143a6be0;color:#fff;display:none;place-items:center;text-align:center;font-size:22px;font-weight:700;pointer-events:none}
+#drop.on{display:grid}
+#drop span{display:block;font-size:15px;font-weight:400;opacity:.85;margin-top:8px}
+dialog{border:0;border-radius:12px;padding:0;max-width:min(680px,94vw);width:100%;background:var(--bg);color:var(--ink);box-shadow:0 20px 60px #0006}
+dialog.big{max-width:min(1100px,96vw)}
+dialog::backdrop{background:#0b1626a0}
+dialog form{padding:18px;display:grid;gap:12px}
+dialog h3{font-size:20px}
+dialog menu{display:flex;gap:8px;justify-content:flex-end;padding:0;margin:0;flex-wrap:wrap}
+dialog .db{display:grid;gap:10px;max-height:70vh;overflow:auto}
+dialog .opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:14px}
+dialog .opt:has(input:checked){border-color:var(--acc);background:var(--panel)}
+dialog .lb{width:100%;max-height:60vh;object-fit:contain;background:#000;border-radius:6px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#13202c;color:#fff;padding:10px 16px;border-radius:8px;z-index:60;font-size:14px;display:none;max-width:90vw}
+</style>
+</head>
+<body>
+<header>
+  <h1>Hausplaner 3D<small id="pname">Haus · Grundstück · Räume · Hausanschlüsse</small></h1>
+  <nav class="tabs" id="modes">
+    <button data-mode="aussen" aria-pressed="true">Außen</button>
+    <button data-mode="innen">Innen</button>
+    <button data-mode="grundriss">Grundriss</button>
+    <button data-mode="schnitt">Schnitt</button>
+    <button data-mode="begehen">Rundgang</button>
+  </nav>
+  <div class="hd-act">
+    <button id="bImport" class="pri" title="Pläne, Bilder, Fotos oder CSV importieren (Strg+I)">Importieren</button>
+    <button id="bOpen" title="Projekt öffnen (Strg+O)">Öffnen</button>
+    <button id="bSave" title="Projekt speichern (Strg+S)">Speichern</button>
+    <button id="undo" title="Rückgängig (Strg+Z)">Rückgängig</button>
+  </div>
+</header>
+
+<div class="app">
+<main>
+<section id="view">
+  <div class="ov tl" id="floors"></div>
+  <div class="ov tc" id="tools"></div>
+  <div class="ov tr">
+    <button class="chip" id="tLabels" aria-pressed="true">Beschriftungen</button>
+    <button class="chip" id="tSoil" aria-pressed="false">Erdreich transparent</button>
+  </div>
+  <div class="ov bl" id="layers"></div>
+  <div id="hint"></div>
+  <div id="walk"><span></span><button data-k="f">↑</button><span></span><button data-k="l">←</button><button data-k="b">↓</button><button data-k="r">→</button></div>
+</section>
+
+<section class="sec" id="schnitt">
+  <h2 id="secTitle">Schnitt A–A</h2>
+  <p class="sub">Senkrechter Schnitt mit Bauteilen, Erdreich, Versorgungsleitungen in der Straße und Hausanschlüssen. Leitungen nahe der Schnittebene werden projiziert, gekreuzte als Punkt gezeigt.</p>
+  <div class="ctl">
+    <label>Richtung <select id="axis"><option value="x">Quer zur Straße (A–A)</option><option value="z">Parallel zur Straße (B–B)</option></select></label>
+    <label>Lage <input type="range" id="secS" step="0.05"> <b id="secVal"></b></label>
+    <button class="btn" id="secHA">Durch Hausanschluss</button>
+    <label><input type="checkbox" id="secDetail" checked> Ausschnitt Haus</label>
+    <button class="btn" id="secSvg">Als SVG exportieren</button>
+  </div>
+  <div id="secWrap"><svg id="sec" xmlns="http://www.w3.org/2000/svg"></svg></div>
+  <ol id="secLeg"></ol>
+</section>
+
+<section class="sec" id="liste">
+  <h2>Leitungsliste und Prüfung</h2>
+  <p class="sub">Längen aus dem Modell, Lage und Material als übliche Richtwerte.</p>
+  <div class="scroll"><table><thead><tr><th>Medium</th><th>Bereich</th><th>Länge</th><th>Lage</th><th>Material / Nennweite</th></tr></thead><tbody id="ltab"></tbody></table></div>
+  <ul id="checks"></ul>
+  <p class="note">Richtwerte nach gängiger Praxis (u. a. DIN 1998, DIN 18012, DIN 1986-100). Ersetzt keine Fachplanung; Tiefen, Trassen und Einführung immer mit Versorger und Kommune abstimmen.</p>
+</section>
+</main>
+
+<aside id="side">
+  <details open id="dPlans"><summary>Pläne und Fotos</summary><div class="pb">
+    <div class="dz" id="dz"><b>Dateien hierher ziehen</b><span>PDF- oder Bildpläne als maßstäbliche Unterlage, Fotos von Räumen und Anschlüssen, Raumlisten als CSV, Projekte (.hausplan). Bilder auch mit Strg+V einfügen.</span><button class="btn pri" id="bImport2">Dateien auswählen</button></div>
+    <div id="pUnder"></div>
+    <div id="pPhotos"></div>
+  </div></details>
+  <details open><summary>Grundstück und Haus</summary><div class="pb" id="pHaus"></div></details>
+  <details open id="dRooms"><summary>Räume</summary><div class="pb" id="pRooms"></div></details>
+  <details><summary>Anschlüsse und Technik</summary><div class="pb" id="pConn"></div></details>
+  <details><summary>Projekt und Export</summary><div class="pb" id="pData"></div></details>
+</aside>
+</div>
+
+<input type="file" id="fileIn" multiple hidden accept=".pdf,image/*,.csv,.txt,.json,.hausplan">
+<input type="file" id="projIn" hidden accept=".hausplan,.json">
+<div id="drop">Loslassen zum Importieren<span>Pläne (PDF, Bild) · Fotos · Raumliste (CSV) · Projekt (.hausplan)</span></div>
+<dialog id="dlg"></dialog>
+<div id="toast" role="status"></div>
+
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/controls/OrbitControls.js":"./vendor/three/OrbitControls.js","three/addons/renderers/CSS2DRenderer.js":"./vendor/three/CSS2DRenderer.js"}}</script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

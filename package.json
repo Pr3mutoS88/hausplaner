@@ -1,0 +1,95 @@
+{
+  "name": "hausplaner",
+  "productName": "Hausplaner 3D",
+  "version": "1.0.0",
+  "description": "3D-Planer für Haus, Grundstück und Räume mit Schnitten und Hausanschlüssen (Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser, Heizung).",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": {
+    "name": "Maximilian Baumbach",
+    "email": "Pr3mutoS88@users.noreply.github.com"
+  },
+  "homepage": "https://pr3mutos88.github.io/hausplaner/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Pr3mutoS88/hausplaner.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Pr3mutoS88/hausplaner/issues"
+  },
+  "main": "src/main.js",
+  "desktopName": "hausplaner.desktop",
+  "scripts": {
+    "start": "electron .",
+    "postinstall": "node scripts/vendor.mjs",
+    "vendor": "node scripts/vendor.mjs",
+    "notices": "node scripts/notices.mjs && node scripts/vendor.mjs",
+    "check": "node scripts/check.mjs",
+    "dist": "npm run notices && npm run check && electron-builder --linux AppImage deb --publish never && node scripts/checksums.mjs"
+  },
+  "devDependencies": {
+    "@fontsource/archivo": "5.3.1",
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0",
+    "pdfjs-dist": "6.5.438",
+    "three": "0.160.0"
+  },
+  "build": {
+    "appId": "io.github.hausplaner",
+    "productName": "Hausplaner 3D",
+    "files": [
+      "src/**",
+      "app/**",
+      "package.json"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "fileAssociations": [
+      {
+        "ext": "hausplan",
+        "name": "Hausplaner-Projekt",
+        "mimeType": "application/x-hausplan"
+      }
+    ],
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Graphics",
+      "icon": "build/icon.png",
+      "synopsis": "3D-Haus- und Grundstücksplaner mit Leitungsschnitten",
+      "executableName": "hausplaner",
+      "artifactName": "hausplaner-${arch}.${ext}",
+      "mimeTypes": [
+        "application/x-hausplan"
+      ],
+      "maintainer": "Maximilian Baumbach <Pr3mutoS88@users.noreply.github.com>",
+      "syncDesktopName": true,
+      "vendor": "Maximilian Baumbach"
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0",
+        "libnss3",
+        "libxss1",
+        "libasound2 | libasound2t64"
+      ],
+      "packageName": "hausplaner"
+    },
+    "extraFiles": [
+      {
+        "from": "THIRD-PARTY-NOTICES.md",
+        "to": "THIRD-PARTY-NOTICES.md"
+      }
+    ],
+    "copyright": "© 2026 Maximilian Baumbach · Alle Rechte vorbehalten.",
+    "electronLanguages": [
+      "de",
+      "en-US"
+    ],
+    "publish": null
+  }
+}

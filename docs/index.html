@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Hausplaner 3D – Haus, Grundstück und Hausanschlüsse in 3D planen</title>
+<meta name="description" content="Haus, Grundstück und Räume in 3D planen – mit Schnitten durch alle Hausanschlüsse: Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser und Heizung. PDF-Pläne einlegen, Räume nachzeichnen, Fotos zuordnen. Lokal und offline unter Linux.">
+<meta property="og:title" content="Hausplaner 3D">
+<meta property="og:description" content="Haus planen bis in die Leitung: 3D-Modell, Schnitte durch alle Hausanschlüsse, PDF-Pläne als Unterlage – lokal unter Linux.">
+<meta property="og:image" content="https://pr3mutos88.github.io/hausplaner/bilder/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="https://pr3mutos88.github.io/hausplaner/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.svg">
+<style>
+  :root {
+    --bg: #12161c; --bg2: #181e26; --card: #1f2630; --line: #2d3643;
+    --fg: #eef2f6; --muted: #bcc6d1; --dim: #8b96a3; --accent: #ff6a2b; --blue: #5b9be6;
+    --mono: ui-monospace, "DejaVu Sans Mono", "Liberation Mono", monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 17px/1.6 system-ui, "Ubuntu", "Cantarell", "Noto Sans", sans-serif; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 0 20px; }
+  nav.top { position: sticky; top: 0; z-index: 10; background: rgba(18,22,28,.86); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  nav.top .wrap { display: flex; align-items: center; gap: 22px; height: 58px; }
+  nav.top .brand { display: flex; align-items: center; gap: 10px; color: var(--fg); text-decoration: none; font-weight: 700; }
+  nav.top .brand img { width: 28px; height: 28px; }
+  nav.top .links { margin-left: auto; display: flex; gap: 20px; font-size: 15px; }
+  nav.top .links a { color: var(--muted); text-decoration: none; }
+  nav.top .links a:hover { color: var(--fg); }
+  header.hero { background: radial-gradient(circle at 84% 6%, #163a66 0%, rgba(18,22,28,0) 50%), radial-gradient(circle at 8% 92%, #4a1f0c 0%, rgba(18,22,28,0) 44%), var(--bg); padding: 70px 0 48px; }
+  .eyebrow { color: var(--accent); font-weight: 600; letter-spacing: .12em; text-transform: uppercase; font-size: 14px; margin: 0 0 12px; }
+  h1 { font-size: clamp(42px, 7vw, 76px); line-height: 1.03; margin: 0 0 18px; letter-spacing: -0.025em; }
+  h1 span { color: var(--accent); }
+  .lead { font-size: clamp(18px, 2.4vw, 22px); color: var(--muted); max-width: 740px; margin: 0 0 30px; }
+  .buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 44px; }
+  .btn { display: inline-block; padding: 13px 24px; border-radius: 999px; font-weight: 600; text-decoration: none; }
+  .btn.primary { background: var(--accent); color: #1c0d05; }
+  .btn.ghost { border: 1px solid var(--line); color: var(--fg); }
+  .btn:hover { filter: brightness(1.1); }
+  .btn:focus-visible, .copy:focus-visible, nav a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .shot { display: block; width: 100%; height: auto; border-radius: 14px; border: 1px solid var(--line); box-shadow: 0 30px 80px rgba(0,0,0,.55); background: #0d1014; }
+  .caption { color: var(--dim); font-size: 14px; margin: 12px 2px 0; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 44px; }
+  .stat { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; }
+  .stat b { display: block; font-size: clamp(30px, 4vw, 44px); line-height: 1.1; }
+  .stat span { color: var(--muted); font-size: 15px; }
+  section { padding: 76px 0; }
+  section.alt { background: var(--bg2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  h2 { font-size: clamp(28px, 4vw, 42px); line-height: 1.15; margin: 0 0 12px; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 0 0 36px; max-width: 740px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 24px; }
+  .card .ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,106,43,.14); color: var(--accent); margin-bottom: 14px; }
+  .card .ic svg { width: 22px; height: 22px; }
+  .card h3 { margin: 0 0 6px; font-size: 20px; }
+  .card p { margin: 0; color: var(--muted); }
+  .flow { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; counter-reset: st; }
+  .flow div { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+  .flow div::before { counter-increment: st; content: counter(st); display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #1c0d05; font-weight: 700; font-size: 15px; margin-bottom: 10px; }
+  .flow b { display: block; font-size: 18px; margin-bottom: 4px; }
+  .flow span { color: var(--muted); font-size: 15px; }
+  .media { display: flex; flex-wrap: wrap; gap: 8px; margin: 28px 0 0; padding: 0; list-style: none; }
+  .media li { font-size: 14px; font-weight: 600; padding: 6px 13px; border-radius: 999px; background: var(--card); border: 1px solid var(--line); display: flex; align-items: center; gap: 8px; }
+  .media i { width: 11px; height: 11px; border-radius: 50%; }
+  .split { display: grid; grid-template-columns: 5fr 7fr; gap: 52px; align-items: center; }
+  .split.rev { grid-template-columns: 7fr 5fr; }
+  .split.rev > :first-child { order: 2; }
+  .split + .split { margin-top: 84px; }
+  .split ul { margin: 0; padding-left: 20px; color: var(--muted); }
+  .split li { margin-bottom: 7px; }
+  .split li b { color: var(--fg); font-weight: 600; }
+  .tag { display: inline-block; font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
+  .depths { margin-top: 22px; display: grid; gap: 8px; }
+  .depth { display: grid; grid-template-columns: 110px 1fr 64px; gap: 10px; align-items: center; font-size: 14px; color: var(--muted); }
+  .depth i { display: block; height: 10px; border-radius: 6px; }
+  .steps { counter-reset: step; display: grid; gap: 18px; max-width: 880px; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; }
+  .step h3 { margin: 0 0 10px; font-size: 19px; }
+  .step h3::before { counter-increment: step; content: counter(step); display: inline-grid; place-items: center; width: 28px; height: 28px; margin-right: 10px; border-radius: 50%; background: var(--accent); color: #1c0d05; font-size: 15px; }
+  .step p { margin: 0; color: var(--muted); }
+  .code { position: relative; }
+  pre { margin: 0; background: #0b0e12; border: 1px solid var(--line); border-radius: 10px; padding: 16px 104px 16px 18px; max-width: 100%; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  code { font-family: var(--mono); font-size: 14.5px; color: var(--fg); overflow-wrap: anywhere; }
+  p code, li code { background: #0b0e12; border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px; font-size: 14px; }
+  .copy { position: absolute; top: 8px; right: 8px; background: var(--card); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; }
+  .copy:hover { color: var(--fg); }
+  .note { color: var(--dim); font-size: 15px; margin-top: 10px; }
+  .dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; margin-bottom: 30px; }
+  .dl .card { display: flex; flex-direction: column; gap: 12px; }
+  .dl .file { font-family: var(--mono); font-size: 15px; color: var(--fg); overflow-wrap: anywhere; }
+  .dl .meta { color: var(--dim); font-size: 14px; margin: 0; }
+  .dl .btn { align-self: flex-start; }
+  .notice { background: rgba(255,106,43,.08); border: 1px solid rgba(255,106,43,.35); border-radius: 14px; padding: 18px 22px; color: var(--muted); }
+  .notice b { color: var(--fg); }
+  .grid > *, .split > *, .steps > *, .step > *, .flow > *, .dl > * { min-width: 0; }
+  footer { padding: 40px 0 56px; color: var(--dim); font-size: 14px; border-top: 1px solid var(--line); }
+  footer p { margin: 4px 0; }
+  @media (max-width: 900px) {
+    .flow { grid-template-columns: 1fr 1fr; }
+    .split, .split.rev { grid-template-columns: 1fr; gap: 26px; }
+    .split.rev > :first-child { order: 0; }
+    .stats { grid-template-columns: 1fr 1fr; }
+    nav.top .links { display: none; }
+  }
+  @media (max-width: 560px) {
+    .flow { grid-template-columns: 1fr; }
+    header.hero { padding-top: 44px; }
+    pre { padding: 48px 16px 16px; }
+    .dl { grid-template-columns: 1fr; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<nav class="top">
+  <div class="wrap">
+    <a class="brand" href="#"><img src="icon.svg" alt="" width="28" height="28">Hausplaner 3D</a>
+    <div class="links"><a href="#funktionen">Funktionen</a><a href="#highlights">Highlights</a><a href="#ausgaben">Ausgaben</a><a href="#herunterladen">Herunterladen</a><a href="#datenschutz">Datenschutz</a><a href="https://github.com/Pr3mutoS88/hausplaner">GitHub</a></div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Version 1.0.0 · Linux · komplett offline</p>
+    <h1>Haus planen.<br><span>Bis in die Leitung.</span></h1>
+    <p class="lead">Grundstück, Haus und Räume als 3D-Modell, dazu Schnitte durch alle Hausanschlüsse, von der Versorgungsleitung in der Straße bis in jeden Raum. Grundrisse als PDF einlegen, Räume nachzeichnen, Fotos der Baustelle zuordnen. Lokal auf dem eigenen Rechner.</p>
+    <div class="buttons">
+      <a class="btn primary" href="#herunterladen">Herunterladen</a>
+      <a class="btn ghost" href="https://github.com/Pr3mutoS88/hausplaner">Quellcode auf GitHub</a>
+    </div>
+    <img class="shot" src="bilder/hero.webp" width="1920" height="1080" alt="Zweigeschossiges Haus mit Satteldach auf dem Grundstück. Das Erdreich ist durchsichtig: Man sieht den Keller, den Leitungsgraben zur Straße, den Revisionsschacht, die Zisterne und die Regenfallrohre.">
+    <p class="caption">Direkt aus dem Programm: Beispielhaus mit durchsichtigem Erdreich. Zu sehen sind die Hausanschlüsse im Graben zur Straße, Kanal, Revisionsschacht und Zisterne.</p>
+    <div class="stats">
+      <div class="stat"><b>7</b><span>Leitungsarten vom Strom bis zur Heizung</span></div>
+      <div class="stat"><b>5</b><span>Ansichten auf dasselbe Modell</span></div>
+      <div class="stat"><b>1:100</b><span>PDF-Pläne maßstäblich einlegen</span></div>
+      <div class="stat"><b>100 %</b><span>offline – keine Cloud, kein Konto</span></div>
+    </div>
+  </div>
+</header>
+
+<section id="funktionen">
+  <div class="wrap">
+    <h2>Vom Papierplan zum 3D-Modell</h2>
+    <p class="sub">Jede Änderung wirkt sofort im 3D-Modell, im Schnitt, in der Leitungsliste und in der Prüfung. Leitungen führt das Programm selbst: Ein Bad bekommt Wasser und Abwasser, jeder Wohnraum Strom und Fußbodenheizung.</p>
+    <div class="flow">
+      <div><b>Plan einlegen</b><span>PDF oder Foto ins Fenster ziehen, der Maßstab wird übernommen</span></div>
+      <div><b>Räume zeichnen</b><span>Rechtecke über den Plan ziehen, Typ wählen</span></div>
+      <div><b>Anschlüsse</b><span>Überdeckung, Kanaltiefe, Gefälle und Heizung eintragen</span></div>
+      <div><b>Prüfen</b><span>Frosttiefe, Gefälle, Rückstau und Grenzabstände automatisch</span></div>
+      <div><b>Exportieren</b><span>Schnitt als SVG, Ansichten als PNG, Listen als CSV</span></div>
+    </div>
+    <div class="grid" style="margin-top:36px">
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></div><h3>Haus und Grundstück</h3><p>Grundstück, Lage, Baukörper, Geschosse, Keller und Dachform (Sattel-, Pult-, Flachdach). Abstände zur Grenze werden geprüft.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 12h9M12 3v18M12 15h9"/></svg></div><h3>Räume und Grundriss</h3><p>Räume zeichnen, verschieben und in der Größe ändern, im 25-cm-Raster. Der Raumtyp bestimmt Wasser, Abwasser und Heizung.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9h20"/><path d="M6 9v6h12v6"/><path d="M10 9v3h4v5"/></svg></div><h3>Hausanschlüsse</h3><p>Strom, Telekom/Glasfaser, Wasser und Gas im Mehrspartengraben bis zur Hauseinführung, mit Zählerplätzen im Hausanschlussraum.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v6c0 3 2 4 5 4h11"/><path d="M16 10l4 4-4 4"/></svg></div><h3>Entwässerung</h3><p>Fallleitung mit Lüftung über Dach, Grundleitung mit Gefälle, Revisionsschacht, Anschlusskanal sowie Regenwasser in Zisterne, Rigole oder Kanal.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h14M5 8h14M5 12h14M5 16h14M5 20h14"/></svg></div><h3>Haustechnik</h3><p>Wärmepumpe oder Gastherme, Steigleitungen, Unterverteilungen, Heizkreisverteiler und Fußbodenheizung in jedem beheizten Raum.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></div><h3>Automatische Prüfung</h3><p>Warnt bei Wasserleitung über der Frosttiefe, zu wenig Gefälle zum Kanal, fehlendem Rückstauschutz, Grenzabständen und überlappenden Räumen.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l2-2h4l2 2"/></svg></div><h3>Fotos und Notizen</h3><p>Baustellenfotos einem Raum oder Anschluss zuordnen, mit Datum und Notiz, etwa die Lage der Hauseinführung vor dem Verfüllen.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2"/><path d="M12 7v6l-3 7M12 13l3 7M8 10h8"/></svg></div><h3>Rundgang</h3><p>Mit W A S D oder den Pfeiltasten durch jedes Geschoss gehen und die Räume aus Augenhöhe ansehen.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M4 9h16M9 9v11"/></svg></div><h3>Raumlisten aus Tabellen</h3><p>Raumlisten als CSV übernehmen, auch nur mit Flächen. Räume ohne Lage ordnet das Programm selbst an.</p></div>
+    </div>
+    <ul class="media" aria-label="Leitungsarten">
+      <li><i style="background:#d62828"></i>Strom</li><li><i style="background:#2e9e4f"></i>Telekom/Glasfaser</li><li><i style="background:#1f6fd1"></i>Trinkwasser</li><li><i style="background:#e0b400"></i>Gas</li><li><i style="background:#8a5a2b"></i>Schmutzwasser</li><li><i style="background:#5f8fa8"></i>Regenwasser</li><li><i style="background:#ee7d22"></i>Heizung</li>
+    </ul>
+  </div>
+</section>
+
+<section class="alt" id="highlights">
+  <div class="wrap">
+    <div class="split">
+      <div>
+        <span class="tag">Schnitt</span>
+        <h2>Jede Leitung in der richtigen Tiefe</h2>
+        <p class="sub">Der maßstäbliche Schnitt zeigt Haus und Erdreich mit allen Anschlüssen, als SVG exportierbar mit nummerierter Legende.</p>
+        <ul>
+          <li><b>In der Straße:</b> Kanal, Wasser-, Gas-, Strom- und Telekomleitung mit Tiefe</li>
+          <li><b>Mehrspartengraben</b> mit Überdeckung je Leitung und Trassenwarnband</li>
+          <li><b>Im Haus:</b> Mehrsparten-Hauseinführung, Zählerplätze, Rückstauverschluss</li>
+          <li><b>Höhen:</b> Frosttiefe, Rückstauebene, Geschossböden und First</li>
+        </ul>
+        <div class="depths" aria-label="Tiefen im Beispielhaus">
+          <div class="depth"><span>Telekom</span><i style="width:17%;background:#2e9e4f"></i><span>0,60 m</span></div>
+          <div class="depth"><span>Strom</span><i style="width:20%;background:#d62828"></i><span>0,70 m</span></div>
+          <div class="depth"><span>Frosttiefe</span><i style="width:23%;background:#5d6876"></i><span>0,80 m</span></div>
+          <div class="depth"><span>Wasser</span><i style="width:40%;background:#1f6fd1"></i><span>1,40 m</span></div>
+          <div class="depth"><span>Kanalsohle</span><i style="width:100%;background:#8a5a2b"></i><span>3,50 m</span></div>
+        </div>
+      </div>
+      <div><img class="shot" src="bilder/schnitt.webp" width="1220" height="999" alt="2D-Schnitt quer zur Straße: Kanal und Versorgungsleitungen unter der Straße, Graben bis zur Kellerwand, Grundleitung mit Gefälle und nummerierte Legende" loading="lazy"></div>
+    </div>
+    <div class="split rev">
+      <div>
+        <span class="tag">Import</span>
+        <h2>Den vorhandenen Plan einfach hineinziehen</h2>
+        <p class="sub">PDF-Pläne, Scans, Fotos und Raumlisten per Drag &amp; Drop, über die Dateiauswahl oder mit Strg+V. Das Programm erkennt, was es ist.</p>
+        <ul>
+          <li><b>PDF mit Maßstab:</b> Bei 1:100 liegt der Plan sofort in der richtigen Größe unter dem Modell</li>
+          <li><b>Scan oder Handyfoto:</b> zwei Punkte mit bekanntem Abstand anklicken, fertig</li>
+          <li><b>Weißes Papier wird durchsichtig</b>, damit das Modell sichtbar bleibt</li>
+          <li><b>Mehrseitige PDFs:</b> Seiten wählen, je Geschoss oder als Lageplan einlegen</li>
+        </ul>
+      </div>
+      <div><img class="shot" src="bilder/import.webp" width="1600" height="1000" alt="Dialog beim Ziehen eines PDF-Grundrisses: Auswahl Planunterlage oder Foto, Geschoss und Planmaßstab 1:100" loading="lazy"></div>
+    </div>
+    <div class="split">
+      <div>
+        <span class="tag">Grundriss</span>
+        <h2>Räume direkt auf dem Plan zeichnen</h2>
+        <p class="sub">Liegt der Plan richtig, ziehst du Rechtecke über die Räume. Sobald Name und Typ feststehen, sind Wände, Leitungen und Fußbodenheizung da.</p>
+        <ul>
+          <li><b>Werkzeuge:</b> Auswählen, Raum zeichnen, Unterlage verschieben, Maßstab</li>
+          <li><b>Lageplan:</b> Haus auf dem Grundstück verschieben oder als Umriss zeichnen</li>
+          <li><b>Rückgängig</b> für jeden Schritt, Raster 25 cm</li>
+        </ul>
+      </div>
+      <div><img class="shot" src="bilder/grundriss.webp" width="1220" height="680" alt="Draufsicht auf das Erdgeschoss mit eingelegtem PDF-Plan, Räumen, Fußbodenheizung und Stromkreisen" loading="lazy"></div>
+    </div>
+    <div class="split rev">
+      <div>
+        <span class="tag">Innen</span>
+        <h2>Jedes Geschoss offen von oben</h2>
+        <p class="sub">Die Innenansicht schneidet das Haus in Brüstungshöhe auf. Leitungen, Verteiler und Heizkreise bleiben sichtbar, darüber liegende Geschosse werden ausgeblendet.</p>
+        <ul>
+          <li>Steigleitungen im Installationsschacht, Unterverteilung und Heizkreisverteiler je Geschoss</li>
+          <li>Ein Klick auf einen Raum wählt ihn in der Seitenleiste aus</li>
+          <li>Jede Leitungsart einzeln ein- und ausblendbar</li>
+        </ul>
+      </div>
+      <div><img class="shot" src="bilder/innen.webp" width="1220" height="680" alt="Aufgeschnittenes Erdgeschoss in 3D mit Fußbodenheizung, Wasserleitungen und Raumbeschriftungen" loading="lazy"></div>
+    </div>
+    <div class="split">
+      <div>
+        <span class="tag">Prüfung</span>
+        <h2>Probleme sehen, bevor der Bagger kommt</h2>
+        <p class="sub">Die Leitungsliste nennt Länge, Lage und Material jeder Leitung. Darunter prüft das Programm laufend die Planung.</p>
+        <ul>
+          <li><b>Frostfrei?</b> Wasserleitung unter der Frosttiefe</li>
+          <li><b>Freigefälle?</b> Gefälle vom Keller bis zum Kanal, sonst Hinweis auf Hebeanlage</li>
+          <li><b>Rückstau?</b> Abläufe im Keller unter der Straßenoberkante</li>
+          <li><b>Abstände:</b> Grenzabstand, Leitungen im Graben, überlappende Räume</li>
+        </ul>
+      </div>
+      <div><img class="shot" src="bilder/liste.webp" width="1220" height="760" alt="Leitungsliste mit Längen und Material sowie Prüfergebnissen" loading="lazy"></div>
+    </div>
+  </div>
+</section>
+
+<section id="ausgaben">
+  <div class="wrap">
+    <h2>Alles für Planer, Versorger und Baustelle</h2>
+    <p class="sub">Alle Ausgaben entstehen aus demselben Modell und sind damit immer auf dem aktuellen Stand.</p>
+    <div class="grid">
+      <div class="card"><h3>Schnitt als SVG</h3><p>Maßstäblicher Schnitt mit Legende, verlustfrei skalierbar, zum Drucken oder Weiterbearbeiten.</p></div>
+      <div class="card"><h3>3D-Ansicht als PNG</h3><p>Jede Ansicht als Bild, etwa für das Gespräch mit dem Versorger oder die Baudokumentation.</p></div>
+      <div class="card"><h3>Leitungs- und Raumliste</h3><p>Als CSV für LibreOffice und Excel. Die Raumliste dient zugleich als Vorlage für den Import.</p></div>
+      <div class="card"><h3>Projektdatei .hausplan</h3><p>Eine Datei mit Modell, Plänen und Fotos, zum Sichern oder Weitergeben. Zusätzlich wird jede Änderung automatisch gesichert.</p></div>
+    </div>
+    <div style="margin-top:40px"><img class="shot" src="bilder/main.webp" width="1600" height="1000" alt="Hauptfenster von Hausplaner 3D im Schnittmodus mit 3D-Schnitt, Leitungsarten und Seitenleiste" loading="lazy"><p class="caption">Hauptfenster: Ansichten oben, 3D-Modell, darunter Schnitt und Leitungsliste, rechts Pläne, Fotos, Haus, Räume und Anschlüsse.</p></div>
+  </div>
+</section>
+
+<section class="alt" id="herunterladen">
+  <div class="wrap">
+    <h2>Herunterladen</h2>
+    <p class="sub">Version 1.0.0 vom 28.12.2026 für 64-Bit-Linux. Die Pakete bringen ihre Laufzeitumgebung mit, das Programm braucht danach keine Internetverbindung. Die Links führen immer zur neuesten Version.</p>
+    <div class="dl">
+      <div class="card">
+        <h3>Ubuntu, Linux Mint, Debian</h3>
+        <span class="file">hausplaner-amd64.deb</span>
+        <p class="meta">Debian-Paket · ca. 101 MB · Eintrag im Startmenü</p>
+        <a class="btn primary" href="https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-amd64.deb">.deb herunterladen</a>
+        <div class="code"><pre><code>wget -O /tmp/hausplaner.deb https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-amd64.deb
+sudo apt install /tmp/hausplaner.deb</code></pre><button class="copy" type="button">Kopieren</button></div>
+      </div>
+      <div class="card">
+        <h3>Alle anderen Linux-Systeme</h3>
+        <span class="file">hausplaner-x86_64.AppImage</span>
+        <p class="meta">AppImage · ca. 125 MB · ohne Installation, braucht FUSE 2</p>
+        <a class="btn ghost" href="https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-x86_64.AppImage">AppImage herunterladen</a>
+        <div class="code"><pre><code>wget -O ~/hausplaner.AppImage https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-x86_64.AppImage
+chmod +x ~/hausplaner.AppImage && ~/hausplaner.AppImage</code></pre><button class="copy" type="button">Kopieren</button></div>
+      </div>
+    </div>
+    <p class="note">Prüfsummen: <a href="https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a> · alle Dateien und frühere Versionen: <a href="https://github.com/Pr3mutoS88/hausplaner/releases">GitHub-Releases</a> · Systemvoraussetzungen: 64-Bit-Linux (x86_64), OpenGL-fähige Grafik (integrierte Grafik reicht), 4 GB RAM, ca. 350 MB Speicherplatz. Getestet unter Ubuntu 24.04.</p>
+  </div>
+</section>
+
+<section id="einrichtung">
+  <div class="wrap">
+    <h2>Einrichtung</h2>
+    <p class="sub">In wenigen Minuten vom Download zum eigenen Haus.</p>
+    <div class="steps">
+      <div class="step">
+        <h3>Paket installieren</h3>
+        <p>Am einfachsten mit den zwei Befehlen oben. Alternativ die Datei <code>hausplaner-amd64.deb</code> im Dateimanager doppelt anklicken und <b>Paket installieren</b> wählen.</p>
+      </div>
+      <div class="step">
+        <h3>Starten</h3>
+        <p>Im Startmenü unter <b>Grafik → Hausplaner 3D</b> oder mit <code>hausplaner</code> im Terminal. Beim ersten Start öffnet sich ein Beispielhaus zum Ausprobieren.</p>
+      </div>
+      <div class="step">
+        <h3>Eigenes Haus anlegen</h3>
+        <p><b>Datei → Neues Projekt → Leer</b>, dann Grundstück, Hausmaße, Geschosse und Dach in der Seitenleiste eintragen. Den Grundriss als PDF ins Fenster ziehen und mit <b>Raum zeichnen</b> nachzeichnen.</p>
+      </div>
+      <div class="step">
+        <h3>Speichern und aktualisieren</h3>
+        <p>Mit <code>Strg+S</code> als <code>.hausplan</code>-Datei speichern. Für ein Update die neue <code>.deb</code> genauso installieren, Projekte und die automatische Sicherung bleiben erhalten. Entfernen mit <code>sudo apt remove hausplaner</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="datenschutz">
+  <div class="wrap">
+    <h2>Datenschutz und Sicherheit</h2>
+    <p class="sub">Grundrisse und Fotos vom eigenen Haus sind privat. Deshalb bleibt alles auf dem eigenen Rechner.</p>
+    <div class="grid">
+      <div class="card"><h3>Ohne Cloud und Konto</h3><p>Keine Anmeldung, kein Server. Anfragen ins Internet sind im Programm gesperrt, auch Rechtschreib-Wörterbücher werden nicht geladen.</p></div>
+      <div class="card"><h3>Daten bleiben bei dir</h3><p>Projekte, Pläne und Fotos liegen in deinen <code>.hausplan</code>-Dateien und in der automatischen Sicherung im Benutzerordner.</p></div>
+      <div class="card"><h3>Abgeschottet und geprüft</h3><p>Die Oberfläche läuft in einer Sandbox ohne direkten Dateizugriff. Projektdateien werden beim Öffnen geprüft. Jedes Release enthält SHA-256-Prüfsummen.</p></div>
+    </div>
+    <div class="notice" style="margin-top:28px"><b>Planungshilfe, keine Fachplanung.</b> Tiefen, Materialien, Abstände und Prüfungen sind übliche Richtwerte (u. a. DIN 1998, DIN 18012, DIN 1986-100). Sie ersetzen nicht die Planung durch Fachleute. Trassen, Tiefen und Hauseinführung immer mit Versorgern und Kommune abstimmen.</div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p><b>© 2026 Maximilian Baumbach · Alle Rechte vorbehalten.</b></p>
+    <p>Eigentümer und Ersteller von Programm, Skripten, Produktseite, Grafiken und Beispieldateien ist Maximilian Baumbach. Der Quellcode ist zur Ansicht veröffentlicht; es wird keine Lizenz erteilt. Vervielfältigung, Weitergabe oder Veränderung – auch auszugsweise – nur mit schriftlicher Zustimmung des Eigentümers.</p>
+    <p>Für enthaltene Bausteine Dritter gelten deren eigene Lizenzen, siehe <a href="https://github.com/Pr3mutoS88/hausplaner/blob/main/THIRD-PARTY-NOTICES.md">THIRD-PARTY-NOTICES.md</a>.</p>
+    <p style="margin-top:14px">Hausplaner 3D · Version 1.0.0 (28.12.2026) · <a href="https://github.com/Pr3mutoS88/hausplaner">GitHub</a> · <a href="https://github.com/Pr3mutoS88/hausplaner/releases">Releases</a> · <a href="https://github.com/Pr3mutoS88/hausplaner/blob/main/CHANGELOG.md">Versionsverlauf</a></p>
+    <p>Diese Seite lädt keine externen Schriften oder Skripte und setzt keine Cookies.</p>
+  </div>
+</footer>
+
+<script>
+  document.querySelectorAll('.copy').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.parentElement.querySelector('code').textContent;
+      var done = function () { btn.textContent = 'Kopiert'; setTimeout(function () { btn.textContent = 'Kopieren'; }, 1800); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+    });
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,168 @@
+// Hausplaner 3D – Electron-Hauptprozess
+'use strict';
+const { app, BrowserWindow, Menu, dialog, ipcMain, protocol, shell, session } = require('electron');
+const path = require('node:path');
+const fs = require('node:fs/promises');
+const fsSync = require('node:fs');
+const pkg = require('../package.json');
+
+const APP_DIR = path.join(__dirname, '..', 'app');
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.md': 'text/markdown; charset=utf-8', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.wasm': 'application/wasm', '.pfb': 'application/octet-stream' };
+const EXT = 'hausplan';
+const FILTER_PROJECT = [{ name: 'Hausplaner-Projekt', extensions: [EXT] }, { name: 'JSON', extensions: ['json'] }];
+
+// Ohne nutzbare Grafikkarte (z. B. in VMs) auf Software-WebGL ausweichen. Unbedenklich,
+// weil die App nur ihre eigenen Seiten anzeigt und keine fremden Webinhalte.
+app.commandLine.appendSwitch('enable-unsafe-swiftshader');
+
+protocol.registerSchemesAsPrivileged([
+  { scheme: 'app', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
+]);
+
+let win = null;
+const projectArg = argv => { const f = argv.find(a => !a.startsWith('-') && a.toLowerCase().endsWith('.' + EXT)); return f ? path.resolve(f) : null; };
+let pendingFile = projectArg(process.argv.slice(app.isPackaged ? 1 : 2));
+
+if (!app.requestSingleInstanceLock()) app.quit();
+app.on('second-instance', (_e, argv) => {
+  const f = projectArg(argv.slice(1));
+  if (win) { if (win.isMinimized()) win.restore(); win.focus(); if (f) sendFile(f); }
+});
+
+async function sendFile(file) {
+  try {
+    const content = await fs.readFile(file, 'utf8');
+    win.webContents.send('open-file', { path: file, content });
+    app.addRecentDocument(file);
+  } catch (e) { dialog.showErrorBox('Datei konnte nicht geöffnet werden', String(e.message || e)); }
+}
+
+function createWindow() {
+  win = new BrowserWindow({
+    width: 1440, height: 920, minWidth: 900, minHeight: 600,
+    title: 'Hausplaner 3D', backgroundColor: '#143a6b',
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, spellcheck: false }
+  });
+  win.loadURL('app://hausplaner/index.html');
+  win.webContents.on('did-finish-load', () => { if (pendingFile) { sendFile(pendingFile); pendingFile = null; } });
+  // Keine Navigation weg von der App; externe Links im Standardbrowser
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://')) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  buildMenu();
+}
+
+const send = a => win && win.webContents.send('menu', a);
+function buildMenu() {
+  const tpl = [
+    { label: 'Datei', submenu: [
+      { label: 'Neues Projekt…', accelerator: 'CmdOrCtrl+N', click: () => send('new') },
+      { label: 'Öffnen…', accelerator: 'CmdOrCtrl+O', click: () => send('open') },
+      { role: 'recentDocuments', label: 'Zuletzt geöffnet', submenu: [{ role: 'clearRecentDocuments', label: 'Liste leeren' }] },
+      { type: 'separator' },
+      { label: 'Speichern', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
+      { label: 'Speichern unter…', accelerator: 'CmdOrCtrl+Shift+S', click: () => send('saveAs') },
+      { type: 'separator' },
+      { label: 'Pläne, Bilder, Fotos importieren…', accelerator: 'CmdOrCtrl+I', click: () => send('import') },
+      { label: 'Raumliste (CSV) importieren…', click: () => send('importCsv') },
+      { label: 'Exportieren', submenu: [
+        { label: 'Schnitt als SVG…', click: () => send('exportSvg') },
+        { label: '3D-Ansicht als PNG…', accelerator: 'CmdOrCtrl+P', click: () => send('exportPng') },
+        { label: 'Leitungsliste als CSV…', click: () => send('exportLines') },
+        { label: 'Raumliste als CSV…', click: () => send('exportRooms') }
+      ] },
+      { type: 'separator' },
+      { role: 'quit', label: 'Beenden' }
+    ] },
+    { label: 'Bearbeiten', submenu: [
+      { label: 'Rückgängig', accelerator: 'CmdOrCtrl+Z', click: () => send('undo') },
+      { type: 'separator' },
+      { role: 'cut', label: 'Ausschneiden' }, { role: 'copy', label: 'Kopieren' }, { role: 'paste', label: 'Einfügen' }, { role: 'selectAll', label: 'Alles auswählen' }
+    ] },
+    { label: 'Ansicht', submenu: [
+      ...['Außen', 'Innen', 'Grundriss', 'Schnitt', 'Rundgang'].map((l, i) => ({ label: l, accelerator: 'CmdOrCtrl+' + (i + 1), click: () => send('mode:' + i) })),
+      { type: 'separator' },
+      { role: 'resetZoom', label: 'Originalgröße' }, { role: 'zoomIn', label: 'Vergrößern' }, { role: 'zoomOut', label: 'Verkleinern' },
+      { role: 'togglefullscreen', label: 'Vollbild' },
+      { type: 'separator' }, { role: 'toggleDevTools', label: 'Entwicklerwerkzeuge' }
+    ] },
+    { label: 'Hilfe', submenu: [
+      { label: 'Produktseite', click: () => shell.openExternal(pkg.homepage) },
+      { label: 'Lizenzen Dritter', click: () => send('licenses') },
+      { type: 'separator' },
+      { label: 'Über Hausplaner 3D', click: () => dialog.showMessageBox(win, { type: 'info', title: 'Über', message: 'Hausplaner 3D ' + app.getVersion(), detail: '3D-Planer für Haus, Grundstück, Räume und Hausanschlüsse.\n\n© 2026 Maximilian Baumbach · Alle Rechte vorbehalten.\nFür enthaltene Bausteine Dritter gelten deren eigene Lizenzen (Hilfe → Lizenzen Dritter).' }) }
+    ] }
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(tpl));
+}
+
+// ---------- IPC ----------
+const autosaveFile = () => path.join(app.getPath('userData'), 'autosave.' + EXT);
+async function atomicWrite(file, data) {
+  const tmp = file + '.tmp';
+  await fs.writeFile(tmp, data);
+  await fs.rename(tmp, file);
+}
+
+ipcMain.handle('project:open', async () => {
+  const r = await dialog.showOpenDialog(win, { title: 'Projekt öffnen', filters: FILTER_PROJECT, properties: ['openFile'] });
+  if (r.canceled || !r.filePaths[0]) return null;
+  const p = r.filePaths[0];
+  app.addRecentDocument(p);
+  return { path: p, content: await fs.readFile(p, 'utf8') };
+});
+
+ipcMain.handle('project:save', async (_e, { path: p, content, name }) => {
+  if (typeof content !== 'string') throw new Error('Ungültiger Inhalt');
+  let target = p;
+  if (!target) {
+    const r = await dialog.showSaveDialog(win, { title: 'Projekt speichern', defaultPath: (name || 'Hausprojekt') + '.' + EXT, filters: FILTER_PROJECT });
+    if (r.canceled || !r.filePath) return null;
+    target = r.filePath.toLowerCase().endsWith('.' + EXT) || r.filePath.toLowerCase().endsWith('.json') ? r.filePath : r.filePath + '.' + EXT;
+  }
+  await atomicWrite(target, content);
+  app.addRecentDocument(target);
+  return target;
+});
+
+ipcMain.handle('file:export', async (_e, { name, data, base64, ext }) => {
+  const r = await dialog.showSaveDialog(win, { title: 'Exportieren', defaultPath: name, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+  if (r.canceled || !r.filePath) return null;
+  await fs.writeFile(r.filePath, base64 ? Buffer.from(data, 'base64') : data);
+  return r.filePath;
+});
+
+ipcMain.handle('autosave:write', async (_e, content) => {
+  if (typeof content !== 'string') return false;
+  await fs.mkdir(app.getPath('userData'), { recursive: true });
+  await atomicWrite(autosaveFile(), content);
+  return true;
+});
+// Synchrone Sicherung beim Schließen des Fensters, damit nichts verloren geht
+ipcMain.on('autosave:flush', (e, content) => {
+  try { if (typeof content === 'string') { fsSync.mkdirSync(app.getPath('userData'), { recursive: true }); fsSync.writeFileSync(autosaveFile() + '.tmp', content); fsSync.renameSync(autosaveFile() + '.tmp', autosaveFile()); } e.returnValue = true; }
+  catch { e.returnValue = false; }
+});
+ipcMain.handle('autosave:read', async () => { try { return await fs.readFile(autosaveFile(), 'utf8'); } catch { return null; } });
+ipcMain.on('win:title', (_e, t) => { if (win && typeof t === 'string') win.setTitle(t.slice(0, 200)); });
+
+app.whenReady().then(() => {
+  // Die App braucht weder Kamera, Mikrofon, Standort noch Benachrichtigungen
+  session.defaultSession.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
+  session.defaultSession.setPermissionCheckHandler(() => false);
+  // Vollständig offline: keine Rechtschreib-Wörterbücher laden, keine Anfragen ins Internet
+  session.defaultSession.setSpellCheckerEnabled(false);
+  session.defaultSession.setSpellCheckerLanguages([]);
+  session.defaultSession.setSpellCheckerDictionaryDownloadURL('app://hausplaner/keine-woerterbuecher/');
+  session.defaultSession.webRequest.onBeforeRequest((d, cb) => cb({ cancel: !/^(app|data|blob|devtools|chrome-extension):/.test(d.url) }));
+  // app://hausplaner/… liefert nur Dateien aus dem app-Ordner aus
+  protocol.handle('app', req => {
+    const rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, '');
+    const file = path.normalize(path.join(APP_DIR, rel || 'index.html'));
+    if (!file.startsWith(APP_DIR + path.sep)) return new Response('Nicht erlaubt', { status: 403 });
+    // Datei direkt lesen statt über das Netzwerk-Modul: so greift die Netzsperre unten nicht
+    return fs.readFile(file).then(buf => new Response(buf, { headers: { 'content-type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' } }), () => new Response('Nicht gefunden', { status: 404 }));
+  });
+  createWindow();
+});
+app.on('window-all-closed', () => app.quit());

@@ -1,0 +1,38 @@
+name: Release
+# Neues Release: Version in package.json und app/app.js erhöhen, CHANGELOG.md ergänzen, dann
+#   git tag v1.0.1 && git push --tags
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Tag passt zur Version
+        run: |
+          V=$(node -p "require('./package.json').version")
+          [ "v$V" = "${GITHUB_REF_NAME}" ] || { echo "::error::Tag ${GITHUB_REF_NAME} passt nicht zu package.json ($V)"; exit 1; }
+          echo "VERSION=$V" >> "$GITHUB_ENV"
+      - run: npm ci
+      - name: Pakete bauen (AppImage, .deb, SHA256SUMS.txt)
+        run: npm run dist
+      - name: Paket startet
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
+          xvfb-run -a timeout 25s dist/linux-unpacked/hausplaner --no-sandbox --disable-gpu || [ $? -eq 124 ]
+      - name: Release-Text aus CHANGELOG.md
+        run: awk -v v="## ${VERSION}" '$0 ~ "^"v {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
+      - name: GitHub-Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" \
+            dist/hausplaner-x86_64.AppImage dist/hausplaner-amd64.deb dist/SHA256SUMS.txt dist/THIRD-PARTY-NOTICES.md \
+            --title "Hausplaner 3D ${VERSION}" --notes-file notes.md --latest
