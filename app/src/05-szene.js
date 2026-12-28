@@ -12,7 +12,7 @@ const lab = new CSS2DRenderer(); Object.assign(lab.domElement.style, { position:
 const scene = new THREE.Scene();
 const dark = matchMedia('(prefers-color-scheme: dark)').matches;
 scene.background = new THREE.Color(dark ? '#1a2633' : '#d7e6f2');
-scene.add(new THREE.HemisphereLight('#ffffff', '#7a6a55', dark ? 1.1 : 1.4));
+const hemi = new THREE.HemisphereLight('#ffffff', '#7a6a55', dark ? 1.1 : 1.4); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff6e8', dark ? 1.4 : 2.2); sun.position.set(-20, 30, 25); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; scene.add(sun, sun.target);
 // Schattenbereich an die Grundstücksgröße anpassen

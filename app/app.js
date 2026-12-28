@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { toDxf, toSvg, bounds, chooseScale, offset, medLayer, LAYERS } from './export.js';
-import { KINDS, GROUPS, SURFACES, FENCES, GATES, CONN_N, floorY, isBuilding, newObject, newFence, o2w, w2o, corners, aabb, inside, edgePoint, houseRect, roofG, roofRise, objRoof, fenceSegs, fenceLength, fenceHit, routeAround, pathLen, siteChecks, quantities, cutInterval, pondDepth } from './aussen.js';
+import { objArea, KINDS, GROUPS, SURFACES, FENCES, GATES, CONN_N, floorY, isBuilding, newObject, newFence, o2w, w2o, corners, aabb, inside, edgePoint, houseRect, roofG, roofRise, objRoof, fenceSegs, fenceLength, fenceHit, routeAround, pathLen, siteChecks, quantities, cutInterval, pondDepth } from './aussen.js';
+import { PLANTS, PLANT_TYPES, plantSize, SWITCHING, pondCalc } from './garten.js';
 import { STANDARDS, GENS, EMIT, roomLoad, radiatorLen, energyBalance, PRICE_E } from './energie.js';
 import { IfcFile, str as ifcStr, real } from './ifc.js';
 import { WALLMAT, FLOORMAT, STYLES, SHADES, RAL, NCS, FURN_CATS, finishQty } from './einrichtung.js';
@@ -127,7 +128,12 @@ function migrate(src) {
     if (K.g === 'bau') Object.assign(v, { h: N(q.h, b.h, 1.8, 8), roof: ONE(q.roof, ['sattel', 'pult', 'flach'], b.roof), pitch: N(q.pitch, b.pitch, 2, 55), ridge: ONE(q.ridge, ['x', 'z'], 'x'), col: COL(q.col, b.col), roofCol: COL(q.roofCol, b.roofCol) });
     if (K.g === 'wasser') Object.assign(v, { depth: N(q.depth, b.depth, .2, 3.5), shape: ONE(q.shape, ['oval', 'rect'], b.shape) });
     if (K.g === 'flaeche') v.mat = SURFACES[q.mat] ? q.mat : b.mat;
-    if (K.g === 'pflanze') v.h = N(q.h, b.h, .5, 30);
+    if (K.g === 'pflanze' && !K.plant) v.h = N(q.h, b.h, .5, 30);
+    if (K.plant) { v.sp = PLANTS[q.sp] ? q.sp : 'feldahorn'; v.h = PLANTS[v.sp].h; if (Number.isFinite(+q.n) && +q.n > 1) v.n = Math.round(clamp(+q.n, 1, 500)); }
+    if (['garten', 'licht', 'bewaesserung'].includes(K.g)) v.h = N(q.h, b.h, .01, 6);
+    if (K.g === 'licht') { v.circ = ['A', 'B', 'C', 'D'].includes(q.circ) ? q.circ : 'A'; v.sw = SWITCHING[q.sw] ? q.sw : 'daemmerung'; }
+    if (q.k === 'teich') { if (q.zones === false) v.zones = false; v.tech = Object.fromEntries(['pumpe', 'filter', 'skimmer', 'uv', 'bachlauf', 'licht'].map(k => [k, !!q.tech?.[k]])); }
+    if (K.g === 'flaeche' && PTS(q.poly, 3)) v.poly = PTS(q.poly, 3);
     if (K.can) v.conn = Object.fromEntries(K.can.map(m => [m, q.conn ? !!q.conn[m] : b.conn[m]]));
     return v;
   });
@@ -611,8 +617,8 @@ function siteRoutes({ dev, yF, cel, exA, zs, y3, s }) {
     const L = (lx, lz) => o2w(o, lx - o.w / 2, lz - o.d / 2);
     const qiL = [oe.local[0] - oe.ln[0] * .4 + o.w / 2, oe.local[1] - oe.ln[1] * .4 + o.d / 2];
     const lPath = (a, b, y) => [a, [b[0], a[1]], b].map(p => { const w = L(...p); return [w[0], y, w[1]]; });
-    const oRooms = S.rooms.filter(q => q.b === o.id), devPos = bld ? Qi : out(oe.p, .6);
-    if (!bld) items.push({ m: 'strom', f: 'site', t: 'box', lab: o.k === 'teich' ? 'Teichpumpe + Filter' : 'Pooltechnik (Pumpe, Filter)', pos: [devPos[0], .3, devPos[1]], size: [.6, .6, .6], col: '#7f8a93', out: 1 });
+    const oRooms = S.rooms.filter(q => q.b === o.id), devPos = bld ? Qi : K.g !== 'wasser' ? [o.x, o.z] : out(oe.p, .6);
+    if (K.g === 'wasser') items.push({ m: 'strom', f: 'site', t: 'box', lab: o.k === 'teich' ? 'Teichpumpe + Filter' : 'Pooltechnik (Pumpe, Filter)', pos: [devPos[0], .3, devPos[1]], size: [.6, .6, .6], col: '#7f8a93', out: 1 });
     for (const m of ['strom', 'telekom', 'wasser']) {
       if (!o.conn[m] || !dev[m]) continue;
       const d = DEPTH[m], k = OFF[m], sh = p => [p[0] + k, -d, p[1] + k], D = dev[m];
@@ -670,7 +676,7 @@ const lab = new CSS2DRenderer(); Object.assign(lab.domElement.style, { position:
 const scene = new THREE.Scene();
 const dark = matchMedia('(prefers-color-scheme: dark)').matches;
 scene.background = new THREE.Color(dark ? '#1a2633' : '#d7e6f2');
-scene.add(new THREE.HemisphereLight('#ffffff', '#7a6a55', dark ? 1.1 : 1.4));
+const hemi = new THREE.HemisphereLight('#ffffff', '#7a6a55', dark ? 1.1 : 1.4); scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff6e8', dark ? 1.4 : 2.2); sun.position.set(-20, 30, 25); sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0004; scene.add(sun, sun.target);
 // Schattenbereich an die Grundstücksgröße anpassen
@@ -902,11 +908,13 @@ function buildFence(f) {
   }
 }
 function buildSite() {
-  objPick = []; const cut = isCut();
+  objPick = []; nightLights = []; const cut = isCut();
   for (const o of S.objects) {
-    const G = KINDS[o.k].g;
-    if (G === 'bau') buildBuilding(o, cut); else if (G === 'wasser') buildWater(o); else if (G === 'flaeche') buildSurface(o); else buildTree(o);
-    const top = G === 'bau' ? floorY(o) + o.h + .6 : G === 'pflanze' ? o.h + .3 : .5;
+    const K = KINDS[o.k], G = K.g;
+    if (G === 'bau') buildBuilding(o, cut); else if (G === 'wasser') { buildWater(o); buildPondExtra(o); } else if (G === 'flaeche') { if (o.poly) buildPolySurface(o); else buildSurface(o); }
+    else if (K.plant) buildPlant(o); else if (G === 'garten') buildGardenEl(o); else if (G === 'bewaesserung') buildIrrigation(o); else if (G === 'licht') buildLight(o); else buildTree(o);
+    if (K.plant || G === 'licht' || G === 'bewaesserung' || (G === 'garten' && !['pergola', 'spielturm', 'hochbeet'].includes(o.k))) continue; // kleine Dinge ohne Schild
+    const top = G === 'bau' ? floorY(o) + o.h + .6 : G === 'pflanze' ? o.h + .3 : G === 'garten' ? o.h + .4 : .5;
     label(o.name, [o.x, top, o.z], '', { kind: 'obj' }, '#ff6a2b');
   }
   for (const f of S.fences) buildFence(f);
@@ -915,6 +923,156 @@ function buildSite() {
   const lineAt = (pts, y) => add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(p[0], y, p[1]))), new THREE.LineBasicMaterial({ color: '#ff5a1f', depthTest: false })), { selx: 1 });
   if (so) { const c = corners(so); lineAt([...c, c[0]], .15).renderOrder = 5; }
   if (sf) { lineAt(sf.closed ? [...sf.pts, sf.pts[0]] : sf.pts, .15).renderOrder = 5; sf.pts.forEach(p => { const mk = new THREE.Mesh(sphG, new THREE.MeshBasicMaterial({ color: '#ff5a1f' })); mk.position.set(p[0], .2, p[1]); mk.scale.setScalar(.22); add(mk, { selx: 1 }); }); }
+}
+/* ---------- Garten, Teich und Außenbeleuchtung in 3D (2.0) ---------- */
+const seeded = s => { let sd = [...String(s)].reduce((a, ch) => a * 31 + ch.charCodeAt(0) >>> 0, 7); return () => (sd = (sd * 1103515245 + 12345) >>> 0) / 4294967296; };
+const gblob = (g, r, x, y, z, col, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat(col, { flatShading: true })); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; g.add(m); return m; };
+const gcone = (g, r, h, x, y, z, col, seg = 6) => { const m = new THREE.Mesh(new THREE.ConeGeometry(r, h, seg), mat(col, { flatShading: true })); m.position.set(x, y + h / 2, z); m.castShadow = true; g.add(m); return m; };
+const gcyl = (g, rt, rb, h, x, y, z, col, seg = 12, m) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m || mat(col)); o.position.set(x, y + h / 2, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
+const lampMat = () => mat('#fff3c4', { emissive: '#ffd98a', emissiveIntensity: ui.night ? 2.5 : .5 });
+function buildPlant(o) {
+  const p = PLANTS[o.sp] || PLANTS.feldahorn, g = placed(o, { obj: o.id, tree: 1 }), R = seeded(o.id), sz = plantSize(p, ui.gy ?? 5), H0 = sz.h, B = sz.b, col = p.col, bl = p.bl;
+  const flowers = (cx, cy, cz, r, n) => { if (!bl) return; for (let i = 0; i < n; i++) { const a = R() * Math.PI * 2, e = R() * Math.PI / 2; gblob(g, .04 + r * .03, cx + Math.cos(a) * Math.cos(e) * r, cy + Math.sin(e) * r * .8, cz + Math.sin(a) * Math.cos(e) * r, bl); } };
+  if (['baum', 'kleinbaum', 'obst'].includes(p.t)) {
+    const trunk = p.form === 'kugel' ? Math.min(2.2, H0 * .55) : H0 * (p.t === 'baum' ? .38 : .32); gcyl(g, .06 + H0 * .01, .09 + H0 * .012, trunk, 0, 0, 0, '#6b4a2f', 8);
+    const ch = Math.max(.6, H0 - trunk), cw = p.form === 'schmal' ? B * .5 : B;
+    if (p.form === 'schmal') gblob(g, 1, 0, trunk + ch / 2, 0, col, cw / 2, ch / 2, cw / 2);
+    else { gblob(g, 1, 0, trunk + ch / 2, 0, col, cw / 2, ch / 2, cw / 2); gblob(g, 1, cw * .18, trunk + ch * .65, -cw * .1, col, cw / 3, ch / 3, cw / 3); }
+    flowers(0, trunk + ch / 2, 0, cw / 2, p.t === 'obst' ? 14 : 10);
+  } else if (p.t === 'hecke') { gbox(g, Math.max(.4, B), H0, Math.max(.4, B * .7), col, 0, H0 / 2, 0); }
+  else if (p.t === 'gras') { const n = 9; for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, r = B * .18 * R(); const c = gcone(g, .03 + B * .05, H0 * (.75 + R() * .25), Math.cos(a) * r, 0, Math.sin(a) * r, col, 4); c.rotation.set(Math.sin(a) * .25, 0, -Math.cos(a) * .25); } }
+  else if (p.t === 'kletter') { for (const sx of [-1, 1]) gbox(g, .03, H0, .03, '#8a6845', sx * B / 2, H0 / 2, .05); for (let y = .4; y < H0; y += .4) gbox(g, B, .02, .02, '#8a6845', 0, y, .05); gblob(g, 1, 0, H0 * .55, 0, col, B / 2, H0 / 2, .2); flowers(0, H0 * .55, -.1, B / 2, 12); }
+  else if (p.t === 'wasser') { if (p.zone === 'tief') for (let i = 0; i < 5; i++) { const pad = new THREE.Mesh(new THREE.CircleGeometry(.12 + R() * .1, 12), mat(col)); pad.rotation.x = -Math.PI / 2; pad.position.set((R() - .5) * B, .045, (R() - .5) * B); g.add(pad); if (bl && i % 2 === 0) gblob(g, .06, pad.position.x, .09, pad.position.z, bl); }
+    else { for (let i = 0; i < 7; i++) gcone(g, .02, H0 * (.6 + R() * .4), (R() - .5) * B * .6, 0, (R() - .5) * B * .6, col, 4); flowers(0, H0 * .8, 0, B / 4, 3); } }
+  else if (p.t === 'bodendecker') { for (let i = 0; i < 5; i++) gblob(g, B / 3, (R() - .5) * B * .6, H0 * .4, (R() - .5) * B * .6, col, 1, H0 / (B / 1.5), 1); flowers(0, H0 * .6, 0, B / 2, 6); }
+  else { // Sträucher, Rosen, Stauden, Farne, Kräuter
+    const n = p.form === 'kugel' ? 1 : p.t === 'staude' || p.t === 'kraut' || p.t === 'farn' ? 3 : 4;
+    for (let i = 0; i < n; i++) gblob(g, 1, n > 1 ? (R() - .5) * B * .35 : 0, H0 * .5, n > 1 ? (R() - .5) * B * .35 : 0, col, B / 2 * (n > 1 ? .8 : 1), H0 / 2, B / 2 * (n > 1 ? .8 : 1));
+    flowers(0, H0 * .55, 0, B / 2, p.t === 'staude' || p.t === 'rose' || p.t === 'bluehstrauch' ? 12 : 4);
+  }
+  g.traverse(m => { if (m.isMesh) objPick.push(m); });
+}
+function buildGardenEl(o) {
+  const K = KINDS[o.k], g = placed(o, { obj: o.id, garden: 1 }), w = o.w, d = o.d, h = o.h, c = K.col, B = (bw, bh, bd, x, y, z, col = c, m) => gbox(g, bw, bh, bd, col, x, y, z, m);
+  switch (o.k) {
+    case 'gartentreppe': { const n = Math.max(2, Math.round(h / .15)); for (let i = 0; i < n; i++) B(w, (i + 1) * h / n, d / n, 0, (i + 1) * h / n / 2, -d / 2 + (i + .5) * d / n); break; }
+    case 'stuetzmauer': B(w, h, d, 0, h / 2, 0); B(w + .05, .06, d + .05, 0, h + .03, 0, '#d0cbc2'); break;
+    case 'hochbeet': for (const s of [-1, 1]) { B(w, h, .05, 0, h / 2, s * (d / 2 - .025)); B(.05, h, d, s * (w / 2 - .025), h / 2, 0); } B(w - .1, .05, d - .1, 0, h - .1, 0, '#4a3524'); { const R = seeded(o.id); for (let i = 0; i < Math.round(w * d * 4); i++) gblob(g, .1 + R() * .06, (R() - .5) * (w - .3), h, (R() - .5) * (d - .3), R() > .5 ? '#5f8f45' : '#7aa457'); } break;
+    case 'pergola': for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(.12, h, .12, sx * (w / 2 - .06), h / 2, sz * (d / 2 - .06)); for (const sz of [-1, 1]) B(w + .3, .2, .08, 0, h - .1, sz * (d / 2 - .06)); for (let x = -w / 2; x <= w / 2 + .01; x += .5) B(.05, .14, d + .3, x, h + .07, 0); break;
+    case 'sichtschutz': B(w, h, d, 0, h / 2, 0); for (let y = .2; y < h; y += .2) B(w + .01, .01, d + .01, 0, y, 0, '#6f5236'); break;
+    case 'sonnenschirm': gcyl(g, .025, .025, h, 0, 0, 0, '#8d9399'); { const s = new THREE.Mesh(new THREE.ConeGeometry(w / 2, .5, 8, 1, true), mat(c)); s.position.y = h - .2; g.add(s); } B(.5, .08, .5, 0, .04, 0, '#3b3f44'); break;
+    case 'loungeset': B(w, .4, .8, 0, .2, d / 2 - .4); B(w, .35, .15, 0, .55, d / 2 - .075); B(.8, .4, d - .8, -w / 2 + .4, .2, -.4); B(.15, .35, d, -w / 2 + .075, .55, 0); B(.9, .3, .6, .4, .15, -.4, '#8a6845'); break;
+    case 'gartentisch': B(w * .75, .04, d * .5, 0, h - .02, 0); for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(.05, h, .05, sx * (w * .375 - .05), h / 2, sz * (d * .25 - .05)); for (let i = 0; i < 3; i++) for (const sz of [-1, 1]) { const x = -w * .25 + i * w * .25; B(.45, .05, .45, x, .45, sz * (d / 2 - .25), '#5b5048'); B(.45, .45, .04, x, .7, sz * (d / 2 - .04), '#5b5048'); } break;
+    case 'liege': B(w, .08, d * .7, 0, .35, -d * .15); { const back = B(w, .08, d * .35, 0, .55, d / 2 - .25); back.rotation.x = -.6; } for (const sz of [-1, 1]) B(w, .3, .04, 0, .15, sz * d * .45, '#8d9399'); break;
+    case 'grill': B(w, .85, d, 0, .425, 0, '#3b3f44'); B(w, .05, d, 0, .9, 0, '#6d6a66'); B(w * .6, .25, d * .8, 0, 1.0, 0, c); break;
+    case 'feuerschale': gcyl(g, w / 2, w / 4, .25, 0, .1, 0, c, 16); gcyl(g, .08, .12, .1, 0, 0, 0, '#3b3f44'); if (ui.night) gblob(g, w / 4, 0, .38, 0, '#ff7a3d').material = mat('#ff7a3d', { emissive: '#ff5a1f', emissiveIntensity: 2 }); break;
+    case 'spielturm': for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(.1, h, .1, sx * .7, h / 2, sz * .7 - d / 2 + .8); B(1.5, .06, 1.5, 0, 1.4, -d / 2 + .8); { const r = new THREE.Mesh(new THREE.ConeGeometry(1.1, .8, 4), mat('#c0392b')); r.position.set(0, h - .2, -d / 2 + .8); r.rotation.y = Math.PI / 4; g.add(r); } { const s = B(.5, .03, 2.0, .2, .75, .6, '#3fa9d6'); s.rotation.x = .62; } break;
+    case 'trampolin': { const t = gcyl(g, w / 2, w / 2, .05, 0, h - .05, 0, '#2f3234', 32); const ring = new THREE.Mesh(new THREE.TorusGeometry(w / 2, .05, 6, 32), mat('#3fa9d6')); ring.rotation.x = Math.PI / 2; ring.position.y = h; g.add(ring); for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; B(.05, h, .05, Math.cos(a) * w / 2.1, h / 2, Math.sin(a) * w / 2.1, '#8d9399'); } void t; break; }
+    case 'sandkasten': for (const s of [-1, 1]) { B(w, h, .08, 0, h / 2, s * (d / 2 - .04)); B(.08, h, d, s * (w / 2 - .04), h / 2, 0); } B(w - .16, .04, d - .16, 0, h - .08, 0, '#e3cf9a'); break;
+    case 'kompost': B(w, h, d, 0, h / 2, 0); for (let y = .15; y < h; y += .15) B(w + .01, .02, d + .01, 0, y, 0, '#3a4630'); break;
+    case 'regentonne': gcyl(g, w / 2, w / 2.3, h, 0, 0, 0, c, 16); break;
+    case 'gartenbank': B(w, .05, .45, 0, .45, 0); B(w, .4, .05, 0, .72, d / 2 - .05); for (const sx of [-1, 1]) B(.06, .45, .45, sx * (w / 2 - .1), .225, 0, '#3b3f44'); break;
+    case 'vogeltraenke': gcyl(g, .1, .15, h - .1, 0, 0, 0, c); gcyl(g, w / 2, w / 3, .1, 0, h - .1, 0, c, 18); { const wv = new THREE.Mesh(new THREE.CircleGeometry(w / 2 - .04, 18), mat('#3f7fa6')); wv.rotation.x = -Math.PI / 2; wv.position.y = h - .01; g.add(wv); } break;
+    default: B(w, h, d, 0, h / 2, 0);
+  }
+  g.traverse(m => { if (m.isMesh) objPick.push(m); });
+}
+function buildIrrigation(o) {
+  const K = KINDS[o.k], g = placed(o, { obj: o.id, irr: 1 });
+  if (o.k === 'regner') { gcyl(g, .05, .05, .1, 0, 0, 0, '#3b3f44'); if (ui.mode !== 'begehen') { const r = new THREE.Mesh(new THREE.RingGeometry(K.r - .05, K.r, 48), new THREE.MeshBasicMaterial({ color: '#3fa9d6', transparent: true, opacity: .5, side: THREE.DoubleSide })); r.rotation.x = -Math.PI / 2; r.position.y = .06; g.add(r); } }
+  else if (o.k === 'zapfsaeule') { gbox(g, .12, o.h, .12, '#5b6f7a', 0, o.h / 2, 0); gbox(g, .05, .05, .12, '#c8c8c3', 0, o.h - .2, -.1); }
+  else if (o.k === 'tropfschlauch') gbox(g, o.w, .02, .02, '#2f3234', 0, .01, 0);
+  else gbox(g, .2, .25, .15, '#3b6e8f', 0, .3, 0);
+  g.traverse(m => { if (m.isMesh) objPick.push(m); });
+}
+let nightLights = [];
+function buildLight(o) {
+  const K = KINDS[o.k], g = placed(o, { obj: o.id, lamp: 1 }), h = o.h, c = '#3b3f44', lm = lampMat(); let ly = h;
+  switch (o.k) {
+    case 'poller': gcyl(g, .07, .08, h - .12, 0, 0, 0, c, 12); gcyl(g, .075, .075, .1, 0, h - .12, 0, '', 12, lm); gcyl(g, .09, .09, .02, 0, h - .02, 0, c, 12); ly = h - .07; break;
+    case 'mastleuchte': gcyl(g, .05, .07, h, 0, 0, 0, c, 10); gcyl(g, .2, .12, .15, 0, h, 0, c, 14); gcyl(g, .18, .18, .02, 0, h - .01, 0, '', 14, lm); ly = h - .05; break;
+    case 'spiessstrahler': gbox(g, .02, .2, .02, c, 0, .1, 0); { const s = gcyl(g, .05, .06, .12, 0, .2, 0, c, 10); s.rotation.x = -.6; } ly = .3; break;
+    case 'bodenstrahler': gcyl(g, .07, .07, .02, 0, 0, 0, '', 14, lm); ly = .05; break;
+    case 'wandleuchte_a': gbox(g, .03, h, .03, '#8d9399', 0, h / 2, .05); gbox(g, .15, .2, .12, '', 0, h, 0, lm); gbox(g, .18, .03, .15, c, 0, h + .11, 0); break;
+    case 'lichterkette': { const n = Math.max(6, Math.round(o.w * 3)); for (const sx of [-1, 1]) gbox(g, .06, h, .06, '#8a6845', sx * o.w / 2, h / 2, 0); for (let i = 0; i <= n; i++) { const t = i / n, x = -o.w / 2 + t * o.w, y = h - .05 - Math.sin(t * Math.PI) * .45; gblob(g, .035, x, y, 0, '#fff3c4').material = lm; } ly = h - .3; break; }
+    case 'teichleuchte': gcyl(g, .06, .06, .04, 0, -.05, 0, '', 12, lm); ly = 0; break;
+    case 'stufenleuchte': gbox(g, .1, .05, .03, '', 0, .25, 0, lm); ly = .25; break;
+    default: gbox(g, .1, h, .1, c, 0, h / 2, 0);
+  }
+  if (ui.night && nightLights.length < 24) { const L = new THREE.PointLight('#ffd9a0', Math.min(6, K.lm / 120), Math.max(4, Math.sqrt(K.lm) / 3), 1.6); L.position.set(0, ly + .1, 0); g.add(L); nightLights.push(L); }
+  g.traverse(m => { if (m.isMesh) objPick.push(m); });
+}
+// freie Gartenfläche (Vieleck relativ zur Objektmitte)
+function buildPolySurface(o) {
+  const g = placed(o, { obj: o.id, flat: 1 }), sf = SURFACES[o.mat] || SURFACES.pflaster, sh = new THREE.Shape(o.poly.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: .06, bevelEnabled: false }), m = new THREE.Mesh(geo, mat(sf[1])); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; g.add(m);
+  if (['beet', 'wiese'].includes(o.mat)) { const R = seeded(o.id), b = polyBox(o.poly), n = Math.min(80, Math.round(objArea(o) * (o.mat === 'beet' ? 1 : 2))); for (let i = 0; i < n; i++) { const x = b[0] + R() * (b[2] - b[0]), z = b[1] + R() * (b[3] - b[1]); if (!inPoly(x, z, o.poly)) continue; gblob(g, o.mat === 'beet' ? .2 + R() * .1 : .06, x, .12, z, o.mat === 'wiese' ? ['#f2bfd0', '#f0c419', '#f6f3ea', '#8a75c8'][i % 4] : R() > .5 ? '#5f8f45' : '#7aa457'); } }
+  g.traverse(q => { if (q.isMesh) objPick.push(q); });
+}
+// Teichzonen: Sumpfpflanzen am Rand und Stufen im Erdreich-Schnitt
+function buildPondExtra(o) {
+  if (o.k !== 'teich' || o.zones === false) return; const g = placed(o, { obj: o.id, water: 1 }), R = seeded(o.id + 'z');
+  for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2 + R() * .2, rx = o.w / 2 * .85, rz = o.d / 2 * .85; if (R() > .55) continue; gcone(g, .02, .5 + R() * .5, Math.cos(a) * rx, 0, Math.sin(a) * rz, '#6b8f46', 4); }
+  g.traverse(m => { if (m.isMesh) objPick.push(m); });
+}
+function applyNight() {
+  const n = !!ui.night; scene.background = new THREE.Color(n ? '#0b1420' : dark ? '#1a2633' : '#d7e6f2');
+  hemi.intensity = n ? .12 : dark ? 1.1 : 1.4; applySun();
+}
+/* ---------- Seitenleiste: Pflanzen, Gartenflächen, Teich und Licht ---------- */
+function plantLib() {
+  const groups = Object.entries(PLANT_TYPES).map(([t, n]) => { const ps = Object.entries(PLANTS).filter(([, p]) => p.t === t); return ps.length ? `<details class="libcat" data-pt="${t}" ${ui.plOpen === t ? 'open' : ''}><summary>${n} <small>${ps.length}</small></summary><div class="lib">${ps.map(([k, p]) => `<button data-plant="${k}" data-q="${esc((p.de + ' ' + p.bot + ' ' + n).toLowerCase())}" title="${esc(p.bot)} · ${fmt(p.h)} × ${fmt(p.b)} m · ${esc(p.licht)}">${esc(p.de)}<br><small><i>${esc(p.bot)}</i></small></button>`).join('')}</div></details>` : ''; }).join('');
+  return `<div class="note" style="margin:0">Pflanzen (${Object.keys(PLANTS).length} Arten mit Endgröße)</div><input type="search" id="plQ" placeholder="Pflanze suchen, deutsch oder botanisch …" value="${esc(ui.plQ || '')}" style="width:100%"><div id="plCats">${groups}</div>
+  <label class="f">Wuchs nach ${ui.gy ?? 5} Jahren<input type="range" id="gYears" min="0" max="25" step="1" value="${ui.gy ?? 5}"></label>
+  <div class="lib"><button data-add="baum">Baum (frei)</button></div>`;
+}
+function bindGardenLib(el) {
+  const filt = () => { const q = (ui.plQ || '').trim().toLowerCase(); el.querySelectorAll('#plCats [data-plant]').forEach(b => { b.hidden = !!q && !b.dataset.q.includes(q); }); el.querySelectorAll('#plCats details').forEach(d => { const any = [...d.querySelectorAll('[data-plant]')].some(b => !b.hidden); d.hidden = !any; if (q) d.open = any; }); };
+  $('#plQ').oninput = e => { ui.plQ = e.target.value; filt(); }; filt();
+  el.querySelectorAll('#plCats details').forEach(d => d.ontoggle = () => { if (d.open && !ui.plQ) ui.plOpen = d.dataset.pt; });
+  el.querySelectorAll('[data-plant]').forEach(b => b.onclick = () => addObject('pflanze', { sp: b.dataset.plant }));
+  $('#gYears').oninput = e => { ui.gy = +e.target.value; e.target.previousSibling.textContent = `Wuchs nach ${ui.gy} Jahren`; rebuildSoon(); };
+  $('#gYears').onchange = () => saveUi();
+  $('#aMat').onchange = e => { ui.areaMat = e.target.value; saveUi(); };
+  $('#aDraw').onclick = () => { ui.areaMat = $('#aMat').value; ui.site = true; ui.bld = null; ui.tool = 'area'; draft = null; setMode('grundriss'); view.scrollIntoView({ block: 'nearest' }); toast('Ecken der Fläche im Lageplan anklicken, Klick auf den ersten Punkt oder Doppelklick beendet sie.'); };
+}
+function finishArea(pts) {
+  if (pts.length < 3) return toast('Eine Fläche braucht mindestens drei Ecken.');
+  const b = polyBox(pts), cx = (b[0] + b[2]) / 2, cz = (b[1] + b[3]) / 2, mt = ui.areaMat || 'rasen';
+  push(); const o = newObject('beet', cx, cz, { name: SURFACES[mt][0], mat: mt, w: Math.max(.3, b[2] - b[0]), d: Math.max(.3, b[3] - b[1]), poly: pts.map(([x, z]) => [x - cx, z - cz]) }); S.objects.push(o); ui.selObj = o.id; ui.tool = 'select';
+  commit(); toast(`${SURFACES[mt][0]}: ${fmt(objArea(o), 1)} m² angelegt.`);
+}
+function gardenCard(o) {
+  const K = KINDS[o.k], opts = (list, v) => list.map(([a, b]) => `<option value="${a}" ${a === v ? 'selected' : ''}>${b}</option>`).join('');
+  if (K.plant) { const p = PLANTS[o.sp], sz = plantSize(p, ui.gy ?? 5);
+    return `<label class="f">Art<select data-gd="sp">${Object.entries(PLANT_TYPES).map(([t, n]) => `<optgroup label="${n}">${Object.entries(PLANTS).filter(([, q]) => q.t === t).map(([k, q]) => `<option value="${k}" ${k === o.sp ? 'selected' : ''}>${esc(q.de)}</option>`).join('')}</optgroup>`).join('')}</select></label>
+    <p class="note" style="margin:0"><i>${esc(p.bot)}</i> · Endgröße ${fmt(p.h)} m hoch, ${fmt(p.b)} m breit · nach ${ui.gy ?? 5} Jahren etwa ${fmt(sz.h)} × ${fmt(sz.b)} m · ${esc(p.licht)} · Blüte ${esc(p.bluete)} · ca. ${eur(p.price)} je Pflanze${p.t === 'hecke' ? ' · 3–4 Pflanzen je Meter' : ''}${p.zone ? ' · für die Teichzone' : ''}</p>
+    <label class="f">Anzahl (gleiche Pflanzen an dieser Stelle)<input type="number" min="1" max="500" step="1" data-gd="n" value="${o.n || 1}"></label>`; }
+  if (K.g === 'licht') { const W = Math.round(K.lm / 100);
+    return `<div class="g2"><label class="f">Stromkreis<select data-gd="circ">${opts(['A', 'B', 'C', 'D'].map(c => [c, 'Kreis ' + c]), o.circ)}</select></label><label class="f">Schaltung<select data-gd="sw">${opts(Object.entries(SWITCHING), o.sw)}</select></label></div>
+    <p class="note" style="margin:0">${K.lm} lm, etwa ${W} W LED · Leitung im Erdreich (NYY-J 3 × 1,5 mm², 60 cm tief, mit Trassenband) vom Haus${o.sw === 'smart' ? ' · Smart Home: Aktor in der Verteilung vorsehen; Auswahl des Systems mit der Elektrofachkraft' : ''}.</p>`; }
+  if (K.g === 'garten' || K.g === 'bewaesserung') return `<div class="g2"><label class="f">Höhe m<input type="number" step=".05" data-o="h" value="${+(+o.h).toFixed(2)}"></label>${K.price ? `<p class="note" style="margin:0;align-self:end">Richtpreis ${eur(K.price)}${K.r ? ` · Wurfweite ${fmt(K.r)} m` : ''}</p>` : ''}</div>`;
+  if (o.k === 'teich') { const c = pondCalc(o), t = o.tech || {};
+    return `<label class="ck"><input type="checkbox" data-gd="zones" ${o.zones !== false ? 'checked' : ''}> mit Sumpf-, Flach- und Tiefwasserzone</label>
+    <div style="display:flex;flex-wrap:wrap;gap:4px 14px">${[['pumpe', 'Pumpe'], ['filter', 'Filter'], ['skimmer', 'Skimmer'], ['uv', 'UV-Klärer'], ['bachlauf', 'Bachlauf'], ['licht', 'Beleuchtung']].map(([k, n]) => `<label class="ck"><input type="checkbox" data-tech="${k}" ${t[k] ? 'checked' : ''}> ${n}</label>`).join('')}</div>
+    <table class="tbl"><tbody><tr><td>Wasserfläche / Volumen</td><td>${fmt(c.A, 1)} m² · ca. ${fmt(c.vol, 1)} m³</td></tr><tr><td>Teichfolie (mit Rand)</td><td>${fmt(c.folieL, 1)} × ${fmt(c.folieB, 1)} m = ${fmt(c.folie, 1)} m²</td></tr><tr><td>Schutzvlies</td><td>${fmt(c.vlies, 1)} m²</td></tr><tr><td>Aushub</td><td>ca. ${fmt(c.aushub, 1)} m³</td></tr><tr><td>Uferrand</td><td>${fmt(c.rand, 1)} m</td></tr>
+    ${t.pumpe || t.filter ? `<tr><td>Pumpe / Filter</td><td>${t.pumpe ? `ca. ${c.pump} l/h` : '–'} / ${t.filter ? `für ${fmt(c.vol, 0)} m³` : '–'}</td></tr>` : ''}${t.uv ? `<tr><td>UV-Klärer</td><td>ca. ${c.uv} W</td></tr>` : ''}</tbody></table>
+    <ul class="chk">${c.hints.map(h => `<li class="${/sichern/.test(h) ? 'warn' : 'info'}">${esc(h)}</li>`).join('')}</ul>${(t.pumpe || t.filter || t.uv || t.licht || t.bachlauf) && !o.conn?.strom ? '<p class="note" style="margin:0"><b>Technik braucht Strom</b> – unten „Strom“ anhaken.</p>' : ''}`; }
+  return '';
+}
+function bindGardenCard(c, o) {
+  c.querySelectorAll('[data-gd]').forEach(inp => inp.addEventListener('change', () => { push(); const k = inp.dataset.gd;
+    if (k === 'sp') { const p = PLANTS[inp.value]; o.sp = inp.value; if (o.name === PLANTS[o.sp]?.de || !o.name || KINDS[o.k].plant) o.name = p.de; o.w = o.d = p.b; o.h = p.h; }
+    else if (k === 'n') { const n = Math.round(clamp(+inp.value || 1, 1, 500)); if (n > 1) o.n = n; else delete o.n; }
+    else if (k === 'zones') { if (inp.checked) delete o.zones; else o.zones = false; }
+    else o[k] = inp.value; commit(); }));
+  c.querySelectorAll('[data-tech]').forEach(inp => inp.addEventListener('change', () => { push(); o.tech ||= {}; o.tech[inp.dataset.tech] = inp.checked; if (inp.checked && o.conn && 'strom' in o.conn) o.conn.strom = true; commit(); }));
+}
+function gardenSummary() {
+  const L = S.objects.filter(o => KINDS[o.k].g === 'licht'); if (!L.length) return '';
+  const by = {}; for (const o of L) { (by[o.circ || 'A'] ||= []).push(o); }
+  return `<div class="h3">Außenbeleuchtung</div><table class="tbl"><thead><tr><th>Kreis</th><th>Leuchten</th><th>Leistung</th><th>Schaltung</th></tr></thead><tbody>${Object.entries(by).sort().map(([c, os]) => `<tr><td>${c}</td><td>${os.length}</td><td>ca. ${Math.round(os.reduce((a, o) => a + KINDS[o.k].lm / 100, 0))} W</td><td>${[...new Set(os.map(o => SWITCHING[o.sw]))].map(esc).join(', ')}</td></tr>`).join('')}</tbody></table>
+  <p class="note" style="margin:0">Außenstromkreise mit FI-Schutzschalter (30 mA), Leuchten mindestens IP44, im Boden IP67. Smart-Home-Steuerung ist hier nur als Hinweis vermerkt. Nachtansicht: Knopf „Nacht“ oben rechts.</p>`;
 }
 /* ---------- Innenausbau in 3D: Möbel, Elektro, Türen, Treppen ---------- */
 const tY = (x, z) => terrainY(S.terrain, S.plot, x, z);
@@ -1708,7 +1866,7 @@ function finishTable() {
 // Formen für Möbel, Deko und Leuchten aus der 2.0-Bibliothek (lokal: Rückseite bei +z an der Wand, vorn −z)
 function furnShape(it, g, fh) {
   const L = LIB[it.k], w = it.w, d = it.d, hgt = L.h, c = it.c || L.col, B = (bw, bh, bd, x, y, z, col = c, m) => gbox(g, bw, bh, bd, col, x, y, z, m);
-  const glow = mat(L.g === 'licht' ? '#fff3c4' : c, L.g === 'licht' ? { emissive: '#ffd98a', emissiveIntensity: S.view?.night ? 2.2 : .6 } : {});
+  const glow = mat(L.g === 'licht' ? '#fff3c4' : c, L.g === 'licht' ? { emissive: '#ffd98a', emissiveIntensity: ui.night ? 2.2 : .6 } : {});
   const cyl = (rt, rb, hh, x, y, z, col = c, seg = 16, m) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, hh, seg), m || mat(col)); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
   const ball = (r, x, y, z, col, sx = 1, sy = 1, sz = 1) => { const o = new THREE.Mesh(new THREE.IcosahedronGeometry(r, 1), mat(col, { flatShading: true })); o.position.set(x, y, z); o.scale.set(sx, sy, sz); o.castShadow = true; g.add(o); return o; };
   const ceil = fh - SL, wy = L.y ?? 1.5, wz = -d / 2;
@@ -1853,6 +2011,7 @@ const TOOLHINT = {
   calib: 'Zwei Punkte mit bekanntem Abstand anklicken, z. B. Enden einer Maßkette',
   opening: 'Auf eine Außenwand klicken: Fenster oder Tür setzen · vorhandene ziehen: verschieben · Entf: löschen',
   place: 'In den Grundriss klicken, um das Element zu setzen · Esc: fertig · Steckdosen und Schalter rasten an der Wand ein',
+  area: 'Ecken der Gartenfläche anklicken · Klick auf den ersten Punkt oder Doppelklick beendet sie · Belag in der Seitenleiste unter Außenanlagen',
   wall: 'Punkte anklicken: Wandzug · Enden rasten ein, Winkel in 15°-Schritten · L: Länge eingeben · Doppelklick oder Enter: fertig · Klick auf ersten Punkt: geschlossen · Esc: abbrechen',
   arc: 'Drei Klicks: Anfang, Ende, dann einen Punkt auf dem Bogen',
   roomfind: 'In eine von Wänden umschlossene Fläche klicken: Raum anlegen',
@@ -1968,6 +2127,7 @@ function finishFence(closed) {
   const pts = draft.pts.filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > .05), kind = draft.kind;
   draft = null; hover = null; drawFx();
   if (kind === 'asbuilt') return finishAsbuilt(pts);
+  if (kind === 'area') return finishArea(pts);
   if (pts.length < 2) return;
   push(); const f = newFence(pts, ui.fenceType || 'doppelstab', { closed: closed && pts.length > 2 }); S.fences.push(f); ui.selObj = f.id; ui.tool = 'select';
   commit(); toast(`Zaun mit ${fmt(fenceLength(f), 1)} m angelegt.`);
@@ -2100,7 +2260,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
     push(); ensureOps(); const o = newOp(ui.f, ns.side, 0, ui.opK || 'fenster'); o.pos = clamp(Math.round(ns.pos * 20) / 20, o.w / 2 + .2, sideLen(ns.side) - o.w / 2 - .2); if (ui.f < 0) { o.sill = Math.min(o.sill, 1.6); o.h = Math.min(o.h, .8); o.sill = fH(-1) - SL - .3 - o.h; }
     S.ops.push(o); ui.selOp = o.id; ui.selItem = null; commit(); return;
   }
-  else if (ui.site && (tool === 'fence' || tool === 'asbuilt')) {
+  else if (ui.site && (tool === 'fence' || tool === 'asbuilt' || tool === 'area')) {
     const p = snapPt(g);
     if (!draft) draft = { pts: [], kind: tool };
     if (draft.pts.length > 2 && Math.hypot(p[0] - draft.pts[0][0], p[1] - draft.pts[0][1]) < .5) return finishFence(true);
@@ -2255,7 +2415,7 @@ function renderFloors() {
 function renderTools() {
   const el = $('#tools');
   if (ui.mode !== 'grundriss') { el.innerHTML = ''; setHint(); return; }
-  const T2 = ui.site ? [['select', 'Auswählen / verschieben'], ['fence', 'Zaun zeichnen'], ['gate', 'Tor setzen'], ['asbuilt', 'Leitung einmessen'], ['draw', 'Hausumriss zeichnen'], ['move', 'Unterlage verschieben'], ['calib', 'Maßstab (2 Punkte)']]
+  const T2 = ui.site ? [['select', 'Auswählen / verschieben'], ['fence', 'Zaun zeichnen'], ['area', 'Gartenfläche'], ['gate', 'Tor setzen'], ['asbuilt', 'Leitung einmessen'], ['draw', 'Hausumriss zeichnen'], ['move', 'Unterlage verschieben'], ['calib', 'Maßstab (2 Punkte)']]
     : [['select', 'Auswählen'], ...(isFree() && !curBld() ? [['wall', 'Wand zeichnen'], ['arc', 'Bogenwand'], ['roomfind', 'Raum erkennen']] : [['draw', 'Raum zeichnen']]), ['elsym', ui.elSym === false ? 'Elektro einblenden' : 'Elektro ausblenden'], ...(curBld() ? [] : [['opening', isFree() ? 'Fenster / Tür' : 'Fenster / Außentür']]), ...(ui.tool === 'place' && LIB[ui.placeK] ? [['place', LIB[ui.placeK].n + ' setzen']] : []), ['move', 'Unterlage verschieben'], ['calib', 'Maßstab (2 Punkte)']];
   if (!T2.some(t => t[0] === ui.tool)) ui.tool = 'select';
   el.innerHTML = T2.map(([k, l]) => `<button class="chip tool ${ui.tool === k ? 'sel' : ''}" data-t="${k}">${l}</button>`).join('') + (ui.tool === 'wall' || ui.tool === 'arc' ? `<select id="wallK" class="chip" aria-label="Wandart"><option value="">Wandart automatisch</option>${Object.entries(WALLK).map(([k, q]) => `<option value="${k}" ${ui.wallK === k ? 'selected' : ''}>${q.n} ${fmt(q.t * 100, 1)} cm</option>`).join('')}</select>` : '');
@@ -2278,6 +2438,7 @@ $('#sunHour').oninput = e => { ui.sun.hour = +e.target.value; applySun(); };
 $('#sunHour').onchange = saveUi;
 $('#sunPlay').onclick = e => { if (sunTimer) { clearInterval(sunTimer); sunTimer = 0; e.currentTarget.setAttribute('aria-pressed', false); return; } e.currentTarget.setAttribute('aria-pressed', true); sunTimer = setInterval(() => { ui.sun.hour = ui.sun.hour >= 21.75 ? 5 : ui.sun.hour + .25; $('#sunHour').value = ui.sun.hour; applySun(); }, 180); };
 $('#sunHrs').onclick = showSunHours;
+$('#tNight').onclick = e => { ui.night = !ui.night; e.currentTarget.setAttribute('aria-pressed', ui.night); saveUi(); build(); applyNight(); };
 $('#tSoil').onclick = e => { ui.soilT = !ui.soilT; e.currentTarget.setAttribute('aria-pressed', ui.soilT); applyVis(); saveUi(); };
 document.querySelectorAll('#modes button').forEach(b => b.onclick = () => setMode(b.dataset.mode));
 
@@ -2405,12 +2566,12 @@ function freeSpot(w, d) {
   const free = ([x, z]) => { const A = [x - w / 2 - .5, z - d / 2 - .5, x + w / 2 + .5, z + d / 2 + .5]; return solid.every(o => { const B = aabb(o); return A[2] <= B[0] || B[2] <= A[0] || A[3] <= B[1] || B[3] <= A[1]; }); };
   return cands.find(free) || want;
 }
-function addObject(k) {
-  const K = KINDS[k], [x, z] = freeSpot(K.w, K.d), o = newObject(k, x, z);
-  const same = S.objects.filter(q => q.k === k).length; if (same) o.name = `${K.n} ${same + 1}`;
+function addObject(k, extra = {}) {
+  const K = KINDS[k], P0 = K.plant ? PLANTS[extra.sp] : null, [x, z] = freeSpot(P0 ? P0.b : K.w, P0 ? P0.b : K.d), o = newObject(k, x, z, extra);
+  const same = S.objects.filter(q => q.k === k && (!K.plant || q.sp === o.sp)).length; if (same) o.name = `${o.name} ${same + 1}`;
   push(); S.objects.push(o); ui.selObj = o.id;
   if (K.rooms) S.rooms.push({ id: uid('r'), f: 0, b: o.id, name: 'Wohnen', type: 'wohnen', x: 0, z: 0, w: o.w, d: o.d });
-  commit(); toast(`${K.n} hinzugefügt – im Grundriss → Lageplan verschieben, drehen (R) oder in der Größe ändern.`);
+  commit(); toast(`${o.name} hinzugefügt – im Grundriss → Lageplan verschieben, drehen (R) oder in der Größe ändern.`);
 }
 function fenceAlongBorder() {
   const P = S.plot, h = H(); push();
@@ -2443,12 +2604,14 @@ function renderSite() {
     const K = KINDS[o.k], on = ui.selObj === o.id;
     let body = '';
     if (on) {
-      body = `<div class="g4">${o2(o, 'x', 'Mitte x')}${o2(o, 'z', 'Mitte z')}${K.g === 'pflanze' ? o2(o, 'w', 'Krone Ø') + o2(o, 'h', 'Höhe', .5) : o2(o, 'w', 'Breite') + o2(o, 'd', 'Tiefe')}</div>`;
+      body = `<div class="g4">${o2(o, 'x', 'Mitte x')}${o2(o, 'z', 'Mitte z')}${K.plant ? '' : K.g === 'pflanze' ? o2(o, 'w', 'Krone Ø') + o2(o, 'h', 'Höhe', .5) : o.poly ? '' : o2(o, 'w', 'Breite') + o2(o, 'd', 'Tiefe')}</div>`;
+      body += gardenCard(o);
       if (K.g !== 'pflanze') body += `<label class="f">Drehung ${fmt(o.rot, 0)}°<input type="range" min="-180" max="180" step="5" data-o="rot" value="${o.rot}"></label>`;
       if (K.g === 'bau') body += `<div class="g2">${o2(o, 'h', 'Wandhöhe m', .1)}<label class="f">Dachform<select data-o="roof">${optsOf([['flach', 'Flachdach'], ['pult', 'Pultdach'], ['sattel', 'Satteldach']], o.roof)}</select></label>
         ${o2(o, 'pitch', 'Dachneigung °', 1)}<label class="f">First<select data-o="ridge">${optsOf([['x', 'entlang der Breite'], ['z', 'entlang der Tiefe']], o.ridge)}</select></label>
         <label class="f">Wände<input type="color" data-o="col" value="${o.col}"></label><label class="f">Dach<input type="color" data-o="roofCol" value="${o.roofCol}"></label></div>`;
       if (K.g === 'wasser') body += `<div class="g2">${o2(o, 'depth', 'Tiefe m', .1)}<label class="f">Form<select data-o="shape">${optsOf([['oval', 'oval / rund'], ['rect', 'rechteckig']], o.shape)}</select></label></div>`;
+      if (K.g === 'flaeche' && o.poly) body += `<p class="note" style="margin:0">Freie Fläche mit ${o.poly.length} Ecken, ${fmt(objArea(o), 1)} m².</p>`;
       if (K.g === 'flaeche') body += `<label class="f">Belag<select data-o="mat">${optsOf(Object.entries(SURFACES).map(([k, v]) => [k, v[0]]), o.mat)}</select></label>`;
       if (K.can) body += `<div class="h3">Anschlüsse vom Haupthaus</div><div style="display:flex;flex-wrap:wrap;gap:4px 14px">${K.can.map(m => `<label class="ck"><input type="checkbox" data-c="${m}" ${o.conn?.[m] ? 'checked' : ''}> ${CONN_N[m]}</label>`).join('')}</div>`;
       if (K.rooms) body += `<p class="note" style="margin:0">Räume: im Grundriss oben links „${esc(o.name)}“ wählen und mit „Raum zeichnen“ aufteilen, oder unter „Räume“.</p>`;
@@ -2467,7 +2630,10 @@ function renderSite() {
   };
   const q = quants();
   el.innerHTML = `<div class="h3">Hinzufügen</div>
-    ${GROUPS.map(([g, n]) => `<div class="note" style="margin:0">${n}</div><div class="lib">${Object.entries(KINDS).filter(([, K]) => K.g === g).map(([k, K]) => `<button data-add="${k}">${K.n}</button>`).join('')}</div>`).join('')}
+    ${GROUPS.map(([g, n]) => g === 'pflanze' ? plantLib() : `<div class="note" style="margin:0">${n}</div><div class="lib">${Object.entries(KINDS).filter(([, K]) => K.g === g).map(([k, K]) => `<button data-add="${k}">${K.n}</button>`).join('')}</div>`).join('')}
+    <div class="note" style="margin:0">Freie Gartenfläche</div>
+    <div class="g2"><label class="f">Belag<select id="aMat">${optsOf(Object.entries(SURFACES).map(([k, v]) => [k, v[0]]), ui.areaMat || 'rasen')}</select></label><button class="btn" id="aDraw" style="align-self:end">Fläche zeichnen</button></div>
+    ${gardenSummary()}
     <div class="note" style="margin:0">Zäune</div>
     <div class="g2"><label class="f">Art<select id="fType">${optsOf(Object.entries(FENCES).map(([k, v]) => [k, v.n]), ui.fenceType || 'doppelstab')}</select></label><span></span></div>
     <div class="lib" style="grid-template-columns:1fr 1fr"><button id="fBorder">Entlang der Grenze</button><button id="fDraw">Zaun zeichnen</button></div>
@@ -2479,6 +2645,7 @@ function renderSite() {
     <tr><td colspan="2">Mit befestigten Flächen</td><td>${fmt(q.sealed, 1)} m² · ${fmt(q.grz2 * 100, 0)} % des Grundstücks</td></tr></tbody></table></div>
     <p class="note" style="margin:0">GRZ überschlägig; was angerechnet wird, regelt der Bebauungsplan (BauNVO § 19).</p>`;
   el.querySelectorAll('[data-add]').forEach(b => b.onclick = () => addObject(b.dataset.add));
+  bindGardenLib(el);
   $('#fType').onchange = e => { ui.fenceType = e.target.value; saveUi(); };
   $('#fBorder').onclick = fenceAlongBorder;
   $('#fDraw').onclick = () => { ui.site = true; ui.bld = null; ui.tool = 'fence'; draft = null; setMode('grundriss'); view.scrollIntoView({ block: 'nearest' }); toast('Punkte im Lageplan anklicken, Doppelklick oder Enter beendet den Zaun.'); };
@@ -2497,6 +2664,7 @@ function renderSite() {
     c.querySelector('[data-o="rot"]')?.addEventListener('pointerdown', push);
     c.querySelector('[data-o="rot"]')?.addEventListener('change', () => commit());
     c.querySelectorAll('[data-c]').forEach(inp => inp.addEventListener('change', () => { push(); o.conn[inp.dataset.c] = inp.checked; commit(); }));
+    if (o) bindGardenCard(c, o);
     c.querySelectorAll('[data-f]').forEach(inp => inp.addEventListener('change', () => { push(); const k = inp.dataset.f; f[k] = inp.type === 'checkbox' ? inp.checked : inp.type === 'number' ? clamp(+inp.value || 1, .3, 4) : inp.value; commit(); }));
     c.querySelectorAll('[data-g]').forEach(inp => inp.addEventListener('change', () => { push(); const g = f.gates[+inp.dataset.g]; if (inp.dataset.gk === 'w') g.w = clamp(+inp.value || 1, .5, 8); else { g.k = inp.value; g.w = GATES[g.k][1]; } commit(); }));
     c.querySelectorAll('[data-gdel]').forEach(b => b.onclick = () => { push(); f.gates.splice(+b.dataset.gdel, 1); commit(); });
@@ -2653,7 +2821,7 @@ function costMeasures() {
   add('wallbox', S.objects.filter(o => (o.k === 'garage' || o.k === 'doppelgarage') && o.conn?.strom).length);
   if (S.pv.on) add('pv', pvNow().kwp);
   const area = o => o.shape === 'oval' ? Math.PI * o.w * o.d / 4 : o.w * o.d;
-  for (const o of S.objects) { const K = KINDS[o.k]; if (K.g === 'bau') add('b_' + o.k, area(o)); else if (K.g === 'wasser') add(o.k, area(o)); else if (K.g === 'flaeche') add('f_' + (o.mat === 'beton' ? 'pflaster' : o.mat), area(o)); else add('baum', 1); }
+  for (const o of S.objects) { const K = KINDS[o.k]; if (K.g === 'bau') add('b_' + o.k, area(o)); else if (K.g === 'wasser') add(o.k, area(o)); else if (K.g === 'flaeche') add('f_' + (o.mat === 'beton' ? 'pflaster' : o.mat), objArea(o)); else if (K.plant) add('pflanzen', (PLANTS[o.sp]?.price || 0) * (o.n || 1)); else if (K.g === 'garten' || K.g === 'bewaesserung') add('garten_el', K.price || 0); else if (K.g === 'licht') add('aussenlicht', K.price || 0); else add('baum', 1); }
   for (const f of S.fences) { const L = fenceLength(f) - (f.gates || []).reduce((a, g) => a + g.w, 0); add('z_' + f.t, f.t === 'mauer' || f.t === 'gabione' ? L * f.h : L); for (const g of f.gates || []) add('t_' + g.k, 1); }
   return M;
 }
@@ -2708,10 +2876,10 @@ function sunHours(x, z, y0, dateStr) {
 }
 function applySun() {
   const on = ui.sun?.on; $('#sunbar').style.display = on && ui.mode !== 'grundriss' ? 'flex' : 'none';
-  if (!on) { fitSun(); sun.intensity = dark ? 1.4 : 2.2; invalidate(); return; }
+  if (!on) { fitSun(); sun.intensity = ui.night ? .05 : dark ? 1.4 : 2.2; invalidate(); return; }
   const [Y, Mo, D] = (ui.sun.date || '2026-06-21').split('-').map(Number), sp = sunPos(deTime(Y, Mo - 1, D, ui.sun.hour), S.loc.lat, S.loc.lon);
   const v = sunVec(Math.max(sp.alt, .5), sp.az, S.loc.north), t = sun.target.position;
-  sun.position.set(t.x + v[0] * 70, t.y + v[1] * 70, t.z - v[2] * 70); sun.intensity = sp.alt > 0 ? (dark ? 1.4 : 2.4) * Math.min(1, .25 + sp.alt / 30) : .05;
+  sun.position.set(t.x + v[0] * 70, t.y + v[1] * 70, t.z - v[2] * 70); sun.intensity = ui.night ? .05 : sp.alt > 0 ? (dark ? 1.4 : 2.4) * Math.min(1, .25 + sp.alt / 30) : .05;
   const hh = Math.floor(ui.sun.hour), mm = Math.round((ui.sun.hour - hh) * 60);
   $('#sunVal').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} Uhr · ${sp.alt > 0 ? `Sonnenhöhe ${fmt(sp.alt, 0)}°, aus ${compass(sp.az)} (${fmt(sp.az, 0)}°)` : 'Sonne untergegangen'}`;
   invalidate();
@@ -3186,8 +3354,12 @@ function sitePrims() {
   [[[0, mz], [h.x, mz]], [[h.x + h.w, mz], [P.w, mz]], [[mx, 0], [mx, h.z]], [[mx, h.z + h.d], [mx, P.d]]].forEach(([a, b]) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .2) return; pl('BEMASSUNG', [a, b]); tx('BEMASSUNG', (a[0] + b[0]) / 2 + .15, (a[1] + b[1]) / 2 + .15, fmt(L), .3, 'c'); });
   tx('BEMASSUNG', P.w / 2, P.d + .5, `Grundstück ${fmt(P.w)} × ${fmt(P.d)} m = ${fmt(P.w * P.d, 0)} m²`, .4, 'c');
   for (const o of S.objects) {
-    const K = KINDS[o.k], Lr = { bau: 'NEBENGEBAEUDE', wasser: 'WASSER', flaeche: 'FLAECHEN', pflanze: 'BAEUME' }[K.g];
-    if (K.g === 'pflanze') out.push({ L: Lr, t: 'ci', x: o.x, y: o.z, r: o.w / 2 }); else pl(Lr, o.shape === 'oval' ? ovalP(o) : corners(o), 1);
+    const K = KINDS[o.k], Lr = { bau: 'NEBENGEBAEUDE', wasser: 'WASSER', flaeche: 'FLAECHEN', pflanze: 'BAEUME', garten: 'FLAECHEN', bewaesserung: 'WASSER', licht: 'ELEKTRO' }[K.g];
+    if (K.plant) { const s = plantSize(PLANTS[o.sp], ui.gy ?? 5); out.push({ L: Lr, t: 'ci', x: o.x, y: o.z, r: Math.max(.1, s.b / 2) }); if (s.b > 1.2) tx('TEXT', o.x, o.z - .3, PLANTS[o.sp].bot, .22, 'c'); continue; }
+    if (K.g === 'licht') { out.push({ L: Lr, t: 'ci', x: o.x, y: o.z, r: .15 }); tx('TEXT', o.x + .25, o.z, `${o.circ || 'A'}`, .25); continue; }
+    if (o.k === 'regner') { out.push({ L: Lr, t: 'ci', x: o.x, y: o.z, r: K.r }); continue; }
+    if (K.g === 'pflanze') out.push({ L: Lr, t: 'ci', x: o.x, y: o.z, r: o.w / 2 }); else pl(Lr, o.poly ? o.poly.map(([a, b]) => o2w(o, a, b)) : o.shape === 'oval' ? ovalP(o) : corners(o), 1);
+    if (K.g === 'garten' || K.g === 'bewaesserung') continue;
     if (K.g === 'bau' && o.roof !== 'flach') pl('BEMASSUNG', [o2w(o, ...(o.ridge === 'z' ? [o.roof === 'sattel' ? 0 : o.w / 2, -o.d / 2] : [-o.w / 2, o.roof === 'sattel' ? 0 : o.d / 2])), o2w(o, ...(o.ridge === 'z' ? [o.roof === 'sattel' ? 0 : o.w / 2, o.d / 2] : [o.w / 2, o.roof === 'sattel' ? 0 : o.d / 2]))]);
     tx('TEXT', o.x, o.z + (K.g === 'flaeche' ? -.15 : .1), o.name, K.g === 'flaeche' ? .3 : .4, 'c');
     if (K.g === 'bau' || K.g === 'wasser') tx('TEXT', o.x, o.z - .5, K.g === 'bau' ? `${fmt(o.w)} × ${fmt(o.d)} m` : `${fmt(o.depth, 1)} m tief`, .28, 'c');
@@ -3719,7 +3891,7 @@ function drawSection() {
         const poly = [[bot[0][0], -.03], ...bot, [bot.at(-1)[0], -.03]];
         o_push(`<polygon points="${poly.map(p => X(p[0]) + ',' + Y(p[1])).join(' ')}" fill="#8cc4e4" stroke="#2b3a33" stroke-width="2"/>`, { L: 'WASSER', t: 'pl', c: 1, p: poly });
       }
-      L.push([X(mid), Y(0), `${o.name} · ${fmt(o.depth, 1)} m tief`, '#3f7fa6']);
+      L.push([X(mid), Y(0), `${o.name} · ${fmt(o.depth, 1)} m tief${o.k === 'teich' && o.zones !== false ? ' · Sumpf 0–20 cm, Flachwasser 20–50 cm, Tiefwasser' : ''}`, '#3f7fa6']);
     } else if (K.g === 'flaeche') {
       const sf = SURFACES[o.mat] || SURFACES.pflaster;
       rect(ua, ub, -.08, -.3, '#d9cfb8'); rect(ua, ub, .02, -.08, sf[1]);
@@ -3847,7 +4019,7 @@ async function checkUpdate(manual) {
 // Beispielhaus mit Elektro-Vorschlag in allen Räumen
 function sampleFull() { S = sample(); suggestElec(allSpaces()); return S; }
 // Testzugang für automatische Prüfungen (nur mit ?selftest in der Adresse)
-if (new URLSearchParams(location.search).has('selftest')) window.__hp = { world, get ui() { return ui; }, get draft() { return draft; }, buildReport, sitePrims, floorPrims, allSheets, toDxf, buildIfc, costs: () => costs(S, costMeasures()), get S() { return S; }, scr(x, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, fy(ui.f), z).applyMatrix4(world.matrixWorld).project(ocam); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, wallFaces, footprint, houseRoof, plotCheck, wallPath, LIB, finishTable, roomSurfaces };
+if (new URLSearchParams(location.search).has('selftest')) window.__hp = { world, get ui() { return ui; }, get draft() { return draft; }, buildReport, sitePrims, floorPrims, allSheets, toDxf, buildIfc, costs: () => costs(S, costMeasures()), get S() { return S; }, scr(x, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, fy(ui.f), z).applyMatrix4(world.matrixWorld).project(ocam); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, wallFaces, footprint, houseRoof, plotCheck, wallPath, LIB, finishTable, roomSurfaces, KINDS, PLANTS };
 
 /* ---------- Start ---------- */
 async function boot() {
@@ -3859,7 +4031,7 @@ async function boot() {
   S = restored || sampleFull();
   renderLayers(); syncSunbar();
   $('#trade').innerHTML = Object.entries(TRADES).map(([k, t]) => `<option value="${k}" ${k === (ui.trade || 'alle') ? 'selected' : ''}>${t.n}</option>`).join(''); $('#trade').onchange = e => setTrade(e.target.value);
-  $('#tLabels').setAttribute('aria-pressed', ui.labels); $('#tSoil').setAttribute('aria-pressed', ui.soilT); $('#tFlow').setAttribute('aria-pressed', !!ui.flow);
+  $('#tLabels').setAttribute('aria-pressed', ui.labels); $('#tSoil').setAttribute('aria-pressed', ui.soilT); $('#tNight').setAttribute('aria-pressed', !!ui.night); if (ui.night) setTimeout(applyNight, 0); $('#tFlow').setAttribute('aria-pressed', !!ui.flow);
   commit(); dirty = false; setTitle();
   setMode(ONE(ui.mode, ['aussen', 'innen', 'grundriss', 'schnitt', 'begehen'], 'aussen'));
   dirty = wasDirty; setTitle();

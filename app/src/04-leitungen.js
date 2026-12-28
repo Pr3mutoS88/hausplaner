@@ -214,8 +214,8 @@ function siteRoutes({ dev, yF, cel, exA, zs, y3, s }) {
     const L = (lx, lz) => o2w(o, lx - o.w / 2, lz - o.d / 2);
     const qiL = [oe.local[0] - oe.ln[0] * .4 + o.w / 2, oe.local[1] - oe.ln[1] * .4 + o.d / 2];
     const lPath = (a, b, y) => [a, [b[0], a[1]], b].map(p => { const w = L(...p); return [w[0], y, w[1]]; });
-    const oRooms = S.rooms.filter(q => q.b === o.id), devPos = bld ? Qi : out(oe.p, .6);
-    if (!bld) items.push({ m: 'strom', f: 'site', t: 'box', lab: o.k === 'teich' ? 'Teichpumpe + Filter' : 'Pooltechnik (Pumpe, Filter)', pos: [devPos[0], .3, devPos[1]], size: [.6, .6, .6], col: '#7f8a93', out: 1 });
+    const oRooms = S.rooms.filter(q => q.b === o.id), devPos = bld ? Qi : K.g !== 'wasser' ? [o.x, o.z] : out(oe.p, .6);
+    if (K.g === 'wasser') items.push({ m: 'strom', f: 'site', t: 'box', lab: o.k === 'teich' ? 'Teichpumpe + Filter' : 'Pooltechnik (Pumpe, Filter)', pos: [devPos[0], .3, devPos[1]], size: [.6, .6, .6], col: '#7f8a93', out: 1 });
     for (const m of ['strom', 'telekom', 'wasser']) {
       if (!o.conn[m] || !dev[m]) continue;
       const d = DEPTH[m], k = OFF[m], sh = p => [p[0] + k, -d, p[1] + k], D = dev[m];

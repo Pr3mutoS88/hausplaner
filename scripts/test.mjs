@@ -54,6 +54,27 @@ ok(nNew >= 100 && fin.rooms > 8 && fin.tot > 4 && fin.cost > 1000 && fin.paint >
 await ev(() => { document.querySelector('#libQ').value = 'pendel'; document.querySelector('#libQ').dispatchEvent(new Event('input')); });
 ok(await ev(() => { const vis = [...document.querySelectorAll('#libCats [data-place]')].filter(b => !b.hidden && !b.closest('details').hidden); return vis.length >= 2 && vis.every(b => b.dataset.q.includes('pendel')); }), 'Suche in der Möbelauswahl');
 await ev(() => { const S = window.__hp.S; S.items = S.items.filter(i => !/^n\d+$/.test(i.id)); }); await change();
+// Etappe 5: Garten, Teich und Außenbeleuchtung
+await ev(() => { document.querySelector('#dSite').open = true; });
+const g0 = await ev(() => window.__hp.S.objects.length);
+await ev(() => { for (const b of document.querySelectorAll('[data-plant]')) b.click(); for (const k of Object.keys(window.__hp.KINDS).filter(k => ['garten', 'licht', 'bewaesserung'].includes(window.__hp.KINDS[k].g))) document.querySelector(`[data-add="${k}"]`).click(); });
+await pg.waitForTimeout(800);
+const g1 = await ev(() => ({ n: window.__hp.S.objects.length, plants: Object.keys(window.__hp.PLANTS).length }));
+for (const m of ['aussen', 'begehen', 'schnitt', 'grundriss']) { await pg.click(`button[data-mode=${m}]`); await pg.waitForTimeout(400); }
+await pg.click('#tNight'); await pg.waitForTimeout(800); await pg.click('button[data-mode=aussen]'); await pg.waitForTimeout(600); await pg.click('#tNight'); await pg.waitForTimeout(400);
+ok(g1.n - g0 >= 105 && g1.plants >= 75 && !errors.length, `Garten: ${g1.plants} Pflanzenarten und alle Gartenelemente, Leuchten und Bewässerung gesetzt, Nachtansicht`);
+await ev(() => { document.querySelector('#gYears').value = 20; document.querySelector('#gYears').dispatchEvent(new Event('input')); }); await pg.waitForTimeout(600);
+await pg.click('button[data-mode=grundriss]'); await pg.waitForTimeout(300);
+await ev(() => { window.scrollTo(0, 0); document.querySelector('#aMat').value = 'mulch'; document.querySelector('#aMat').dispatchEvent(new Event('change')); document.querySelector('#aDraw').click(); }); await pg.waitForTimeout(500);
+await ev(() => window.scrollTo(0, 0)); await pg.waitForTimeout(200);
+{ const pts = await ev(() => { const P = window.__hp.S.plot; return [[2, 2], [6, 2], [6, 4.5], [2, 4]].map(([x, z]) => window.__hp.scr(x, z)); }); for (const [x, y] of pts) { await pg.mouse.click(x, y); await pg.waitForTimeout(150); } await pg.mouse.click(pts[0][0], pts[0][1]); await pg.waitForTimeout(500); }
+const area = await ev(() => { const o = window.__hp.S.objects.at(-1); return { poly: o.poly?.length, mat: o.mat }; });
+ok(area.poly === 4 && area.mat === 'mulch' && !errors.length, 'Freie Gartenfläche (Rindenmulch) im Lageplan gezeichnet');
+const pond = await ev(() => { const S = window.__hp.S, t = S.objects.find(o => o.k === 'teich'); window.__hp.ui.selObj = t.id; document.querySelector('[data-k="house.fh"]').dispatchEvent(new Event('change')); return new Promise(r => setTimeout(() => r(document.querySelector('#pSite').textContent), 400)); });
+const costTxt = await ev(() => { const c = document.querySelector('#costAll'); if (!c.checked) c.click(); return document.querySelector('#pCost').textContent; });
+const dxf3 = await ev(() => window.__hp.toDxf(window.__hp.allSheets().flatMap(s => s.prims), 'Test'));
+ok(/Teichfolie/.test(pond) && /Außenbeleuchtung/.test(pond) && /Pflanzen \(Richtpreise/.test(costTxt) && /Außenleuchten/.test(costTxt) && /EOF\s*$/.test(dxf3) && !errors.length, 'Teichrechner, Lichtkreise, Kosten und Pläne für den Garten');
+await ev(() => { const u = window.__hp.ui; u.site = false; u.tool = 'select'; u.selObj = null; document.querySelector('[data-k="house.fh"]').dispatchEvent(new Event('change')); }); await pg.waitForTimeout(400);
 // Freier Grundriss (2.0): Umwandeln, Wände zeichnen, Bogen, Raum erkennen, Wand ziehen, Speichern
 await pg.click('button[data-mode=grundriss]'); await pg.waitForTimeout(400);
 await ev(() => { document.querySelector('#freeOn').scrollIntoView(); }); await pg.click('#freeOn'); await pg.waitForTimeout(200); await pg.click('#dlg button[value=ok]'); await pg.waitForTimeout(800);

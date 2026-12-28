@@ -10,7 +10,7 @@ const root = join(import.meta.dirname, '..');
 const rd = f => readFileSync(join(root, f), 'utf8');
 const fail = m => { console.error('FEHLER:', m); process.exitCode = 1; };
 const tmp = mkdtempSync(join(tmpdir(), 'hp-'));
-for (const f of ['src/main.js', 'src/preload.js', 'app/app.js', 'app/aussen.js', 'app/export.js', 'app/ausbau.js', 'app/ifc.js', 'app/energie.js', 'app/einrichtung.js', 'scripts/test.mjs', 'scripts/bundle.mjs', 'scripts/vendor.mjs', 'scripts/notices.mjs', 'scripts/checksums.mjs']) {
+for (const f of ['src/main.js', 'src/preload.js', 'app/app.js', 'app/aussen.js', 'app/export.js', 'app/ausbau.js', 'app/ifc.js', 'app/energie.js', 'app/einrichtung.js', 'app/garten.js', 'scripts/test.mjs', 'scripts/bundle.mjs', 'scripts/vendor.mjs', 'scripts/notices.mjs', 'scripts/checksums.mjs']) {
   let file = join(root, f);
   if (f.startsWith('app/')) { file = join(tmp, f.slice(4).replace(/\.js$/, '.mjs')); copyFileSync(join(root, f), file); }
   execFileSync(process.execPath, ['--check', file], { stdio: 'inherit' });

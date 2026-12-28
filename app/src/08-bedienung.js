@@ -17,6 +17,7 @@ const TOOLHINT = {
   calib: 'Zwei Punkte mit bekanntem Abstand anklicken, z. B. Enden einer Maßkette',
   opening: 'Auf eine Außenwand klicken: Fenster oder Tür setzen · vorhandene ziehen: verschieben · Entf: löschen',
   place: 'In den Grundriss klicken, um das Element zu setzen · Esc: fertig · Steckdosen und Schalter rasten an der Wand ein',
+  area: 'Ecken der Gartenfläche anklicken · Klick auf den ersten Punkt oder Doppelklick beendet sie · Belag in der Seitenleiste unter Außenanlagen',
   wall: 'Punkte anklicken: Wandzug · Enden rasten ein, Winkel in 15°-Schritten · L: Länge eingeben · Doppelklick oder Enter: fertig · Klick auf ersten Punkt: geschlossen · Esc: abbrechen',
   arc: 'Drei Klicks: Anfang, Ende, dann einen Punkt auf dem Bogen',
   roomfind: 'In eine von Wänden umschlossene Fläche klicken: Raum anlegen',
@@ -132,6 +133,7 @@ function finishFence(closed) {
   const pts = draft.pts.filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > .05), kind = draft.kind;
   draft = null; hover = null; drawFx();
   if (kind === 'asbuilt') return finishAsbuilt(pts);
+  if (kind === 'area') return finishArea(pts);
   if (pts.length < 2) return;
   push(); const f = newFence(pts, ui.fenceType || 'doppelstab', { closed: closed && pts.length > 2 }); S.fences.push(f); ui.selObj = f.id; ui.tool = 'select';
   commit(); toast(`Zaun mit ${fmt(fenceLength(f), 1)} m angelegt.`);
@@ -264,7 +266,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
     push(); ensureOps(); const o = newOp(ui.f, ns.side, 0, ui.opK || 'fenster'); o.pos = clamp(Math.round(ns.pos * 20) / 20, o.w / 2 + .2, sideLen(ns.side) - o.w / 2 - .2); if (ui.f < 0) { o.sill = Math.min(o.sill, 1.6); o.h = Math.min(o.h, .8); o.sill = fH(-1) - SL - .3 - o.h; }
     S.ops.push(o); ui.selOp = o.id; ui.selItem = null; commit(); return;
   }
-  else if (ui.site && (tool === 'fence' || tool === 'asbuilt')) {
+  else if (ui.site && (tool === 'fence' || tool === 'asbuilt' || tool === 'area')) {
     const p = snapPt(g);
     if (!draft) draft = { pts: [], kind: tool };
     if (draft.pts.length > 2 && Math.hypot(p[0] - draft.pts[0][0], p[1] - draft.pts[0][1]) < .5) return finishFence(true);

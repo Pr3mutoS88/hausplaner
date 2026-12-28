@@ -4,6 +4,7 @@
 /* ---------- Bibliothek ---------- */
 // g: Gruppe (bau, wasser, flaeche, pflanze). w/d: Breite/Tiefe in m. h: Traufhöhe bzw. Baumhöhe.
 // conn: Anschlüsse, die beim Anlegen eingeschaltet sind; can: Anschlüsse, die möglich sind.
+import { GKINDS, SURF2, PLANTS } from './garten.js';
 export const KINDS = {
   garage: { n: 'Garage', g: 'bau', w: 3.2, d: 6, h: 2.7, roof: 'flach', pitch: 3, col: '#dcd7cf', roofCol: '#6f7378', door: 'tor', conn: ['strom'], can: ['strom', 'wasser', 'telekom'] },
   doppelgarage: { n: 'Doppelgarage', g: 'bau', w: 6, d: 6, h: 2.7, roof: 'flach', pitch: 3, col: '#dcd7cf', roofCol: '#6f7378', door: 'tor2', conn: ['strom'], can: ['strom', 'wasser', 'telekom'] },
@@ -19,11 +20,13 @@ export const KINDS = {
   beet: { n: 'Beet', g: 'flaeche', w: 3, d: 1.2, mat: 'beet' },
   baum: { n: 'Baum', g: 'pflanze', w: 4, d: 4, h: 6 }
 };
-export const GROUPS = [['bau', 'Gebäude'], ['wasser', 'Wasser'], ['flaeche', 'Flächen'], ['pflanze', 'Pflanzen']];
+Object.assign(KINDS, GKINDS);
+export const GROUPS = [['bau', 'Gebäude'], ['wasser', 'Wasser'], ['flaeche', 'Flächen'], ['pflanze', 'Pflanzen'], ['garten', 'Gartenelemente und Möbel'], ['bewaesserung', 'Bewässerung'], ['licht', 'Außenbeleuchtung']];
 export const SURFACES = {
   pflaster: ['Pflaster', '#bdb8ae', 1], beton: ['Beton', '#c9c7c2', 1], holz: ['Holzdeck', '#a67c52', 1], kies: ['Kies', '#d8d0bf', 0],
   rasengitter: ['Rasengitter', '#8fae6b', 0], beet: ['Beet', '#6b4f36', 0]
 }; // [Name, Farbe, versiegelt]
+Object.assign(SURFACES, SURF2);
 export const FENCES = {
   doppelstab: { n: 'Doppelstabmatte', col: '#2f4f3a', t: .05, op: .55 },
   holz: { n: 'Holzzaun', col: '#8a6845', t: .05, op: 1 },
@@ -46,6 +49,9 @@ export function newObject(k, x, z, extra = {}) {
   if (K.g === 'wasser') Object.assign(o, { depth: K.depth, shape: K.shape });
   if (K.g === 'flaeche') o.mat = K.mat;
   if (K.g === 'pflanze') o.h = K.h;
+  if (K.plant) { const p = PLANTS[extra.sp] || PLANTS.feldahorn; Object.assign(o, { sp: extra.sp in PLANTS ? extra.sp : 'feldahorn', name: p.de, w: p.b, d: p.b, h: p.h, y0: 0 }); }
+  if (['garten', 'licht', 'bewaesserung'].includes(K.g)) o.h = K.h;
+  if (K.g === 'licht') Object.assign(o, { circ: 'A', sw: 'daemmerung' });
   if (K.can) o.conn = Object.fromEntries(K.can.map(m => [m, K.conn.includes(m)]));
   return Object.assign(o, extra);
 }
@@ -175,10 +181,12 @@ export function siteChecks(S, fmt) {
 }
 
 /* ---------- Mengen ---------- */
+// Fläche eines Objekts: Oval, Vieleck (freie Gartenfläche) oder Rechteck
+export const objArea = o => o.poly?.length > 2 ? Math.abs(o.poly.reduce((s, q, i) => { const r = o.poly[(i + 1) % o.poly.length]; return s + q[0] * r[1] - r[0] * q[1]; }, 0) / 2) : o.shape === 'oval' ? Math.PI * o.w * o.d / 4 : o.w * o.d;
 export function quantities(S) {
   const P = S.plot, h = S.house, plot = P.w * P.d, rows = [];
   const objs = S.objects || [];
-  const area = o => o.shape === 'oval' ? Math.PI * o.w * o.d / 4 : o.w * o.d;
+  const area = objArea;
   let built = h.w * h.d + (S.wings || []).reduce((s, q) => s + q.w * q.d, 0), sealed = 0;
   for (const o of objs) {
     const K = KINDS[o.k], A = area(o);
@@ -188,6 +196,9 @@ export function quantities(S) {
       rows.push([o.name, K.n, `${fmtN(A)} m² · ca. ${fmtN(vol)} m³ Wasser`]);
       if (o.k === 'pool') sealed += A;
     } else if (K.g === 'flaeche') { const sf = SURFACES[o.mat]; rows.push([o.name, sf[0], `${fmtN(A)} m²`]); if (sf[2]) sealed += A; }
+    else if (K.plant) { const p = PLANTS[o.sp]; rows.push([o.name, p.bot, `Endgröße ${fmtN(p.h)} × ${fmtN(p.b)} m · ${p.licht}${o.n > 1 ? ` · ${o.n} Stück` : ''}`]); }
+    else if (K.g === 'licht') rows.push([o.name, K.n, `${K.lm} lm · Kreis ${o.circ || 'A'}`]);
+    else if (K.g === 'garten' || K.g === 'bewaesserung') rows.push([o.name, K.n, `${fmtN(o.w)} × ${fmtN(o.d)} m`]);
     else rows.push([o.name, K.n, `Krone ${fmtN(o.w)} m, Höhe ${fmtN(o.h)} m`]);
   }
   for (const f of S.fences || []) {
@@ -221,5 +232,6 @@ export function pondDepth(o, X, Z) {
   const [lx, lz] = w2o(o, X, Z), r = o.shape === 'oval' ? Math.hypot(lx / (o.w / 2), lz / (o.d / 2)) : Math.max(Math.abs(lx) / (o.w / 2), Math.abs(lz) / (o.d / 2));
   if (r > 1) return null;
   if (o.k === 'pool') return o.depth;
+  if (o.zones === false) return Math.max(.05, o.depth * Math.sqrt(Math.max(0, 1 - r * r)));
   return r > .78 ? Math.min(.2, o.depth) : r > .5 ? Math.min(.5, o.depth) : o.depth;
 }

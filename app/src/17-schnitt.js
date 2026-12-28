@@ -109,7 +109,7 @@ function drawSection() {
         const poly = [[bot[0][0], -.03], ...bot, [bot.at(-1)[0], -.03]];
         o_push(`<polygon points="${poly.map(p => X(p[0]) + ',' + Y(p[1])).join(' ')}" fill="#8cc4e4" stroke="#2b3a33" stroke-width="2"/>`, { L: 'WASSER', t: 'pl', c: 1, p: poly });
       }
-      L.push([X(mid), Y(0), `${o.name} · ${fmt(o.depth, 1)} m tief`, '#3f7fa6']);
+      L.push([X(mid), Y(0), `${o.name} · ${fmt(o.depth, 1)} m tief${o.k === 'teich' && o.zones !== false ? ' · Sumpf 0–20 cm, Flachwasser 20–50 cm, Tiefwasser' : ''}`, '#3f7fa6']);
     } else if (K.g === 'flaeche') {
       const sf = SURFACES[o.mat] || SURFACES.pflaster;
       rect(ua, ub, -.08, -.3, '#d9cfb8'); rect(ua, ub, .02, -.08, sf[1]);
