@@ -131,5 +131,8 @@
         "--talk-name=org.freedesktop.portal.*"
       ]
     }
+  },
+  "overrides": {
+    "tar": "^8.1.4"
   }
 }
