@@ -4,7 +4,7 @@ Hausplaner 3D ist ein Linux-Programm, mit dem du Haus, Grundstück und Räume in
 
 **Produktseite:** https://pr3mutos88.github.io/hausplaner/ · aktuelle Version **1.0.0**
 
-![Hausplaner 3D – Haus mit durchsichtigem Erdreich und Hausanschlüssen](docs/bilder/hero.webp)
+![Hausplaner 3D – Haus mit Garage, Teich und Zaun auf dem Grundstück](docs/bilder/hero.webp)
 
 ## Downloads
 
@@ -59,6 +59,17 @@ Projekte, die du nicht ausdrücklich speicherst, sichert die App automatisch in 
 | **Schnitt** | 3D-Schnitt durch Haus und Erdreich, dazu ein maßstäblicher 2D-Schnitt. |
 | **Rundgang** | Durchs Haus gehen mit W A S D oder den Pfeiltasten. |
 
+| **Fluss** | Schalter oben rechts: Strom (gelb), Kaltwasser (blau), Warmwasser (rot) und die übrigen Leitungen fließen sichtbar in ihrer Richtung, in 3D und im 2D-Schnitt. |
+
+### Außenanlagen und Nebengebäude
+
+- **Gebäude**: Garage, Doppelgarage, Carport, Gerätehaus, Gartenhaus und Gästehaus. Gartenhaus und Gästehaus bekommen eigene Räume, die du wie im Haupthaus zeichnest.
+- **Garten**: Teich mit Tiefe, Pool, Terrasse, Wege, Stellplätze, Beete und Bäume
+- **Zäune**: frei zeichnen oder entlang der Grundstücksgrenze, als Doppelstab-, Holz- oder Maschendrahtzaun, Hecke, Mauer oder Gabione, mit Gartentüren und Toren
+- **Bedienen**: im Lageplan ziehen, an den Ecken in der Größe ändern, mit R drehen, mit Entf löschen
+- **Anschlüsse**: Nebengebäude an Strom (mit Wallbox in der Garage), Wasser, Telekom und Abwasser anschließen. Die Leitungen laufen im Graben ums Haus, das Gefälle zum Revisionsschacht wird geprüft.
+- **Prüfung und Mengen**: Grenzbebauung, Abstände, Überschneidungen; überbaute und versiegelte Fläche mit Grundflächenzahl
+
 ### Schnitt und Prüfung
 
 Der 2D-Schnitt zeigt:
@@ -99,7 +110,9 @@ So kommst du am schnellsten von einem Papierplan zum 3D-Modell:
 
 - **Projektdatei `.hausplan`**: enthält alle Pläne und Fotos. Bilder werden dafür auf höchstens 2600 Pixel verkleinert.
 - **Automatische Sicherung** bei jeder Änderung
-- **Export**: Schnitt als SVG mit Legende, 3D-Ansicht als PNG, Leitungs- und Raumliste als CSV für Tabellenprogramme
+- **Planmappe als PDF (A3)** für Architekten und Planer: Deckblatt mit 3D-Ansicht, Lageplan, Grundrisse aller Geschosse und Nebengebäude, zwei Schnitte, Leitungsliste, Prüfung, Räume und Mengen, jeweils mit Maßstab und Plankopf
+- **Zeichnung als DXF** für CAD-Programme wie AutoCAD, ArchiCAD, Allplan, Vectorworks oder LibreCAD, mit einer Ebene je Bauteil und Leitungsart, Einheit Meter. DWG ist ein geschlossenes Format; die DXF-Datei lässt sich im CAD-Programm als DWG speichern.
+- **Weitere Exporte**: Schnitt als SVG mit Legende, 3D-Ansicht als PNG, Leitungs-, Raum- und Außenanlagenliste als CSV
 
 Die App arbeitet vollständig offline. Sie sendet keine Daten und lädt keine Inhalte aus dem Internet.
 

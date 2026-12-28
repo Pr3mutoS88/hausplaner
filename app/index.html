@@ -103,6 +103,16 @@ aside summary{padding:14px 16px;font-weight:700;font-size:17px;cursor:pointer;mi
 .x{border:1px solid var(--line);background:none;border-radius:6px;width:38px}
 textarea{width:100%;min-height:80px}
 .h3{font-size:13px;font-weight:700;color:var(--ink);margin-top:4px}
+.lib{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.lib button{border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:6px 4px;min-height:40px;font-size:13px;font-weight:600}
+.lib button:hover{border-color:var(--acc)}
+.obj{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px;display:grid;gap:6px}
+.obj.on{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+.obj .top{display:flex;gap:6px;align-items:center}
+.obj .top input{flex:1}
+.obj .top small{color:var(--mute);white-space:nowrap}
+.obj .sm{border:1px solid var(--line);background:none;border-radius:6px;min-height:34px;padding:0 8px;font-size:13px}
+.qty{font-size:13px}.qty td{padding:4px 6px}
 
 .dz{border:2px dashed var(--bp);border-radius:10px;padding:16px;text-align:center;background:var(--bg);display:grid;gap:8px;justify-items:center}
 .dz b{font-size:16px}
@@ -147,6 +157,7 @@ dialog .lb{width:100%;max-height:60vh;object-fit:contain;background:#000;border-
     <button id="bImport" class="pri" title="Pläne, Bilder, Fotos oder CSV importieren (Strg+I)">Importieren</button>
     <button id="bOpen" title="Projekt öffnen (Strg+O)">Öffnen</button>
     <button id="bSave" title="Projekt speichern (Strg+S)">Speichern</button>
+    <button id="bExport" title="PDF-Planmappe, DXF für CAD und mehr (Strg+E)">Exportieren</button>
     <button id="undo" title="Rückgängig (Strg+Z)">Rückgängig</button>
   </div>
 </header>
@@ -158,6 +169,7 @@ dialog .lb{width:100%;max-height:60vh;object-fit:contain;background:#000;border-
   <div class="ov tc" id="tools"></div>
   <div class="ov tr">
     <button class="chip" id="tLabels" aria-pressed="true">Beschriftungen</button>
+    <button class="chip" id="tFlow" aria-pressed="false" title="Strom, Kalt- und Warmwasser fließen sichtbar durch die Leitungen">Fluss</button>
     <button class="chip" id="tSoil" aria-pressed="false">Erdreich transparent</button>
   </div>
   <div class="ov bl" id="layers"></div>
@@ -195,6 +207,7 @@ dialog .lb{width:100%;max-height:60vh;object-fit:contain;background:#000;border-
     <div id="pPhotos"></div>
   </div></details>
   <details open><summary>Grundstück und Haus</summary><div class="pb" id="pHaus"></div></details>
+  <details open id="dSite"><summary>Außenanlagen und Nebengebäude</summary><div class="pb" id="pSite"></div></details>
   <details open id="dRooms"><summary>Räume</summary><div class="pb" id="pRooms"></div></details>
   <details><summary>Anschlüsse und Technik</summary><div class="pb" id="pConn"></div></details>
   <details><summary>Projekt und Export</summary><div class="pb" id="pData"></div></details>

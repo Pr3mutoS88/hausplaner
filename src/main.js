@@ -66,10 +66,14 @@ function buildMenu() {
       { label: 'Pläne, Bilder, Fotos importieren…', accelerator: 'CmdOrCtrl+I', click: () => send('import') },
       { label: 'Raumliste (CSV) importieren…', click: () => send('importCsv') },
       { label: 'Exportieren', submenu: [
+        { label: 'Planmappe als PDF (A3)…', accelerator: 'CmdOrCtrl+E', click: () => send('exportPdf') },
+        { label: 'Zeichnung als DXF (CAD)…', click: () => send('exportDxf') },
+        { type: 'separator' },
         { label: 'Schnitt als SVG…', click: () => send('exportSvg') },
         { label: '3D-Ansicht als PNG…', accelerator: 'CmdOrCtrl+P', click: () => send('exportPng') },
         { label: 'Leitungsliste als CSV…', click: () => send('exportLines') },
-        { label: 'Raumliste als CSV…', click: () => send('exportRooms') }
+        { label: 'Raumliste als CSV…', click: () => send('exportRooms') },
+        { label: 'Außenanlagen als CSV…', click: () => send('exportSite') }
       ] },
       { type: 'separator' },
       { role: 'quit', label: 'Beenden' }
@@ -132,6 +136,23 @@ ipcMain.handle('file:export', async (_e, { name, data, base64, ext }) => {
   return r.filePath;
 });
 
+// PDF-Planmappe: Bericht in einem unsichtbaren Fenster ohne JavaScript laden und drucken
+let reportHtml = '';
+ipcMain.handle('pdf:export', async (_e, { html, name }) => {
+  if (typeof html !== 'string' || html.length > 200e6) throw new Error('Ungültiger Bericht');
+  const r = await dialog.showSaveDialog(win, { title: 'Planmappe speichern', defaultPath: name || 'Planmappe.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  if (r.canceled || !r.filePath) return null;
+  reportHtml = html;
+  const pw = new BrowserWindow({ show: false, width: 1600, height: 1130, webPreferences: { javascript: false, sandbox: true, contextIsolation: true } });
+  try {
+    await pw.loadURL('app://hausplaner/__planmappe.html');
+    const pdf = await pw.webContents.printToPDF({ pageSize: 'A3', landscape: true, printBackground: true, margins: { marginType: 'none' }, preferCSSPageSize: true });
+    const file = r.filePath.toLowerCase().endsWith('.pdf') ? r.filePath : r.filePath + '.pdf';
+    await fs.writeFile(file, pdf);
+    return file;
+  } finally { reportHtml = ''; pw.destroy(); }
+});
+
 ipcMain.handle('autosave:write', async (_e, content) => {
   if (typeof content !== 'string') return false;
   await fs.mkdir(app.getPath('userData'), { recursive: true });
@@ -158,6 +179,7 @@ app.whenReady().then(() => {
   // app://hausplaner/… liefert nur Dateien aus dem app-Ordner aus
   protocol.handle('app', req => {
     const rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, '');
+    if (rel === '__planmappe.html' && reportHtml) return new Response(reportHtml, { headers: { 'content-type': 'text/html; charset=utf-8' } });
     const file = path.normalize(path.join(APP_DIR, rel || 'index.html'));
     if (!file.startsWith(APP_DIR + path.sep)) return new Response('Nicht erlaubt', { status: 403 });
     // Datei direkt lesen statt über das Netzwerk-Modul: so greift die Netzsperre unten nicht

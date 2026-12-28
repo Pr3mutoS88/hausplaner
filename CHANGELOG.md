@@ -1,5 +1,16 @@
 # Änderungen
 
+## 1.1.0 – 2026-12-28
+
+- Außenanlagen und Nebengebäude: Garage, Doppelgarage, Carport, Gerätehaus, Gartenhaus und Gästehaus mit eigenen Räumen, dazu Teich, Pool, Terrasse, Wege, Stellplätze, Beete und Bäume. Alles frei verschieben, in der Größe ändern und drehen.
+- Zaunplanung: Zäune frei zeichnen oder entlang der Grenze, sechs Zaunarten, Höhe einstellbar, Gartentüren und Tore setzen
+- Nebengebäude lassen sich an Strom, Wasser, Telekom und Abwasser anschließen. Die Leitungen werden im Graben um das Haus geführt, mit Gefälleprüfung zum Revisionsschacht.
+- Neue Prüfungen: Grenzbebauung, Abstand Gästehaus, Teichtiefe, Überschneidungen, Zaunhöhe; Mengen und Grundflächenzahl (GRZ) in der Seitenleiste
+- Export für Architekten: Planmappe als PDF (A3) mit Lageplan, Grundrissen, Schnitten, Leitungsliste, Prüfung, Räumen und Mengen, dazu Zeichnung als DXF für CAD-Programme (mit Ebenen je Leitungsart, Einheit Meter)
+- Fluss-Ansicht: Strom (gelb), Kaltwasser (blau) und Warmwasser (rot) fließen sichtbar durch die Leitungen, in 3D und im Schnitt
+- Warmwasser als eigene Leitungsart, Strom jetzt gelb, Gas violett
+- CSV-Raumlisten können eine Spalte „Gebäude“ enthalten
+
 ## 1.0.0 – 2026-12-28
 
 Erste Veröffentlichung.
