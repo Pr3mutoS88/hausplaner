@@ -1,19 +1,39 @@
 # Änderungen
 
-## 2.0.0-beta.1 – 2026-12-28 (Vorabversion)
+## 2.0.0 – 2026-12-28
 
-Erste Etappe von Version 2.0: freie Grundrisse.
+Große Erweiterung: freie Grundrisse, neue Dachformen, Innengestaltung sowie Garten, Teich und Außenbeleuchtung.
 
-- Freier Grundriss: Wände als einzelne Linien und Bögen je Geschoss, mit Wandart (Außen-, Innen-, Trockenbau-, Brandwand) und Dicke
-- Werkzeuge „Wand zeichnen“ (Enden rasten ein, Winkel in 15°-Schritten, Länge per Taste L eingeben) und „Bogenwand“ (drei Klicks)
-- „Raum erkennen“: ein Klick in eine von Wänden umschlossene Fläche legt den Raum als Vieleck an; Räume folgen beim Verschieben der Wände
-- Wände und Wandenden ziehen, angeschlossene Wände wandern mit; Wandkarte mit Art, Dicke, Länge, „auf alle Geschosse kopieren“ und Löschen
-- Fenster und Türen an geraden freien Wänden setzen und verschieben
-- Bestehende Projekte lassen sich mit einem Klick umwandeln: Rechteckhaus, Flügel, Innenwände, Fenster und Türen werden zu Wänden
-- Grundfläche, Decken und Bodenplatte als Vieleck; Grundriss-Pläne und DXF zeichnen freie Wände und Räume
+**Freier Grundriss**
+- Wände als einzelne Linien und Bögen je Geschoss, mit Wandart (Außen-, Innen-, Trockenbau-, Brandwand) und Dicke; schräge Wände, Rundungen und Vielecke
+- Werkzeuge „Wand zeichnen“ (Enden rasten ein, Winkel in 15°-Schritten, Länge mit Taste L), „Bogenwand“ und „Raum erkennen“ (Klick in eine umschlossene Fläche legt den Raum als Vieleck an)
+- Wände und Wandenden ziehen, angeschlossene Wände und Räume folgen; Wandkarte mit Art, Dicke, Länge, Kopieren auf alle Geschosse
+- Fenster und Türen auch in Bogenwänden
+- Bestehende Projekte mit einem Klick umwandeln (Rechteckhaus, Flügel, Innenwände, Fenster, Türen)
+- Heizlast, Wohnfläche nach WoFlV, Fußbodenheizung, Elektro-Platzierung, Schnitte, Pläne mit Wandmaßen, Mengen, Kosten und IFC arbeiten mit den freien Wänden
+
+**Dach und Grundstück**
+- Walm-, Zelt- und Mansarddach, auch über L-, U- und T-Formen und gerundeten Grundflächen, mit sauberen Graten und Kehlen; im IFC als Dreiecksnetz
+- Grundstück mit freien Ecken (im Lageplan ziehbar), Baufenster mit Prüfung, ob das Haus hineinpasst, und Grundflächenzahl
+
+**Innengestaltung**
+- Oberflächen je Raum: 10 Wandoberflächen, Fliesenspiegel mit Höhe, 14 Bodenbeläge, Deckenfarbe; 46 RAL- und 20 NCS-Farbtöne
+- Vier Stile (Skandinavisch, Landhaus, Modern, Industrial) setzen Oberflächen, Möbelfarben und Deko auf einen Klick
+- Über 100 weitere Möbel, Deko-Stücke und Leuchten mit eigener 3D-Form, Farbe je Stück und Richtpreis; Auswahl nach Kategorien mit Suche
+- Materialmengen (Farbe in Litern, Tapetenrollen, Fliesen und Boden mit Verschnitt, Sockelleisten) und Einrichtungskosten
+
+**Garten, Teich und Außenbeleuchtung**
+- 82 Pflanzen mit deutschem und botanischem Namen, Endgröße, Zuwachs, Lichtbedarf und Blütezeit; Ansicht „Wuchs nach Jahren“
+- Freie Gartenflächen als Vieleck mit Rasen, Blumenwiese, Mulch, Splitt, Naturstein, WPC und mehr
+- Gartentreppe, Stützmauer, Hochbeet, Pergola, Sichtschutz, Gartenmöbel, Grill, Spielgeräte, Kompost und Regentonne
+- Bewässerung mit Versenkregnern (Wurfweite im Plan), Zapfsäule, Tropfschlauch und Bewässerungscomputer; Wasserleitung vom Haus
+- Teich mit Sumpf-, Flach- und Tiefwasserzone, Technik (Pumpe, Filter, Skimmer, UV-Klärer, Bachlauf), Folien- und Vliesmaß, Volumen, Aushub und Sicherheitshinweisen; Zonen im Schnitt
+- Außenleuchten (Poller, Mast, Spieß- und Bodenstrahler, Wandleuchte, Lichterkette, Teich- und Stufenleuchte) mit Stromkreisen, Schaltung und Erdkabel vom Haus; Smart Home nur als Hinweis
+- Nachtansicht mit Innen- und Außenbeleuchtung
+
+**Sonstiges**
+- Release-Workflow kann einen anderen Zweig bauen und Vorabversionen veröffentlichen
 - Update-Hinweis erkennt Vorabversionen richtig
-
-Noch offen in den nächsten Vorabversionen: Fenster in Bogenwänden, Walm-, Zelt-, Mansard- und Pultdach über freien Grundrissen (bis dahin Flachdach, bei rechteckiger Grundfläche das bisherige Dach), Grundstück als Vieleck, Leitungen, Heizlast, Schnitte und IFC an freien Wänden.
 
 ## 1.3.1 – 2026-12-28
 
