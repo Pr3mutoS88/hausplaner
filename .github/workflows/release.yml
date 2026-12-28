@@ -1,11 +1,21 @@
 name: Release
 # Neues Release: Version in package.json und app/src/00-kopf.js erhöhen, CHANGELOG.md ergänzen, committen. Dann
 #   entweder  git tag v1.0.1 && git push --tags
-#   oder      unter Actions → Release → „Run workflow“ starten (legt das Tag selbst an).
+#   oder      unter Actions → Release → „Run workflow“ starten (legt das Tag selbst an); für einen anderen Zweig
+#             dessen Namen ins Feld „Zweig“ schreiben, z. B. v2 für die Vorabversionen von 2.0.
 on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Zweig, aus dem gebaut wird (leer = der oben gewählte, z. B. v2)'
+        type: string
+        default: ''
+      prerelease:
+        description: 'Vorabversion (nicht als neueste markieren)'
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -16,6 +26,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -47,6 +59,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -71,6 +85,8 @@ jobs:
     continue-on-error: true
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -93,6 +109,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.ref }}
       - uses: actions/download-artifact@v4
         with:
           path: out
@@ -108,9 +126,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           FILES=$(ls out/* | tr '\n' ' ')
+          if [ "${{ inputs.prerelease }}" = "true" ] || echo "$VERSION" | grep -q -- '-'; then FLAG="--prerelease --latest=false"; else FLAG="--latest"; fi
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" $FILES --clobber
-            gh release edit "$TAG" --title "Hausplaner 3D ${VERSION}" --notes-file notes.md --latest
+            gh release edit "$TAG" --title "Hausplaner 3D ${VERSION}" --notes-file notes.md $FLAG
           else
-            gh release create "$TAG" $FILES --target "$GITHUB_SHA" --title "Hausplaner 3D ${VERSION}" --notes-file notes.md --latest
+            gh release create "$TAG" $FILES --target "$(git rev-parse HEAD)" --title "Hausplaner 3D ${VERSION}" --notes-file notes.md $FLAG
           fi
