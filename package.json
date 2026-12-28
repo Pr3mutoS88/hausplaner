@@ -118,8 +118,8 @@
       "artifactName": "hausplaner-setup-${arch}.${ext}"
     },
     "flatpak": {
-      "runtimeVersion": "24.08",
-      "baseVersion": "24.08",
+      "runtimeVersion": "25.08",
+      "baseVersion": "25.08",
       "artifactName": "hausplaner-${arch}.${ext}",
       "finishArgs": [
         "--share=ipc",
