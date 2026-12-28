@@ -1,11 +1,12 @@
 name: Release
-# Neues Release: Version in package.json und app/src/00-kopf.js erhöhen, CHANGELOG.md ergänzen, committen. Dann
-#   entweder  git tag v1.0.1 && git push --tags
-#   oder      unter Actions → Release → „Run workflow“ starten (legt das Tag selbst an); für einen anderen Zweig
-#             dessen Namen ins Feld „Zweig“ schreiben, z. B. v2 für die Vorabversionen von 2.0.
+# Eine neue Version auf main veröffentlicht sich selbst: Version in package.json und app/src/00-kopf.js erhöhen,
+# CHANGELOG.md ergänzen, zusammenführen. Gibt es zu der Version noch kein Release, werden die Pakete gebaut und
+# samt Tag veröffentlicht.
+# Vorabversionen (z. B. 2.0.0-beta.1) nur von Hand: Actions → Release → „Run workflow“, Zweig ins Feld „Zweig“
+# schreiben, z. B. v2.
 on:
   push:
-    tags: ['v*']
+    branches: [main]
   workflow_dispatch:
     inputs:
       ref:
@@ -17,12 +18,38 @@ on:
         type: boolean
         default: false
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: release
   cancel-in-progress: false
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      bauen: ${{ steps.v.outputs.bauen }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+      - name: Gibt es etwas zu veröffentlichen?
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(node -p "require('./package.json').version")
+          bauen=true
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            if echo "$V" | grep -q -- '-'; then
+              echo "Vorabversion $V wird nicht automatisch veröffentlicht."; bauen=false
+            elif gh release view "v$V" > /dev/null 2>&1; then
+              echo "Version $V ist schon veröffentlicht, nichts zu tun."; bauen=false
+            fi
+          fi
+          echo "bauen=$bauen" | tee -a "$GITHUB_OUTPUT"
+
   linux:
+    needs: plan
+    if: needs.plan.outputs.bauen == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -32,12 +59,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Version prüfen
-        run: |
-          V=$(node -p "require('./package.json').version")
-          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$V" ]; then
-            echo "::error::Tag ${GITHUB_REF_NAME} passt nicht zu package.json ($V)"; exit 1
-          fi
       - run: npm ci
       - name: Oberflächentests
         run: npm test
@@ -56,6 +77,8 @@ jobs:
             dist/THIRD-PARTY-NOTICES.md
 
   windows:
+    needs: plan
+    if: needs.plan.outputs.bauen == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -81,6 +104,8 @@ jobs:
           path: dist/hausplaner-setup-x64.exe
 
   flatpak:
+    needs: plan
+    if: needs.plan.outputs.bauen == 'true'
     runs-on: ubuntu-latest
     continue-on-error: true
     steps:
@@ -107,6 +132,8 @@ jobs:
     needs: [linux, windows, flatpak]
     if: ${{ !cancelled() && needs.linux.result == 'success' && needs.windows.result == 'success' }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write   # Tag und GitHub-Release anlegen
     steps:
       - uses: actions/checkout@v7
         with:
