@@ -213,9 +213,9 @@ npm run dist:win   # Windows-Installer (unter Windows; unter Linux nur mit Wine)
 
 Ein neues Release erstellst du so:
 1. Version in `package.json` und `app/app.js` (`APP_VERSION`) erhöhen und einen Abschnitt in `CHANGELOG.md` ergänzen.
-2. `git tag v1.0.1 && git push --tags` ausführen oder unter *Actions → Release → Run workflow* starten.
+2. Nach `main` zusammenführen. Ein Tag von Hand ist nicht nötig. Vorabversionen (z. B. `2.0.0-beta.1`) startest du unter *Actions → Release → Run workflow* mit dem Zweig, z. B. `v2`.
 
-Der Workflow *Release* baut dann die Pakete, prüft sie und veröffentlicht sie mit Prüfsummen als neues GitHub-Release.
+Der Workflow *Release* erkennt die neue Version, baut und prüft die Pakete und veröffentlicht sie mit Tag und Prüfsummen als neues GitHub-Release.
 
 Die Tiefen, Materialien und Abstände in der App sind übliche Richtwerte (u. a. DIN 1998, DIN 18012, DIN 1986-100). Sie ersetzen keine Fachplanung. Trassen, Tiefen und Hauseinführung immer mit Versorger und Kommune abstimmen.
 
