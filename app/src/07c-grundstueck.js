@@ -54,3 +54,6 @@ function bindPlotCard() {
   $('#bfFront')?.addEventListener('change', e => { push(); P.bf.front = clamp(+e.target.value || 0, 0, 50); commit(); });
   $('#bfSide')?.addEventListener('change', e => { push(); P.bf.side = clamp(+e.target.value || 0, 0, 50); commit(); });
 }
+// Mengen und GRZ mit Vieleck-Grundstück und freier Hausgrundfläche
+const houseArea = () => housePolysWorld().reduce((s, p) => s + Math.abs(polyArea(p)), 0);
+const quants = () => quantities({ ...S, plot: { ...S.plot, w: plotArea(), d: 1 }, house: { ...S.house, w: houseArea(), d: 1 }, wings: [] });

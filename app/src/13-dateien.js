@@ -269,7 +269,7 @@ function exportSvg() {
 const csvCell = v => { v = String(v ?? ''); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
 const dec = n => String(Math.round(n * 100) / 100).replace('.', ',');
 function exportRooms() {
-  const rows = [['Name', 'Typ', 'Geschoss', 'x', 'z', 'Breite', 'Tiefe', 'Fläche', 'Gebäude']].concat(S.rooms.slice().sort((a, b) => (a.b ? 1 : 0) - (b.b ? 1 : 0) || a.f - b.f).map(r => [r.name, r.type, fname(r.f), dec(r.x), dec(r.z), dec(r.w), dec(r.d), dec(r.w * r.d), r.b ? S.objects.find(o => o.id === r.b)?.name || '' : 'Wohnhaus']));
+  const rows = [['Name', 'Typ', 'Geschoss', 'x', 'z', 'Breite', 'Tiefe', 'Fläche', 'Gebäude']].concat(S.rooms.slice().sort((a, b) => (a.b ? 1 : 0) - (b.b ? 1 : 0) || a.f - b.f).map(r => [r.name, r.type, fname(r.f), dec(r.x), dec(r.z), dec(r.w), dec(r.d), dec(roomArea(r)), r.b ? S.objects.find(o => o.id === r.b)?.name || '' : 'Wohnhaus']));
   exportFile(`${S.name || 'Haus'} – Raumliste.csv`, '\uFEFF' + rows.map(r => r.map(csvCell).join(';')).join('\r\n'), 'csv', 'text/csv');
 }
 function exportLines() {

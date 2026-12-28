@@ -1,8 +1,8 @@
 /* ---------- Kosten ---------- */
 function costMeasures() {
   const h = H(), c = C(), M = {}, add = (k, v) => { if (v > 0) M[k] = (M[k] || 0) + v; };
-  const hr = HR().filter(r => FL().includes(r.f)), wfl = hr.filter(r => r.f >= 0).reduce((a, r) => a + r.w * r.d, 0);
-  add('gebaeude', wfl || h.w * h.d * h.floors * .8); if (h.cellar) add('keller', h.w * h.d);
+  const hr = HR().filter(r => FL().includes(r.f)), wfl = hr.filter(r => r.f >= 0).reduce((a, r) => a + roomArea(r), 0);
+  const fpA = isFree() ? houseArea() : h.w * h.d; add('gebaeude', wfl || fpA * h.floors * .8); if (h.cellar) add('keller', fpA);
   add('aushub', excavation(S.terrain, S.plot, h, h.cellar ? fy(-1) - .35 : -.6).vol);
   const m = model || compute();
   let gr = h.z + 2; for (const o of S.objects) if (o.conn && Object.values(o.conn).some(Boolean)) gr += Math.hypot(o.x - (h.x + h.w / 2), o.z - (h.z + h.d / 2)) * .9;
@@ -11,8 +11,8 @@ function costMeasures() {
   const rc = rainNow(); if (c.regen === 'zisterne') { add('zisterne', 1); add('rigole', rc.rig); } else if (c.regen === 'versickerung') add('rigole', rc.rig);
   for (const rt of m.rts) { if (rt.scope === 'main' || rt.fbh) continue; let L = 0; for (let i = 1; i < rt.pts.length; i++) L += Math.hypot(rt.pts[i][0] - rt.pts[i - 1][0], rt.pts[i][1] - rt.pts[i - 1][1], rt.pts[i][2] - rt.pts[i - 1][2]); add('l_' + rt.m, L); }
   const allR = HR().filter(r => FL().includes(r.f)).concat(S.rooms.filter(r => r.b));
-  add('fbh', allR.filter(r => HEAT.has(r.type)).reduce((a, r) => a + r.w * r.d, 0)); add({ wp: 'wp', sole: 'sole', gas: 'therme', oel: 'oel', pellet: 'pellet', fern: 'fern' }[c.heat], 1); if (c.heat === 'sole') add('sonde', energyNow().sonde);
-  const hk = HR().filter(r => FL().includes(r.f) && heatedRoom(r) && emitOf(r) === 'hk').length; add('hk', hk); if (hk) M.fbh = Math.max(0, (M.fbh || 0) - HR().filter(r => FL().includes(r.f) && heatedRoom(r) && emitOf(r) === 'hk').reduce((a, r) => a + r.w * r.d, 0));
+  add('fbh', allR.filter(r => HEAT.has(r.type)).reduce((a, r) => a + roomArea(r), 0)); add({ wp: 'wp', sole: 'sole', gas: 'therme', oel: 'oel', pellet: 'pellet', fern: 'fern' }[c.heat], 1); if (c.heat === 'sole') add('sonde', energyNow().sonde);
+  const hk = HR().filter(r => FL().includes(r.f) && heatedRoom(r) && emitOf(r) === 'hk').length; add('hk', hk); if (hk) M.fbh = Math.max(0, (M.fbh || 0) - HR().filter(r => FL().includes(r.f) && heatedRoom(r) && emitOf(r) === 'hk').reduce((a, r) => a + roomArea(r), 0));
   add('kamin', S.items.filter(i => i.k === 'kamin').length); add('schornstein', (model?.chs || []).reduce((a, ch) => a + (ch.top - ch.y0), 0));
   add('bad', allR.filter(r => r.type === 'bad').length); add('wc', allR.filter(r => r.type === 'wc').length); add('nass', allR.filter(r => r.type === 'kueche' || r.type === 'hwr').length);
   const ci = allCircuits(); add('uv', ci.length); add('kreis', ci.reduce((a, u) => a + u.rows.length, 0));
@@ -93,7 +93,7 @@ async function showSunHours() {
 /* ---------- Heizung und Energie ---------- */
 function energyNow() {
   const L = (model || compute()).loads || roomLoads(), vals = Object.values(L), H2 = vals.reduce((a, q) => a + q.HT + q.HV, 0), load = vals.reduce((a, q) => a + q.W, 0);
-  const area = HR().filter(r => L[r.id]).reduce((a, r) => a + r.w * r.d, 0) + S.rooms.filter(r => r.b && L[r.id]).reduce((a, r) => a + r.w * r.d, 0);
+  const area = HR().filter(r => L[r.id]).reduce((a, r) => a + roomArea(r), 0) + S.rooms.filter(r => r.b && L[r.id]).reduce((a, r) => a + roomArea(r), 0);
   return { ...energyBalance({ H: H2, load, persons: S.energy.persons, gen: C().heat, emit: C().emit, pvKwh: S.pv.on ? pvNow().kwh : 0, bat: S.energy.bat, gt: S.energy.gt, area }), H: H2, load, area };
 }
 function renderEnergy() {

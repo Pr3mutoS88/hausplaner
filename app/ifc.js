@@ -58,6 +58,11 @@ export class IfcFile {
     const p3 = this.e(`IFCAXIS2PLACEMENT3D(${this.pt(...pos)},${this.dir(...axis)},${this.dir(...ref)})`);
     return this.e(`IFCEXTRUDEDAREASOLID(${prof},${p3},${this.zDir},${real(Math.max(.005, depth))})`);
   }
+  // Dreiecksnetz (IFC4 IfcTriangulatedFaceSet); pts: [[x,y,z]…], tris: Indexdreiergruppen ab 0
+  triSet(pts, tris) {
+    const pl = this.e(`IFCCARTESIANPOINTLIST3D((${pts.map(p => `(${p.map(real).join(',')})`).join(',')}),$)`);
+    return this.e(`IFCTRIANGULATEDFACESET(${pl},$,$,(${tris.map(t => `(${t.map(i => i + 1).join(',')})`).join(',')}),$)`);
+  }
   // Rohr oder Kabel entlang einer 3D-Polylinie
   diskSolid(pts, r) {
     pts = pts.filter((p, i) => !i || Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1], p[2] - pts[i - 1][2]) > 1e-3);

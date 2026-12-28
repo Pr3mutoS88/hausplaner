@@ -167,6 +167,12 @@ function nearSide(lx, lz) {
 // Elemente an Wände anlegen: Steckdosen und Schalter an die nächste Raumwand, Türen in die nächste Raumkante
 function snapItem(it, rooms) {
   const L = LIB[it.k];
+  if (isFree() && !it.b && (isWallEl(it) || it.k === 'innentuer')) {
+    let best = null; for (const w of wallsOf(it.f)) { const d = wallDist(w, it.x, it.z); if (!best || d.d < best.d.d) best = { w, d }; }
+    if (!best || best.d.d > 1.2) return; const { w, d } = best, P = wallPath(w), at = pathAt(P, d.s), nrm0 = [-at.d[1], at.d[0]], side = Math.sign((it.x - at.p[0]) * nrm0[0] + (it.z - at.p[1]) * nrm0[1]) || 1, nrm = V2.mul(nrm0, side);
+    if (it.k === 'innentuer') { const Lw = pathLen(P), s = clamp(d.s, it.w / 2 + .05, Lw - it.w / 2 - .05), q = pathAt(P, s); it.x = q.p[0]; it.z = q.p[1]; it.rot = Math.round(Math.atan2(q.d[1], q.d[0]) * 180 / Math.PI); return; }
+    const q = V2.add(at.p, V2.mul(nrm, w.t / 2 + .015)); it.x = q[0]; it.z = q[1]; it.rot = Math.round(Math.atan2(nrm[0], -nrm[1]) * 180 / Math.PI); return;
+  }
   if (isWallEl(it)) {
     const rm = roomAt(rooms, it.x, it.z, .3) || rooms[0]; if (!rm) return;
     const e = [[Math.abs(it.z - rm.z), 180], [Math.abs(it.x - rm.x - rm.w), -90], [Math.abs(it.z - rm.z - rm.d), 0], [Math.abs(it.x - rm.x), 90]].sort((a, b) => a[0] - b[0])[0];
@@ -348,7 +354,7 @@ renderer.domElement.addEventListener('pointerup', async e => {
     if (d.r.w < .75 || d.r.d < .75) { S.rooms = S.rooms.filter(r => r !== d.r); hist.pop(); build(); }
     else {
       const r = d.r, n = S.rooms.filter(q => q.f === r.f && q.b === r.b).length;
-      const a = await ask('Neuer Raum', `<div class="g2"><label class="f">Name<input name="n" value="Raum ${n}" autofocus></label><label class="f">Typ<select name="t">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label></div><p class="note" style="margin:0">${fmt(r.w)} × ${fmt(r.d)} m = ${fmt(r.w * r.d, 1)} m²</p>`);
+      const a = await ask('Neuer Raum', `<div class="g2"><label class="f">Name<input name="n" value="Raum ${n}" autofocus></label><label class="f">Typ<select name="t">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label></div><p class="note" style="margin:0">${fmt(r.w)} × ${fmt(r.d)} m = ${fmt(roomArea(r), 1)} m²</p>`);
       if (a) { r.name = a.n || r.name; r.type = a.t; } else { S.rooms = S.rooms.filter(q => q !== r); }
       commit();
     }

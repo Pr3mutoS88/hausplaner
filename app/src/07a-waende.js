@@ -73,7 +73,10 @@ function footprintAxis(f) {
   // äußerer Rand des Wandgraphen = Fläche mit negativem Umlaufsinn und größter Fläche
   const fs = wallFaces(ws).filter(q => q.area < -.5).sort((a, b) => a.area - b.area); return fs[0] ? [...fs[0].p].reverse() : null;
 }
-function footprint(f, out = 0) { const p = footprintAxis(f); if (!p) return null; const t = Math.max(...wallsOf(f).filter(w => w.k === 'aussen').map(w => w.t)); return offsetPoly(p, t / 2 + out); }
+const fpCache = new Map();
+const wallsHash = f => { let s = 0, n = 0; for (const w of S.walls) if (w.f === f) { n++; s += w.a[0] * 1.3 + w.a[1] * 2.7 + w.b[0] * 3.1 + w.b[1] * 4.9 + (w.m ? w.m[0] * 5.3 + w.m[1] * 6.7 : 0) + w.t * 7.1 + (w.k === 'aussen' ? 11 : 0); } return n + ':' + s.toFixed(5); };
+function footprint(f, out = 0) { const k = f + '|' + out + '|' + wallsHash(f); if (fpCache.has(k)) return fpCache.get(k); if (fpCache.size > 200) fpCache.clear(); const r = footprint0(f, out); fpCache.set(k, r); return r; }
+function footprint0(f, out = 0) { const p = footprintAxis(f); if (!p) return null; const t = Math.max(...wallsOf(f).filter(w => w.k === 'aussen').map(w => w.t)); return offsetPoly(p, t / 2 + out); }
 // Hauskoordinaten neu ausrichten: kleinste Ecke auf (0,0), Hausmaße = umschließendes Rechteck
 function normalizeFree() {
   if (!isFree() || !S.walls.length) return; const h = H(); let b = [1e9, 1e9, -1e9, -1e9];
@@ -261,8 +264,23 @@ function freePrims(f, x0, z0, pl, tx) {
     let s = 0; for (const [o0, o1, o] of ops) { if (o0 > s) pl('WAENDE', quad(s, o0), 1); const door = OPKINDS[o.k]?.door, q = quad(o0, o1); pl(door ? 'TUER' : 'FENSTER', q, 1); if (!door) pl('FENSTER', [W(V2.add(a, V2.mul(d, o0))), W(V2.add(a, V2.mul(d, o1)))]); s = o1; }
     if (L > s) pl('WAENDE', quad(s, L), 1);
   }
+  for (const w of wallsOf(f).filter(q => q.k === 'aussen')) { const P = wallPath(w), L = pathLen(P), m = pathAt(P, L / 2), nn = [-m.d[1], m.d[0]], o = inHouse(...V2.add(m.p, V2.mul(nn, .6)), f) ? -1 : 1, q = W(V2.add(m.p, V2.mul(nn, o * (w.t / 2 + .45)))); tx('BEMASSUNG', q[0], q[1], fmt(L) + ' m', .22); }
   for (const q of HR().filter(r => r.f === f)) {
     const poly = q.poly || [[q.x, q.z], [q.x + q.w, q.z], [q.x + q.w, q.z + q.d], [q.x, q.z + q.d]], [cx, cz] = W(polyCentroid(poly));
     pl('RAEUME', poly.map(W), 1); tx('RAUMTEXT', cx, cz + .15, q.name, .35); tx('RAUMTEXT', cx, cz - .4, `${fmt(roomArea(q), 1)} m² · ${TYPES[q.type][0]}`, .26);
   }
+}
+// längstes Stück einer Zeile z innerhalb eines Vielecks, mit Randabstand
+function polyRow(p, z, m = 0) { const xs = []; p.forEach((a, i) => { const b = p[(i + 1) % p.length]; if ((a[1] - z) * (b[1] - z) < 0) xs.push(a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1])); }); xs.sort((a, b) => a - b); let best = null; for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] - 2 * m > .2 && (!best || xs[i + 1] - xs[i] > best[1] - best[0])) best = [xs[i] + m, xs[i + 1] - m]; return best; }
+// Heizlast eines Vieleck-Raums: Außenwandanteile aus den Raumkanten, Fenster aus den Öffnungen der angrenzenden Außenwände
+function freeRoomLoad(r, top, lowest) {
+  const E = S.energy, hh = fH(r.f) - SL, P = polyArea(r.poly) < 0 ? [...r.poly].reverse() : r.poly, ext = [], used = new Set();
+  const AW = wallsOf(r.f).filter(w => w.k === 'aussen');
+  P.forEach((a, i) => {
+    const b = P[(i + 1) % P.length], L = V2.dist(a, b); if (L < .05) return; const d = V2.mul(V2.sub(b, a), 1 / L), n = [d[1], -d[0]], m = V2.mul(V2.add(a, b), .5); // n zeigt nach außen
+    const o = V2.add(m, V2.mul(n, .5)); if (inHouse(o[0], o[1], r.f)) return;
+    let win = 0; for (const w of AW) for (const op of wallOps(w)) { if (used.has(op.id)) continue; const c = pathAt(wallPath(w), op.pos).p, ab = V2.sub(b, a), t = clamp(((c[0] - a[0]) * ab[0] + (c[1] - a[1]) * ab[1]) / (L * L), 0, 1); if (V2.dist(c, V2.add(a, V2.mul(ab, t))) < w.t / 2 + .4) { win += op.w * op.h; used.add(op.id); } }
+    ext.push({ side: Math.abs(n[0]) > Math.abs(n[1]) ? (n[0] > 0 ? 'right' : 'left') : (n[1] > 0 ? 'back' : 'front'), len: L, h: hh, win });
+  });
+  return { ...roomLoad({ type: r.type, area: roomArea(r), height: hh, ext, top: r.f === top, bottom: r.f === lowest, std: E.std, te: E.te }), ext };
 }

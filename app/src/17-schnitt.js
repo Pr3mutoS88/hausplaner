@@ -55,6 +55,18 @@ function drawSection() {
     fl.forEach(f => {
       const y = fy(f), dgF = isDG(f), Hw0 = fH(f) - SL, fill = f < 0 ? 'url(#pC)' : 'url(#pM)', hh0 = H();
       const loc = u => ax === 'x' ? [s - hh0.x, u - hh0.z] : [u - hh0.x, s - hh0.z], roofH = u => (roofG(houseRoof(), ...loc(u)) ?? hTop()) - y;
+      if (isFree()) { // freie Wände: Schnittpunkte der Wandachsen mit der Schnittebene
+        const cl = ax === 'x' ? s - hh0.x : s - hh0.z, cuts = [], fp = footprint(f);
+        if (fp) { const us = []; fp.forEach((p, i) => { const q = fp[(i + 1) % fp.length], a = ax === 'x' ? p[0] : p[1], b = ax === 'x' ? q[0] : q[1]; if ((a - cl) * (b - cl) < 0) { const t = (cl - a) / (b - a); us.push((ax === 'x' ? p[1] + (q[1] - p[1]) * t : p[0] + (q[0] - p[0]) * t)); } }); us.sort((a, b) => a - b); for (let i = 0; i + 1 < us.length; i += 2) rect(hu0 + us[i], hu0 + us[i + 1], y + Hw0, y + fH(f), 'url(#pC)'); }
+        for (const w of wallsOf(f)) { const P = wallPath(w); let acc = 0; for (let i = 1; i < P.length; i++) { const p = P[i - 1], q = P[i], L = V2.dist(p, q), a = ax === 'x' ? p[0] : p[1], b = ax === 'x' ? q[0] : q[1]; if ((a - cl) * (b - cl) <= 0 && Math.abs(b - a) > 1e-6) { const t = (cl - a) / (b - a), u = ax === 'x' ? p[1] + (q[1] - p[1]) * t : p[0] + (q[0] - p[0]) * t, sn = Math.abs(b - a) / (L || 1), cw = Math.min(w.t * 3, w.t / Math.max(.2, sn)); cuts.push({ w, u: hu0 + u, cw, s: acc + t * L }); } acc += L; } }
+        for (const c of cuts) { const a = c.u - c.cw / 2, b = c.u + c.cw / 2, ext = c.w.k === 'aussen', fl2 = ext ? fill : '#e8e2da', op = wallOps(c.w).find(q => Math.abs(q.pos - c.s) <= q.w / 2) || (!ext && innerDoors(c.w).find(q => Math.abs(q.pos - c.s) <= q.w / 2));
+          if (op) { if (op.sill > 0) rect(a, b, y, y + op.sill, fl2); rect(a, b, y + Math.min(Hw0, op.sill + op.h), y + Hw0, fl2); if (!OPKINDS[op.k]?.door && !op.inner) line((a + b) / 2, y + op.sill, (a + b) / 2, y + op.sill + op.h, '#4a90c2', 3); }
+          else rect(a, b, y, y + Hw0, fl2, ext ? '' : 'stroke="#9a948c" stroke-width=".5"'); }
+        HR().filter(r => r.f === f).forEach(r => { const poly = r.poly || [[r.x, r.z], [r.x + r.w, r.z], [r.x + r.w, r.z + r.d], [r.x, r.z + r.d]], us = []; poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length], a = ax === 'x' ? p[0] : p[1], b = ax === 'x' ? q[0] : q[1]; if ((a - cl) * (b - cl) < 0) { const t = (cl - a) / (b - a); us.push(ax === 'x' ? p[1] + (q[1] - p[1]) * t : p[0] + (q[0] - p[0]) * t); } }); if (us.length < 2) return; const ra = hu0 + Math.min(...us), rb = hu0 + Math.max(...us), cx = X((ra + rb) / 2);
+          if ((rb - ra) * k > r.name.length * 6.5) txt(cx, Y(y + 1.3), r.name, 13, '#13202c', 'middle', 600); if ((rb - ra) * k > 50) txt(cx, Y(y + 1.3) + 16, fmt(roomArea(r), 1) + ' m²', 13, '#5a6774', 'middle'); });
+        const kx = X(hu1) + 14; o.push(`<path d="M${kx - 5} ${Y(y) - 8} l5 8 l5 -8 z" fill="#13202c"/>`); txt(kx + 9, Y(y) - 1, `OKFF ${fname(f)} ${sg(y)}`, 13, '#13202c', 'start', 600);
+        return;
+      }
       if (!dgF) rect(hu0, hu1, y + Hw0, y + fH(f), 'url(#pC)');
       sides.forEach((sd, i) => {
         const Hw = dgF ? roofH(i ? hu1 - T / 2 : hu0 + T / 2) : Hw0;
@@ -67,7 +79,7 @@ function drawSection() {
         const rv0 = hv0 + (ax === 'x' ? r.x : r.z), rvl = ax === 'x' ? r.w : r.d; if (s < rv0 || s > rv0 + rvl) return;
         const ra = hu0 + (ax === 'x' ? r.z : r.x), rb = ra + (ax === 'x' ? r.d : r.w); [ra, rb].forEach(e => { if (e - hu0 > .1 && hu1 - e > .1) es.add(e.toFixed(2)); });
         const cx = X((ra + rb) / 2); if ((rb - ra) * k > r.name.length * 6.5) txt(cx, Y(y + 1.3), r.name, 13, '#13202c', 'middle', 600);
-        if ((rb - ra) * k > 50) txt(cx, Y(y + 1.3) + 16, fmt(r.w * r.d, 1) + ' m²', 13, '#5a6774', 'middle');
+        if ((rb - ra) * k > 50) txt(cx, Y(y + 1.3) + 16, fmt(roomArea(r), 1) + ' m²', 13, '#5a6774', 'middle');
       });
       es.forEach(e => rect(+e - TI / 2, +e + TI / 2, y, y + (dgF ? Math.max(.1, clearAt(f, ...loc(+e))) : Hw0), '#e8e2da', 'stroke="#9a948c" stroke-width=".5"'));
       const kx = X(hu1) + 14; o.push(`<path d="M${kx - 5} ${Y(y) - 8} l5 8 l5 -8 z" fill="#13202c"/>`); txt(kx + 9, Y(y) - 1, `OKFF ${fname(f)} ${sg(y)}`, 13, '#13202c', 'start', 600);

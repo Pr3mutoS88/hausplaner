@@ -9,7 +9,7 @@ function suggestElec(spaces) {
     const rooms = sp.rooms(), doors = spDoors(sp);
     for (const r of rooms) {
       S.items = S.items.filter(i => !(i.auto && LIB[i.k].g === 'elektro' && (i.b || null) === (sp.b || null) && (sp.b || i.f === sp.f) && i.x >= r.x - .01 && i.x <= r.x + r.w + .01 && i.z >= r.z - .01 && i.z <= r.z + r.d + .01));
-      for (const q of dinSuggest(r, doors)) { S.items.push(newItem(q.k, sp.f, sp.b, q.x, q.z, { rot: q.rot, auto: true, ...(q.name ? { name: q.name } : {}) })); n++; }
+      for (const q of dinSuggest(r, doors)) { const it = newItem(q.k, sp.f, sp.b, q.x, q.z, { rot: q.rot, auto: true, ...(q.name ? { name: q.name } : {}) }); if (r.poly && !sp.b && isFree()) { if (!roomHas(r, it.x, it.z)) { const c = roomCenter(r); it.x = it.x * .7 + c[0] * .3; it.z = it.z * .7 + c[1] * .3; } snapItem(it, [r]); } S.items.push(it); n++; }
     }
   }
   return n;

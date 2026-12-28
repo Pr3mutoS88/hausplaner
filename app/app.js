@@ -232,7 +232,7 @@ const fy = f => (H().y0 || 0) + (f < 0 ? .25 - 2.6 : .25 + f * H().fh);
 const hTop = () => (H().y0 || 0) + .25 + H().floors * H().fh + (hasDG() ? H().knee : 0);
 const fname = f => f === 'site' ? 'Lageplan' : f < 0 ? 'KG' : isDG(f) ? 'DG' : f === 0 ? 'EG' : f === 1 ? 'OG' : f + '. OG';
 const span = () => H().ridge === 'x' ? H().d : H().w;
-const roofMax = () => { const h = H(), t = Math.tan(h.pitch * Math.PI / 180); return h.roof === 'sattel' ? span() / 2 * t : h.roof === 'pult' ? span() * t : .8; };
+const roofMax = () => { if (!simpleRoof()) return houseRoof().rise || .8; const h = H(), t = Math.tan(h.pitch * Math.PI / 180); return h.roof === 'sattel' ? span() / 2 * t : h.roof === 'pult' ? span() * t : .8; };
 let roofCache = { k: '' };
 const houseRoof = () => {
   const h = H(), p = { w: h.w, d: h.d, roof: h.roof, pitch: h.pitch, ridge: h.ridge, base: hTop(), ov: OV }; if (simpleRoof()) return p;
@@ -290,7 +290,9 @@ function secS() { if (ui.s != null) return ui.s; const h = H(); return ui.axis =
 // Rechteck eines Flügels in Hauskoordinaten [x0, z0, x1, z1]
 function wingRect(q) { const h = H(); return q.side === 'back' ? [q.off, h.d, q.off + q.w, h.d + q.d] : q.side === 'front' ? [q.off, -q.d, q.off + q.w, 0] : q.side === 'left' ? [-q.d, q.off, 0, q.off + q.w] : [h.w, q.off, h.w + q.d, q.off + q.w]; }
 const wingOnFloor = (q, f) => f >= 0 && f < q.floors && !isDG(f);
-const inHouse = (lx, lz, f, tol = 0) => { const h = H(); if (lx >= -tol && lx <= h.w + tol && lz >= -tol && lz <= h.d + tol) return true; return S.wings.some(q => (f === undefined || wingOnFloor(q, f)) && inRect(lx, lz, wingRect(q).map((v, i) => v + (i < 2 ? -tol : tol)))); };
+const polyEdgeDist = (x, z, p) => Math.min(...p.map((q, i) => { const r = p[(i + 1) % p.length], ab = [r[0] - q[0], r[1] - q[1]], L2 = ab[0] ** 2 + ab[1] ** 2 || 1, t = clamp(((x - q[0]) * ab[0] + (z - q[1]) * ab[1]) / L2, 0, 1); return Math.hypot(x - q[0] - ab[0] * t, z - q[1] - ab[1] * t); }));
+const inHouse = (lx, lz, f, tol = 0) => { const h = H();
+  if (isFree()) { const fp = footprint(f ?? (FL().find(q => q >= 0) ?? 0)); if (!fp) return false; const ins = inPoly(lx, lz, fp); return tol > 0 ? ins || polyEdgeDist(lx, lz, fp) <= tol : tol < 0 ? ins && polyEdgeDist(lx, lz, fp) >= -tol : ins; } if (lx >= -tol && lx <= h.w + tol && lz >= -tol && lz <= h.d + tol) return true; return S.wings.some(q => (f === undefined || wingOnFloor(q, f)) && inRect(lx, lz, wingRect(q).map((v, i) => v + (i < 2 ? -tol : tol)))); };
 function houseBox() { const h = H(); let b = [0, 0, h.w, h.d]; for (const q of S.wings) { const w = wingRect(q); b = [Math.min(b[0], w[0]), Math.min(b[1], w[1]), Math.max(b[2], w[2]), Math.max(b[3], w[3])]; } return b; }
 // Flügel in 3D: Außenwände mit Fenstern, Decken, Dach
 function buildWings(cut) {
@@ -334,18 +336,18 @@ function clearAt(f, lx, lz, dorm = dormerRects()) {
 }
 // Wohnfläche nach WoFlV: unter 1 m lichter Höhe nicht, 1–2 m zur Hälfte, ab 2 m voll; Keller und Nebenräume im Keller nicht
 function woflv(r) {
-  if (r.type === 'garage') return { area: 0, full: 0, half: 0, none: r.w * r.d, keller: 1 };
-  if (r.b) return { area: r.w * r.d, full: r.w * r.d, half: 0, none: 0 };
-  if (r.f < 0) return { area: 0, full: 0, half: 0, none: r.w * r.d, keller: 1 };
+  if (r.type === 'garage') return { area: 0, full: 0, half: 0, none: roomArea(r), keller: 1 };
+  if (r.b) return { area: roomArea(r), full: roomArea(r), half: 0, none: 0 };
+  if (r.f < 0) return { area: 0, full: 0, half: 0, none: roomArea(r), keller: 1 };
   const st = .1, dorm = dormerRects(); let full = 0, half = 0, none = 0;
-  for (let x = r.x + st / 2; x < r.x + r.w; x += st) for (let z = r.z + st / 2; z < r.z + r.d; z += st) { const c = clearAt(r.f, x, z, dorm); if (c >= 2) full += st * st; else if (c >= 1) half += st * st; else none += st * st; }
+  for (let x = r.x + st / 2; x < r.x + r.w; x += st) for (let z = r.z + st / 2; z < r.z + r.d; z += st) { if (r.poly && !inPoly(x, z, r.poly)) continue; const c = clearAt(r.f, x, z, dorm); if (c >= 2) full += st * st; else if (c >= 1) half += st * st; else none += st * st; }
   return { area: full + half / 2, full, half, none };
 }
 function woflvAll() {
   const rows = [], add = (name, where, a, note) => rows.push({ name, where, a, note });
   for (const r of HR().filter(q => FL().includes(q.f))) { const w = woflv(r); add(r.name, fname(r.f), w.area, w.keller ? 'Kellerraum, zählt nicht' : w.half || w.none ? `${fmt(w.full, 1)} m² voll, ${fmt(w.half, 1)} m² zur Hälfte, ${fmt(w.none, 1)} m² unter 1 m` : ''); }
   const terr = S.objects.filter(o => o.k === 'terrasse').reduce((a, o) => a + o.w * o.d, 0); if (terr) add('Terrassen', 'außen', terr / 4, `${fmt(terr, 1)} m² zu einem Viertel`);
-  const gast = S.objects.filter(o => KINDS[o.k].rooms).map(o => ({ name: o.name, a: S.rooms.filter(r => r.b === o.id).reduce((a, r) => a + r.w * r.d, 0) }));
+  const gast = S.objects.filter(o => KINDS[o.k].rooms).map(o => ({ name: o.name, a: S.rooms.filter(r => r.b === o.id).reduce((a, r) => a + roomArea(r), 0) }));
   return { rows, total: rows.reduce((a, q) => a + q.a, 0), gast };
 }
 
@@ -356,18 +358,19 @@ function roomLoads() {
   const h = H(), E = S.energy, out = {}, fl = FL(), lowest = fl.find(f => f >= 0) ?? 0, top = fl[fl.length - 1];
   for (const r of HR()) {
     if (!fl.includes(r.f) || !heatedRoom(r)) continue;
+    if (r.poly && isFree()) { out[r.id] = freeRoomLoad(r, top, lowest); continue; }
     const ext = [], hh = fH(r.f) - SL, opsIn = (side, a, b) => openings(side, r.f).filter(o => (o.a + o.b) / 2 > a && (o.a + o.b) / 2 < b).reduce((s2, o) => s2 + (o.b - o.a) * (o.y1 - o.y0), 0);
     const outside = (x, z) => !inHouse(x, z, r.f), inW = r.x < -.01 || r.z < -.01 || r.x + r.w > h.w + .01 || r.z + r.d > h.d + .01;
     if (outside(r.x + r.w / 2, r.z - .3)) ext.push({ side: 'front', len: r.w, h: hh, win: inW ? r.w * .3 : opsIn('front', r.x, r.x + r.w) });
     if (outside(r.x + r.w / 2, r.z + r.d + .3)) ext.push({ side: 'back', len: r.w, h: hh, win: inW ? r.w * .3 : opsIn('back', r.x, r.x + r.w) });
     if (outside(r.x - .3, r.z + r.d / 2)) ext.push({ side: 'left', len: r.d, h: hh, win: inW ? r.d * .3 : opsIn('left', r.z, r.z + r.d) });
     if (outside(r.x + r.w + .3, r.z + r.d / 2)) ext.push({ side: 'right', len: r.d, h: hh, win: inW ? r.d * .3 : opsIn('right', r.z, r.z + r.d) });
-    out[r.id] = { ...roomLoad({ type: r.type, area: r.w * r.d, height: hh, ext, top: r.f === top, bottom: r.f === lowest && !(h.cellar && fl.includes(-1) && false), std: E.std, te: E.te }), ext };
+    out[r.id] = { ...roomLoad({ type: r.type, area: roomArea(r), height: hh, ext, top: r.f === top, bottom: r.f === lowest && !(h.cellar && fl.includes(-1) && false), std: E.std, te: E.te }), ext };
   }
   for (const r of S.rooms.filter(q => q.b && heatedRoom(q))) {
     const o = S.objects.find(q => q.id === r.b); if (!o) continue; const ext = [];
     if (r.z < .05) ext.push({ len: r.w, h: o.h, win: 1.5 }); if (r.z + r.d > o.d - .05) ext.push({ len: r.w, h: o.h, win: 1.5 }); if (r.x < .05) ext.push({ len: r.d, h: o.h, win: 0 }); if (r.x + r.w > o.w - .05) ext.push({ len: r.d, h: o.h, win: 0 });
-    out[r.id] = { ...roomLoad({ type: r.type, area: r.w * r.d, height: o.h, ext, top: true, bottom: true, std: E.std, te: E.te }), ext };
+    out[r.id] = { ...roomLoad({ type: r.type, area: roomArea(r), height: o.h, ext, top: true, bottom: true, std: E.std, te: E.te }), ext };
   }
   return out;
 }
@@ -493,11 +496,11 @@ function compute() {
       const [x, z] = rc(r), y = yHt(f);
       rts.push({ m: 'heizung', scope: 'int', name: 'Anbindung FBH ' + r.name, pts: [[sx + .45, y, sz - .25], [x, y, sz - .25], [x, y, z]] });
       const x0 = h.x + r.x + .35, x1 = h.x + r.x + r.w - .35, z0 = h.z + r.z + .35, z1 = h.z + r.z + r.d - .35, p = []; let i = 0;
-      for (let zz = z0; zz <= z1 + .001; zz += .5, i++) { if (i % 2) p.push([x1, y, zz], [x0, y, zz]); else p.push([x0, y, zz], [x1, y, zz]); }
+      for (let zz = z0; zz <= z1 + .001; zz += .5, i++) { let a = x0, b = x1; if (r.poly) { const iv = polyRow(r.poly, zz - h.z, .35); if (!iv) continue; a = h.x + iv[0]; b = h.x + iv[1]; } if (i % 2) p.push([b, y, zz], [a, y, zz]); else p.push([a, y, zz], [b, y, zz]); }
       if (p.length > 1 && x1 > x0) rts.push({ m: 'heizung', scope: 'int', name: 'FBH ' + r.name, pts: p, fbh: 1 });
     });
   });
-  const eave = hTop() - .15, cs = [[h.x - .15, h.z - .15], [h.x + h.w + .15, h.z - .15], [h.x - .15, h.z + h.d + .15], [h.x + h.w + .15, h.z + h.d + .15]];
+  const eave = hTop() - .15, fpw = isFree() && footprint(FL().filter(f => f >= 0 && !isDG(f)).at(-1) ?? 0, .15), cs = fpw ? [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => fpw.reduce((m, p) => a * p[0] + b * p[1] > a * m[0] + b * m[1] ? p : m)).filter((p, i, A) => A.findIndex(q => q === p) === i).map(([x, z]) => [h.x + x, h.z + z]) : [[h.x - .15, h.z - .15], [h.x + h.w + .15, h.z - .15], [h.x - .15, h.z + h.d + .15], [h.x + h.w + .15, h.z + h.d + .15]];
   const Z = c.zis;
   cs.forEach(([x, z], i) => {
     const p = [[x, eave, z], [x, -.8, z]];
@@ -1096,7 +1099,7 @@ function build() {
         }
       });
       const n = nPh(r.id);
-      label([r.name, fmt(r.w * r.d, 1) + ' m²' + (n ? ` · ${n} Foto${n > 1 ? 's' : ''}` : '')], [h.x + r.x + r.w / 2, fy(f) + .1, h.z + r.z + r.d / 2], 'room', { kind: 'room', f });
+      label([r.name, fmt(roomArea(r), 1) + ' m²' + (n ? ` · ${n} Foto${n > 1 ? 's' : ''}` : '')], [h.x + r.x + r.w / 2, fy(f) + .1, h.z + r.z + r.d / 2], 'room', { kind: 'room', f });
     });
   });
   if (!isFree()) { buildRoof(); buildWings(cut); } buildRoofOps(); buildPv(); buildItems(cut);
@@ -1233,7 +1236,10 @@ function footprintAxis(f) {
   // äußerer Rand des Wandgraphen = Fläche mit negativem Umlaufsinn und größter Fläche
   const fs = wallFaces(ws).filter(q => q.area < -.5).sort((a, b) => a.area - b.area); return fs[0] ? [...fs[0].p].reverse() : null;
 }
-function footprint(f, out = 0) { const p = footprintAxis(f); if (!p) return null; const t = Math.max(...wallsOf(f).filter(w => w.k === 'aussen').map(w => w.t)); return offsetPoly(p, t / 2 + out); }
+const fpCache = new Map();
+const wallsHash = f => { let s = 0, n = 0; for (const w of S.walls) if (w.f === f) { n++; s += w.a[0] * 1.3 + w.a[1] * 2.7 + w.b[0] * 3.1 + w.b[1] * 4.9 + (w.m ? w.m[0] * 5.3 + w.m[1] * 6.7 : 0) + w.t * 7.1 + (w.k === 'aussen' ? 11 : 0); } return n + ':' + s.toFixed(5); };
+function footprint(f, out = 0) { const k = f + '|' + out + '|' + wallsHash(f); if (fpCache.has(k)) return fpCache.get(k); if (fpCache.size > 200) fpCache.clear(); const r = footprint0(f, out); fpCache.set(k, r); return r; }
+function footprint0(f, out = 0) { const p = footprintAxis(f); if (!p) return null; const t = Math.max(...wallsOf(f).filter(w => w.k === 'aussen').map(w => w.t)); return offsetPoly(p, t / 2 + out); }
 // Hauskoordinaten neu ausrichten: kleinste Ecke auf (0,0), Hausmaße = umschließendes Rechteck
 function normalizeFree() {
   if (!isFree() || !S.walls.length) return; const h = H(); let b = [1e9, 1e9, -1e9, -1e9];
@@ -1421,10 +1427,25 @@ function freePrims(f, x0, z0, pl, tx) {
     let s = 0; for (const [o0, o1, o] of ops) { if (o0 > s) pl('WAENDE', quad(s, o0), 1); const door = OPKINDS[o.k]?.door, q = quad(o0, o1); pl(door ? 'TUER' : 'FENSTER', q, 1); if (!door) pl('FENSTER', [W(V2.add(a, V2.mul(d, o0))), W(V2.add(a, V2.mul(d, o1)))]); s = o1; }
     if (L > s) pl('WAENDE', quad(s, L), 1);
   }
+  for (const w of wallsOf(f).filter(q => q.k === 'aussen')) { const P = wallPath(w), L = pathLen(P), m = pathAt(P, L / 2), nn = [-m.d[1], m.d[0]], o = inHouse(...V2.add(m.p, V2.mul(nn, .6)), f) ? -1 : 1, q = W(V2.add(m.p, V2.mul(nn, o * (w.t / 2 + .45)))); tx('BEMASSUNG', q[0], q[1], fmt(L) + ' m', .22); }
   for (const q of HR().filter(r => r.f === f)) {
     const poly = q.poly || [[q.x, q.z], [q.x + q.w, q.z], [q.x + q.w, q.z + q.d], [q.x, q.z + q.d]], [cx, cz] = W(polyCentroid(poly));
     pl('RAEUME', poly.map(W), 1); tx('RAUMTEXT', cx, cz + .15, q.name, .35); tx('RAUMTEXT', cx, cz - .4, `${fmt(roomArea(q), 1)} m² · ${TYPES[q.type][0]}`, .26);
   }
+}
+// längstes Stück einer Zeile z innerhalb eines Vielecks, mit Randabstand
+function polyRow(p, z, m = 0) { const xs = []; p.forEach((a, i) => { const b = p[(i + 1) % p.length]; if ((a[1] - z) * (b[1] - z) < 0) xs.push(a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1])); }); xs.sort((a, b) => a - b); let best = null; for (let i = 0; i + 1 < xs.length; i += 2) if (xs[i + 1] - xs[i] - 2 * m > .2 && (!best || xs[i + 1] - xs[i] > best[1] - best[0])) best = [xs[i] + m, xs[i + 1] - m]; return best; }
+// Heizlast eines Vieleck-Raums: Außenwandanteile aus den Raumkanten, Fenster aus den Öffnungen der angrenzenden Außenwände
+function freeRoomLoad(r, top, lowest) {
+  const E = S.energy, hh = fH(r.f) - SL, P = polyArea(r.poly) < 0 ? [...r.poly].reverse() : r.poly, ext = [], used = new Set();
+  const AW = wallsOf(r.f).filter(w => w.k === 'aussen');
+  P.forEach((a, i) => {
+    const b = P[(i + 1) % P.length], L = V2.dist(a, b); if (L < .05) return; const d = V2.mul(V2.sub(b, a), 1 / L), n = [d[1], -d[0]], m = V2.mul(V2.add(a, b), .5); // n zeigt nach außen
+    const o = V2.add(m, V2.mul(n, .5)); if (inHouse(o[0], o[1], r.f)) return;
+    let win = 0; for (const w of AW) for (const op of wallOps(w)) { if (used.has(op.id)) continue; const c = pathAt(wallPath(w), op.pos).p, ab = V2.sub(b, a), t = clamp(((c[0] - a[0]) * ab[0] + (c[1] - a[1]) * ab[1]) / (L * L), 0, 1); if (V2.dist(c, V2.add(a, V2.mul(ab, t))) < w.t / 2 + .4) { win += op.w * op.h; used.add(op.id); } }
+    ext.push({ side: Math.abs(n[0]) > Math.abs(n[1]) ? (n[0] > 0 ? 'right' : 'left') : (n[1] > 0 ? 'back' : 'front'), len: L, h: hh, win });
+  });
+  return { ...roomLoad({ type: r.type, area: roomArea(r), height: hh, ext, top: r.f === top, bottom: r.f === lowest, std: E.std, te: E.te }), ext };
 }
 /* ---------- Dächer über beliebigen Grundflächen (2.0): Walm, Zelt, Mansard, Sattel, Pult ---------- */
 const ROOFS = [['sattel', 'Satteldach'], ['walm', 'Walmdach'], ['zelt', 'Zeltdach'], ['mansard', 'Mansarddach'], ['pult', 'Pultdach'], ['flach', 'Flachdach']];
@@ -1573,6 +1594,9 @@ function bindPlotCard() {
   $('#bfFront')?.addEventListener('change', e => { push(); P.bf.front = clamp(+e.target.value || 0, 0, 50); commit(); });
   $('#bfSide')?.addEventListener('change', e => { push(); P.bf.side = clamp(+e.target.value || 0, 0, 50); commit(); });
 }
+// Mengen und GRZ mit Vieleck-Grundstück und freier Hausgrundfläche
+const houseArea = () => housePolysWorld().reduce((s, p) => s + Math.abs(polyArea(p)), 0);
+const quants = () => quantities({ ...S, plot: { ...S.plot, w: plotArea(), d: 1 }, house: { ...S.house, w: houseArea(), d: 1 }, wings: [] });
 /* ---------- Kamera / Modi ---------- */
 const walk = { yaw: 0, pitch: 0, pos: new THREE.Vector3(), keys: {} };
 const HINTS = {
@@ -1742,6 +1766,12 @@ function nearSide(lx, lz) {
 // Elemente an Wände anlegen: Steckdosen und Schalter an die nächste Raumwand, Türen in die nächste Raumkante
 function snapItem(it, rooms) {
   const L = LIB[it.k];
+  if (isFree() && !it.b && (isWallEl(it) || it.k === 'innentuer')) {
+    let best = null; for (const w of wallsOf(it.f)) { const d = wallDist(w, it.x, it.z); if (!best || d.d < best.d.d) best = { w, d }; }
+    if (!best || best.d.d > 1.2) return; const { w, d } = best, P = wallPath(w), at = pathAt(P, d.s), nrm0 = [-at.d[1], at.d[0]], side = Math.sign((it.x - at.p[0]) * nrm0[0] + (it.z - at.p[1]) * nrm0[1]) || 1, nrm = V2.mul(nrm0, side);
+    if (it.k === 'innentuer') { const Lw = pathLen(P), s = clamp(d.s, it.w / 2 + .05, Lw - it.w / 2 - .05), q = pathAt(P, s); it.x = q.p[0]; it.z = q.p[1]; it.rot = Math.round(Math.atan2(q.d[1], q.d[0]) * 180 / Math.PI); return; }
+    const q = V2.add(at.p, V2.mul(nrm, w.t / 2 + .015)); it.x = q[0]; it.z = q[1]; it.rot = Math.round(Math.atan2(nrm[0], -nrm[1]) * 180 / Math.PI); return;
+  }
   if (isWallEl(it)) {
     const rm = roomAt(rooms, it.x, it.z, .3) || rooms[0]; if (!rm) return;
     const e = [[Math.abs(it.z - rm.z), 180], [Math.abs(it.x - rm.x - rm.w), -90], [Math.abs(it.z - rm.z - rm.d), 0], [Math.abs(it.x - rm.x), 90]].sort((a, b) => a[0] - b[0])[0];
@@ -1923,7 +1953,7 @@ renderer.domElement.addEventListener('pointerup', async e => {
     if (d.r.w < .75 || d.r.d < .75) { S.rooms = S.rooms.filter(r => r !== d.r); hist.pop(); build(); }
     else {
       const r = d.r, n = S.rooms.filter(q => q.f === r.f && q.b === r.b).length;
-      const a = await ask('Neuer Raum', `<div class="g2"><label class="f">Name<input name="n" value="Raum ${n}" autofocus></label><label class="f">Typ<select name="t">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label></div><p class="note" style="margin:0">${fmt(r.w)} × ${fmt(r.d)} m = ${fmt(r.w * r.d, 1)} m²</p>`);
+      const a = await ask('Neuer Raum', `<div class="g2"><label class="f">Name<input name="n" value="Raum ${n}" autofocus></label><label class="f">Typ<select name="t">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v[0]}</option>`).join('')}</select></label></div><p class="note" style="margin:0">${fmt(r.w)} × ${fmt(r.d)} m = ${fmt(roomArea(r), 1)} m²</p>`);
       if (a) { r.name = a.n || r.name; r.type = a.t; } else { S.rooms = S.rooms.filter(q => q !== r); }
       commit();
     }
@@ -2197,7 +2227,7 @@ function renderSite() {
       <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" data-a="gate">Tor setzen</button><button class="sm" data-a="site">Im Lageplan</button></div>`;
     return `<div class="obj ${on ? 'on' : ''}" data-oid="${esc(f.id)}" data-fence="1"><div class="top"><b style="flex:1;font-size:14px">${FENCES[f.t].n} ${i + 1}</b><small>${fmt(L, 1)} m · ${f.gates?.length || 0} Tor(e)</small><button class="x" data-a="del" aria-label="Löschen">×</button></div>${body}</div>`;
   };
-  const q = quantities(S);
+  const q = quants();
   el.innerHTML = `<div class="h3">Hinzufügen</div>
     ${GROUPS.map(([g, n]) => `<div class="note" style="margin:0">${n}</div><div class="lib">${Object.entries(KINDS).filter(([, K]) => K.g === g).map(([k, K]) => `<button data-add="${k}">${K.n}</button>`).join('')}</div>`).join('')}
     <div class="note" style="margin:0">Zäune</div>
@@ -2254,7 +2284,7 @@ function suggestElec(spaces) {
     const rooms = sp.rooms(), doors = spDoors(sp);
     for (const r of rooms) {
       S.items = S.items.filter(i => !(i.auto && LIB[i.k].g === 'elektro' && (i.b || null) === (sp.b || null) && (sp.b || i.f === sp.f) && i.x >= r.x - .01 && i.x <= r.x + r.w + .01 && i.z >= r.z - .01 && i.z <= r.z + r.d + .01));
-      for (const q of dinSuggest(r, doors)) { S.items.push(newItem(q.k, sp.f, sp.b, q.x, q.z, { rot: q.rot, auto: true, ...(q.name ? { name: q.name } : {}) })); n++; }
+      for (const q of dinSuggest(r, doors)) { const it = newItem(q.k, sp.f, sp.b, q.x, q.z, { rot: q.rot, auto: true, ...(q.name ? { name: q.name } : {}) }); if (r.poly && !sp.b && isFree()) { if (!roomHas(r, it.x, it.z)) { const c = roomCenter(r); it.x = it.x * .7 + c[0] * .3; it.z = it.z * .7 + c[1] * .3; } snapItem(it, [r]); } S.items.push(it); n++; }
     }
   }
   return n;
@@ -2348,8 +2378,8 @@ function renderAus() {
 /* ---------- Kosten ---------- */
 function costMeasures() {
   const h = H(), c = C(), M = {}, add = (k, v) => { if (v > 0) M[k] = (M[k] || 0) + v; };
-  const hr = HR().filter(r => FL().includes(r.f)), wfl = hr.filter(r => r.f >= 0).reduce((a, r) => a + r.w * r.d, 0);
-  add('gebaeude', wfl || h.w * h.d * h.floors * .8); if (h.cellar) add('keller', h.w * h.d);
+  const hr = HR().filter(r => FL().includes(r.f)), wfl = hr.filter(r => r.f >= 0).reduce((a, r) => a + roomArea(r), 0);
+  const fpA = isFree() ? houseArea() : h.w * h.d; add('gebaeude', wfl || fpA * h.floors * .8); if (h.cellar) add('keller', fpA);
   add('aushub', excavation(S.terrain, S.plot, h, h.cellar ? fy(-1) - .35 : -.6).vol);
   const m = model || compute();
   let gr = h.z + 2; for (const o of S.objects) if (o.conn && Object.values(o.conn).some(Boolean)) gr += Math.hypot(o.x - (h.x + h.w / 2), o.z - (h.z + h.d / 2)) * .9;
@@ -2358,8 +2388,8 @@ function costMeasures() {
   const rc = rainNow(); if (c.regen === 'zisterne') { add('zisterne', 1); add('rigole', rc.rig); } else if (c.regen === 'versickerung') add('rigole', rc.rig);
   for (const rt of m.rts) { if (rt.scope === 'main' || rt.fbh) continue; let L = 0; for (let i = 1; i < rt.pts.length; i++) L += Math.hypot(rt.pts[i][0] - rt.pts[i - 1][0], rt.pts[i][1] - rt.pts[i - 1][1], rt.pts[i][2] - rt.pts[i - 1][2]); add('l_' + rt.m, L); }
   const allR = HR().filter(r => FL().includes(r.f)).concat(S.rooms.filter(r => r.b));
-  add('fbh', allR.filter(r => HEAT.has(r.type)).reduce((a, r) => a + r.w * r.d, 0)); add({ wp: 'wp', sole: 'sole', gas: 'therme', oel: 'oel', pellet: 'pellet', fern: 'fern' }[c.heat], 1); if (c.heat === 'sole') add('sonde', energyNow().sonde);
-  const hk = HR().filter(r => FL().includes(r.f) && heatedRoom(r) && emitOf(r) === 'hk').length; add('hk', hk); if (hk) M.fbh = Math.max(0, (M.fbh || 0) - HR().filter(r => FL().includes(r.f) && heatedRoom(r) && emitOf(r) === 'hk').reduce((a, r) => a + r.w * r.d, 0));
+  add('fbh', allR.filter(r => HEAT.has(r.type)).reduce((a, r) => a + roomArea(r), 0)); add({ wp: 'wp', sole: 'sole', gas: 'therme', oel: 'oel', pellet: 'pellet', fern: 'fern' }[c.heat], 1); if (c.heat === 'sole') add('sonde', energyNow().sonde);
+  const hk = HR().filter(r => FL().includes(r.f) && heatedRoom(r) && emitOf(r) === 'hk').length; add('hk', hk); if (hk) M.fbh = Math.max(0, (M.fbh || 0) - HR().filter(r => FL().includes(r.f) && heatedRoom(r) && emitOf(r) === 'hk').reduce((a, r) => a + roomArea(r), 0));
   add('kamin', S.items.filter(i => i.k === 'kamin').length); add('schornstein', (model?.chs || []).reduce((a, ch) => a + (ch.top - ch.y0), 0));
   add('bad', allR.filter(r => r.type === 'bad').length); add('wc', allR.filter(r => r.type === 'wc').length); add('nass', allR.filter(r => r.type === 'kueche' || r.type === 'hwr').length);
   const ci = allCircuits(); add('uv', ci.length); add('kreis', ci.reduce((a, u) => a + u.rows.length, 0));
@@ -2440,7 +2470,7 @@ async function showSunHours() {
 /* ---------- Heizung und Energie ---------- */
 function energyNow() {
   const L = (model || compute()).loads || roomLoads(), vals = Object.values(L), H2 = vals.reduce((a, q) => a + q.HT + q.HV, 0), load = vals.reduce((a, q) => a + q.W, 0);
-  const area = HR().filter(r => L[r.id]).reduce((a, r) => a + r.w * r.d, 0) + S.rooms.filter(r => r.b && L[r.id]).reduce((a, r) => a + r.w * r.d, 0);
+  const area = HR().filter(r => L[r.id]).reduce((a, r) => a + roomArea(r), 0) + S.rooms.filter(r => r.b && L[r.id]).reduce((a, r) => a + roomArea(r), 0);
   return { ...energyBalance({ H: H2, load, persons: S.energy.persons, gen: C().heat, emit: C().emit, pvKwh: S.pv.on ? pvNow().kwh : 0, bat: S.energy.bat, gt: S.energy.gt, area }), H: H2, load, area };
 }
 function renderEnergy() {
@@ -2553,9 +2583,9 @@ function metricsOf(p) {
   const keep = S, keepM = model;
   try {
     S = migrate(JSON.parse(JSON.stringify(p))); S.assets = keep.assets; S.variants = [];
-    const m = compute(); model = m; const q = quantities(S), cs = costs(S, costMeasures()), pv = S.pv.on ? pvNow() : null;
+    const m = compute(); model = m; const q = quants(), cs = costs(S, costMeasures()), pv = S.pv.on ? pvNow() : null;
     let len = 0; for (const rt of m.rts) if (rt.scope !== 'main' && !rt.fbh) for (let i = 1; i < rt.pts.length; i++) len += Math.hypot(rt.pts[i][0] - rt.pts[i - 1][0], rt.pts[i][1] - rt.pts[i - 1][1], rt.pts[i][2] - rt.pts[i - 1][2]);
-    const wfl = HR().filter(r => r.f >= 0 && FL().includes(r.f)).reduce((a, r) => a + r.w * r.d, 0) + S.rooms.filter(r => r.b).reduce((a, r) => a + r.w * r.d, 0);
+    const wfl = HR().filter(r => r.f >= 0 && FL().includes(r.f)).reduce((a, r) => a + roomArea(r), 0) + S.rooms.filter(r => r.b).reduce((a, r) => a + roomArea(r), 0);
     return { wfl, rooms: S.rooms.length, len, grz: q.grz, sealed: q.sealed, total: cs.total, warn: m.checks.filter(c => c[0] === 'warn').length + allItemChecks().filter(c => c[0] === 'warn').length, pv: pv ? pv.kwh : 0, heat: C().heat === 'wp' ? 'Wärmepumpe' : 'Gas' };
   } finally { S = keep; model = keepM; }
 }
@@ -2851,7 +2881,7 @@ function exportSvg() {
 const csvCell = v => { v = String(v ?? ''); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
 const dec = n => String(Math.round(n * 100) / 100).replace('.', ',');
 function exportRooms() {
-  const rows = [['Name', 'Typ', 'Geschoss', 'x', 'z', 'Breite', 'Tiefe', 'Fläche', 'Gebäude']].concat(S.rooms.slice().sort((a, b) => (a.b ? 1 : 0) - (b.b ? 1 : 0) || a.f - b.f).map(r => [r.name, r.type, fname(r.f), dec(r.x), dec(r.z), dec(r.w), dec(r.d), dec(r.w * r.d), r.b ? S.objects.find(o => o.id === r.b)?.name || '' : 'Wohnhaus']));
+  const rows = [['Name', 'Typ', 'Geschoss', 'x', 'z', 'Breite', 'Tiefe', 'Fläche', 'Gebäude']].concat(S.rooms.slice().sort((a, b) => (a.b ? 1 : 0) - (b.b ? 1 : 0) || a.f - b.f).map(r => [r.name, r.type, fname(r.f), dec(r.x), dec(r.z), dec(r.w), dec(r.d), dec(roomArea(r)), r.b ? S.objects.find(o => o.id === r.b)?.name || '' : 'Wohnhaus']));
   exportFile(`${S.name || 'Haus'} – Raumliste.csv`, '\uFEFF' + rows.map(r => r.map(csvCell).join(';')).join('\r\n'), 'csv', 'text/csv');
 }
 function exportLines() {
@@ -3028,7 +3058,7 @@ function floorPrims(f, o) {
   chain([0, h.d, ...opsOf('right')], x0 + h.w + .8, false, .3);
   chain([0, h.w, ...rs.filter(q => q.z < .05).flatMap(q => [q.x, q.x + q.w])], z0 - 1.2, true, .12);
   chain([0, h.d, ...rs.filter(q => q.x < .05).flatMap(q => [q.z, q.z + q.d])], x0 - 1.2, false, -.3);
-  const area = HR().filter(q => q.f === f).reduce((a, q) => a + q.w * q.d, 0);
+  const area = HR().filter(q => q.f === f).reduce((a, q) => a + roomArea(q), 0);
   tx('TEXT', x0 + h.w / 2, z0 + h.d + 1, `Grundriss ${fname(f)} · OKFF ${sg(fy(f))} m · Raumfläche ${fmt(area, 1)} m²`, .45);
   return out;
 }
@@ -3132,11 +3162,24 @@ function buildIfc() {
   for (const f of FL()) {
     const stPl = F.place(bPl, 0, 0, fy(f)), st = F.el('IFCBUILDINGSTOREY', fname(f), stPl, null, `$,.ELEMENT.,${real(fy(f))}`); storeys.push(st);
     const hw = fH(f) - SL, opsOf = side => openings(side, f).map(o => ({ u: (o.a + o.b) / 2, w: o.b - o.a, h: o.y1 - o.y0, sill: o.y0, door: !!o.door || o.k === 'terrasse', name: o.k ? OPKINDS[o.k].n : o.door ? 'Haustür' : 'Fenster' }));
+    const rs = HR().filter(r => r.f === f);
+    if (isFree()) {
+      for (const w of wallsOf(f)) { const P = wallPath(w), ops = wallOps(w), ext = w.k === 'aussen', nm = WALLK[w.k].n; let acc = 0;
+        const inner = P.length === 2 ? innerDoors(w) : [];
+        for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], L = V2.dist(a, b);
+          const os = [...ops, ...inner].filter(o => o.pos - acc >= o.w / 2 - .01 && o.pos - acc <= L - o.w / 2 + .01).map(o => ({ u: o.pos - acc, w: o.w, h: o.h, sill: o.sill, door: !!OPKINDS[o.k]?.door || o.k === 'terrasse' || o.inner, name: o.inner ? 'Innentür' : OPKINDS[o.k]?.n || 'Fenster' }));
+          wall(st, stPl, nm, a[0], a[1], b[0], b[1], w.t, hw, os, ext); acc += L; } }
+      const fpA = footprint(f), fpB = footprint(f, .1);
+      if (fpA) F.el('IFCSLAB', 'Decke über ' + fname(f), F.place(stPl), F.shape([F.polySolid(fpA, SL, [0, 0, fH(f) - SL])]), '$,.FLOOR.', st);
+      if (f === FL()[0] && fpB) F.el('IFCSLAB', 'Bodenplatte', F.place(stPl), F.shape([F.polySolid(fpB, .25, [0, 0, -.25])]), '$,.BASESLAB.', st);
+      const spaces = rs.map(r => { const poly = r.poly || [[r.x, r.z], [r.x + r.w, r.z], [r.x + r.w, r.z + r.d], [r.x, r.z + r.d]], sp2 = F.el('IFCSPACE', r.name, F.place(stPl), F.shape([F.polySolid(poly, hw)]), `${ifcStr(TYPES[r.type][0])},.ELEMENT.,.INTERNAL.,$`); F.pset([sp2], 'Pset_SpaceCommon', { Raumtyp: TYPES[r.type][0], NetFloorArea: Math.round(roomArea(r) * 100) / 100 }); return sp2; });
+      F.agg(st, spaces); putItems(st, stPl, S.items.filter(i => !i.b && i.f === f), fH(f)); continue;
+    }
     wall(st, stPl, 'Außenwand vorn', 0, T / 2, h.w, T / 2, T, hw, opsOf('front'), 1);
     wall(st, stPl, 'Außenwand hinten', 0, h.d - T / 2, h.w, h.d - T / 2, T, hw, opsOf('back'), 1);
     wall(st, stPl, 'Außenwand links', T / 2, 0, T / 2, h.d, T, hw, opsOf('left'), 1);
     wall(st, stPl, 'Außenwand rechts', h.w - T / 2, 0, h.w - T / 2, h.d, T, hw, opsOf('right'), 1);
-    const rs = HR().filter(r => r.f === f), doors = S.items.filter(i => i.k === 'innentuer' && !i.b && i.f === f);
+    const doors = S.items.filter(i => i.k === 'innentuer' && !i.b && i.f === f);
     for (const s2 of innerWalls(rs, h.w, h.d)) {
       const ops = doors.filter(d => (Math.abs(d.rot) % 180 < 1) === !!s2.hor && Math.abs((s2.hor ? d.z : d.x) - s2.c) < .15 && (s2.hor ? d.x : d.z) > s2.a && (s2.hor ? d.x : d.z) < s2.b).map(d => ({ u: (s2.hor ? d.x : d.z) - s2.a, w: d.w, h: 2.01, sill: 0, door: 1, name: d.name }));
       if (s2.hor) wall(st, stPl, 'Innenwand', s2.a, s2.c, s2.b, s2.c, TI, hw, ops, 0); else wall(st, stPl, 'Innenwand', s2.c, s2.a, s2.c, s2.b, TI, hw, ops, 0);
@@ -3144,7 +3187,7 @@ function buildIfc() {
     const slab = F.el('IFCSLAB', 'Decke über ' + fname(f), F.place(stPl), F.shape([F.boxSolid(h.w, h.d, SL, h.w / 2, h.d / 2, fH(f) - SL)]), '$,.FLOOR.', st);
     void slab;
     if (f === FL()[0]) F.el('IFCSLAB', 'Bodenplatte', F.place(stPl), F.shape([F.boxSolid(h.w + .2, h.d + .2, .25, h.w / 2, h.d / 2, -.25)]), '$,.BASESLAB.', st);
-    const spaces = rs.map(r => { const sp2 = F.el('IFCSPACE', r.name, F.place(stPl, r.x, r.z, 0), F.shape([F.boxSolid(r.w, r.d, hw, r.w / 2, r.d / 2)]), `${ifcStr(TYPES[r.type][0])},.ELEMENT.,.INTERNAL.,$`); F.pset([sp2], 'Pset_SpaceCommon', { Raumtyp: TYPES[r.type][0], NetFloorArea: Math.round(r.w * r.d * 100) / 100 }); return sp2; });
+    const spaces = rs.map(r => { const sp2 = F.el('IFCSPACE', r.name, F.place(stPl, r.x, r.z, 0), F.shape([F.boxSolid(r.w, r.d, hw, r.w / 2, r.d / 2)]), `${ifcStr(TYPES[r.type][0])},.ELEMENT.,.INTERNAL.,$`); F.pset([sp2], 'Pset_SpaceCommon', { Raumtyp: TYPES[r.type][0], NetFloorArea: Math.round(roomArea(r) * 100) / 100 }); return sp2; });
     F.agg(st, spaces);
     putItems(st, stPl, S.items.filter(i => !i.b && i.f === f), fH(f));
   }
@@ -3156,7 +3199,10 @@ function buildIfc() {
   F.agg(bld, storeys);
   // Dach
   const top = storeys[storeys.length - 1], topPl = F.place(bPl, 0, 0, hTop()), p = houseRoof(), t = Math.tan(p.pitch * RAD);
-  if (p.roof === 'flach') F.el('IFCROOF', 'Flachdach', topPl, F.shape([F.boxSolid(h.w, h.d, .3, h.w / 2, h.d / 2)]), '$,.FLAT_ROOF.', top);
+  if (p.field) { const R = fieldRoof(), g = roofMesh(R.eaves, R.f, 0), a = g.attributes.position.array, pts = [], idx = new Map(), tris = [];
+    for (let i = 0; i < a.length; i += 9) { const tri = [0, 1, 2].map(j => { const x = a[i + j * 3], y = a[i + j * 3 + 1], z = a[i + j * 3 + 2], k = `${x.toFixed(4)},${z.toFixed(4)}`; if (!idx.has(k)) { idx.set(k, pts.length); pts.push([x, z, y]); } return idx.get(k); }); if (new Set(tri).size === 3) tris.push(tri); }
+    F.el('IFCROOF', ROOFS.find(q => q[0] === p.roof)?.[1] || 'Dach', topPl, F.shape([F.triSet(pts, tris)], 'Tessellation'), `$,${{ walm: '.HIP_ROOF.', zelt: '.PAVILION_ROOF.', mansard: '.MANSARD_ROOF.', sattel: '.GABLE_ROOF.', pult: '.SHED_ROOF.', flach: '.FLAT_ROOF.' }[p.roof] || '.NOTDEFINED.'}`, top); }
+  else if (p.roof === 'flach') F.el('IFCROOF', 'Flachdach', topPl, F.shape([F.boxSolid(h.w, h.d, .3, h.w / 2, h.d / 2)]), '$,.FLAT_ROOF.', top);
   else { const Sp = p.ridge === 'x' ? h.d : h.w, L = p.ridge === 'x' ? h.w : h.d, prof = p.roof === 'sattel' ? [[0, 0], [Sp, 0], [Sp / 2, Sp / 2 * t]] : [[0, 0], [Sp, 0], [Sp, Sp * t]];
     const solid = p.ridge === 'x' ? F.polySolid(prof, L, [0, 0, 0], [1, 0, 0], [0, 1, 0]) : F.polySolid(prof, L, [0, h.d, 0], [0, -1, 0], [1, 0, 0]);
     F.el('IFCROOF', p.roof === 'sattel' ? 'Satteldach' : 'Pultdach', topPl, F.shape([solid]), `$,${p.roof === 'sattel' ? '.GABLE_ROOF.' : '.SHED_ROOF.'}`, top); }
@@ -3223,13 +3269,13 @@ function render3D(w = 1800, h = 1000) {
 }
 function tableHtml(head, rows, raw) { return `<table><thead><tr>${head.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${raw ? c : esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`; }
 async function buildReport() {
-  const sheets = allSheets(), h = H(), P = S.plot, q = quantities(S), d = new Date(), date = d.toLocaleDateString('de-DE');
+  const sheets = allSheets(), h = H(), P = S.plot, q = quants(), d = new Date(), date = d.toLocaleDateString('de-DE');
   const AREA = [400, 236];
   const fills = { HAUS: '#ece7df', NEBENGEBAEUDE: '#e4ded3', WASSER: '#cfe5f3', FLAECHEN: '#ecebe6', BAEUME: '#e3eedc', RAEUME: '#fbfaf7', WAENDE: '#d9d4cc', FENSTER: '#e7f3fa', TECHNIK: '#fff1e6' };
   const head = (title, scale) => `<div class="sf"><b>${esc(S.name)}${tradeOn() ? ' · Gewerk ' + esc(TR().n) : ''}</b><span>${esc(title)}</span><span>${scale ? `Maßstab 1:${scale} (A3)` : 'ohne Maßstab'} · ${date}</span><span>Erstellt mit Hausplaner 3D ${APP_VERSION} · Planungsentwurf, keine Ausführungsplanung</span></div>`;
   const pages = [];
   const img = render3D();
-  const living = HR().filter(r => r.f >= 0 && !['technik', 'abstell'].includes(r.type)).reduce((a, r) => a + r.w * r.d, 0);
+  const living = HR().filter(r => r.f >= 0 && !['technik', 'abstell'].includes(r.type)).reduce((a, r) => a + roomArea(r), 0);
   const facts = [['Grundstück', `${fmt(P.w)} × ${fmt(P.d)} m = ${fmt(P.w * P.d, 0)} m²`], ['Haus', `${fmt(h.w)} × ${fmt(h.d)} m, ${h.floors} Vollgeschoss(e)${h.cellar ? ' + Keller' : ''}`], ['Dach', `${{ sattel: 'Satteldach', pult: 'Pultdach', flach: 'Flachdach' }[h.roof]} ${h.roof !== 'flach' ? fmt(h.pitch, 0) + '°' : ''}, First ${sg(hTop() + roofMax())} m`],
     ['Raumfläche Haus (ohne Technik/Abstell)', `${fmt(living, 1)} m²`], ['Nebengebäude', S.objects.filter(isBuilding).map(o => o.name).join(', ') || '–'], ['Überbaute Fläche', `${fmt(q.built, 1)} m² · GRZ ≈ ${fmt(q.grz, 2)}`], ['Befestigte Fläche gesamt', `${fmt(q.sealed, 1)} m² (${fmt(q.grz2 * 100, 0)} %)`], ['Heizung', C().heat === 'wp' ? 'Luft-Wasser-Wärmepumpe' : 'Gas-Brennwert']];
   pages.push(`<section class="page cover"><div class="ct"><h1>${esc(S.name)}</h1><p>Planmappe · ${date}</p></div><img src="${img}" alt=""><div class="facts">${tableHtml(['Kennwert', 'Wert'], facts)}<div><h3>Inhalt</h3><ol>${sheets.map(s2 => `<li>${esc(s2.title)}</li>`).join('')}<li>Leitungsliste und Prüfung</li><li>Räume und Mengen</li></ol></div></div>${head('Deckblatt')}</section>`);
@@ -3244,7 +3290,7 @@ async function buildReport() {
     }
   }
   pages.push(`<section class="page flow"><h2>Leitungsliste</h2><table>${$('#ltab').closest('table').innerHTML}</table><h2>Prüfung</h2><ul class="chk">${model.checks.map(([l, t]) => `<li class="${l}">${esc(t)}</li>`).join('')}</ul>${head('Leitungsliste und Prüfung')}</section>`);
-  const rooms = [...HR().map(r => [fname(r.f), r.name, TYPES[r.type][0], fmt(r.w), fmt(r.d), fmt(r.w * r.d, 1)]), ...S.rooms.filter(r => r.b).map(r => [S.objects.find(o => o.id === r.b)?.name || '', r.name, TYPES[r.type][0], fmt(r.w), fmt(r.d), fmt(r.w * r.d, 1)])];
+  const rooms = [...HR().map(r => [fname(r.f), r.name, TYPES[r.type][0], fmt(r.w), fmt(r.d), fmt(roomArea(r), 1)]), ...S.rooms.filter(r => r.b).map(r => [S.objects.find(o => o.id === r.b)?.name || '', r.name, TYPES[r.type][0], fmt(r.w), fmt(r.d), fmt(roomArea(r), 1)])];
   const WF = woflvAll();
   pages.push(`<section class="page flow"><div class="cols"><div><h2>Wohnfläche nach WoFlV: ${fmt(WF.total, 1)} m²</h2>${tableHtml(['Raum', 'Geschoss', 'Wohnfläche m²', 'Hinweis'], WF.rows.map(q => [q.name, q.where, fmt(q.a, 2), q.note]))}${WF.gast.length ? `<p>${WF.gast.map(g => `${esc(g.name)}: ${fmt(g.a, 1)} m² (eigene Wohneinheit)`).join(' · ')}</p>` : ''}</div><div><h2>Heizung und Energie</h2>${(() => { const en = energyNow(); return tableHtml(['Kennwert', 'Wert'], [['Gebäudestandard', STANDARDS[S.energy.std].n], ['Heizlast', fmt(en.load / 1000, 1) + ' kW'], ['Wärmeerzeuger', `${GENS[C().heat].n}, ${en.size} kW`], ['Heizflächen', EMIT[C().emit][0] + ' (Standard)'], ['Wärmebedarf Heizung + Warmwasser', fmt(en.need, 0) + ' kWh/a'], ['Strom gesamt', fmt(en.elec, 0) + ' kWh/a'], ...(S.pv.on ? [['PV-Autarkie', fmt(en.aut * 100, 0) + ' %']] : []), ['Energiekosten (Richtwert)', eur(en.cost) + ' im Jahr']]); })()}</div></div>${head('Wohnfläche und Energie')}</section>`);
   pages.push(`<section class="page flow"><div class="cols"><div><h2>Räume</h2>${tableHtml(['Geschoss / Gebäude', 'Raum', 'Nutzung', 'Breite m', 'Tiefe m', 'Fläche m²'], rooms)}</div><div><h2>Außenanlagen und Mengen</h2>${tableHtml(['Objekt', 'Art', 'Menge'], q.rows)}<p>Überbaute Fläche ${fmt(q.built, 1)} m² (GRZ ≈ ${fmt(q.grz, 2)}), befestigt gesamt ${fmt(q.sealed, 1)} m² (${fmt(q.grz2 * 100, 0)} % des Grundstücks).</p></div></div>
@@ -3301,7 +3347,7 @@ async function exportMenu() {
   ({ pdf: exportPdf, dxf: exportDxf, svg: exportSvg, png: exportPng, ifc: exportIfc, csv: async () => { await exportLines(); await exportRooms(); await exportSite(); await exportCosts(); if (S.asbuilt.length) await exportAsbuilt(); } })[r.k]();
 }
 function exportSite() {
-  const q = quantities(S), rows = [['Objekt', 'Art', 'Menge / Maße']].concat(q.rows, [['Überbaute Fläche', 'GRZ ' + fmt(q.grz, 2), fmt(q.built, 1) + ' m²'], ['Befestigt gesamt', fmt(q.grz2 * 100, 0) + ' %', fmt(q.sealed, 1) + ' m²']]);
+  const q = quants(), rows = [['Objekt', 'Art', 'Menge / Maße']].concat(q.rows, [['Überbaute Fläche', 'GRZ ' + fmt(q.grz, 2), fmt(q.built, 1) + ' m²'], ['Befestigt gesamt', fmt(q.grz2 * 100, 0) + ' %', fmt(q.sealed, 1) + ' m²']]);
   return exportFile(`${S.name || 'Haus'} – Außenanlagen.csv`, '\uFEFF' + rows.map(r => r.map(csvCell).join(';')).join('\r\n'), 'csv', 'text/csv');
 }
 
@@ -3362,6 +3408,18 @@ function drawSection() {
     fl.forEach(f => {
       const y = fy(f), dgF = isDG(f), Hw0 = fH(f) - SL, fill = f < 0 ? 'url(#pC)' : 'url(#pM)', hh0 = H();
       const loc = u => ax === 'x' ? [s - hh0.x, u - hh0.z] : [u - hh0.x, s - hh0.z], roofH = u => (roofG(houseRoof(), ...loc(u)) ?? hTop()) - y;
+      if (isFree()) { // freie Wände: Schnittpunkte der Wandachsen mit der Schnittebene
+        const cl = ax === 'x' ? s - hh0.x : s - hh0.z, cuts = [], fp = footprint(f);
+        if (fp) { const us = []; fp.forEach((p, i) => { const q = fp[(i + 1) % fp.length], a = ax === 'x' ? p[0] : p[1], b = ax === 'x' ? q[0] : q[1]; if ((a - cl) * (b - cl) < 0) { const t = (cl - a) / (b - a); us.push((ax === 'x' ? p[1] + (q[1] - p[1]) * t : p[0] + (q[0] - p[0]) * t)); } }); us.sort((a, b) => a - b); for (let i = 0; i + 1 < us.length; i += 2) rect(hu0 + us[i], hu0 + us[i + 1], y + Hw0, y + fH(f), 'url(#pC)'); }
+        for (const w of wallsOf(f)) { const P = wallPath(w); let acc = 0; for (let i = 1; i < P.length; i++) { const p = P[i - 1], q = P[i], L = V2.dist(p, q), a = ax === 'x' ? p[0] : p[1], b = ax === 'x' ? q[0] : q[1]; if ((a - cl) * (b - cl) <= 0 && Math.abs(b - a) > 1e-6) { const t = (cl - a) / (b - a), u = ax === 'x' ? p[1] + (q[1] - p[1]) * t : p[0] + (q[0] - p[0]) * t, sn = Math.abs(b - a) / (L || 1), cw = Math.min(w.t * 3, w.t / Math.max(.2, sn)); cuts.push({ w, u: hu0 + u, cw, s: acc + t * L }); } acc += L; } }
+        for (const c of cuts) { const a = c.u - c.cw / 2, b = c.u + c.cw / 2, ext = c.w.k === 'aussen', fl2 = ext ? fill : '#e8e2da', op = wallOps(c.w).find(q => Math.abs(q.pos - c.s) <= q.w / 2) || (!ext && innerDoors(c.w).find(q => Math.abs(q.pos - c.s) <= q.w / 2));
+          if (op) { if (op.sill > 0) rect(a, b, y, y + op.sill, fl2); rect(a, b, y + Math.min(Hw0, op.sill + op.h), y + Hw0, fl2); if (!OPKINDS[op.k]?.door && !op.inner) line((a + b) / 2, y + op.sill, (a + b) / 2, y + op.sill + op.h, '#4a90c2', 3); }
+          else rect(a, b, y, y + Hw0, fl2, ext ? '' : 'stroke="#9a948c" stroke-width=".5"'); }
+        HR().filter(r => r.f === f).forEach(r => { const poly = r.poly || [[r.x, r.z], [r.x + r.w, r.z], [r.x + r.w, r.z + r.d], [r.x, r.z + r.d]], us = []; poly.forEach((p, i) => { const q = poly[(i + 1) % poly.length], a = ax === 'x' ? p[0] : p[1], b = ax === 'x' ? q[0] : q[1]; if ((a - cl) * (b - cl) < 0) { const t = (cl - a) / (b - a); us.push(ax === 'x' ? p[1] + (q[1] - p[1]) * t : p[0] + (q[0] - p[0]) * t); } }); if (us.length < 2) return; const ra = hu0 + Math.min(...us), rb = hu0 + Math.max(...us), cx = X((ra + rb) / 2);
+          if ((rb - ra) * k > r.name.length * 6.5) txt(cx, Y(y + 1.3), r.name, 13, '#13202c', 'middle', 600); if ((rb - ra) * k > 50) txt(cx, Y(y + 1.3) + 16, fmt(roomArea(r), 1) + ' m²', 13, '#5a6774', 'middle'); });
+        const kx = X(hu1) + 14; o.push(`<path d="M${kx - 5} ${Y(y) - 8} l5 8 l5 -8 z" fill="#13202c"/>`); txt(kx + 9, Y(y) - 1, `OKFF ${fname(f)} ${sg(y)}`, 13, '#13202c', 'start', 600);
+        return;
+      }
       if (!dgF) rect(hu0, hu1, y + Hw0, y + fH(f), 'url(#pC)');
       sides.forEach((sd, i) => {
         const Hw = dgF ? roofH(i ? hu1 - T / 2 : hu0 + T / 2) : Hw0;
@@ -3374,7 +3432,7 @@ function drawSection() {
         const rv0 = hv0 + (ax === 'x' ? r.x : r.z), rvl = ax === 'x' ? r.w : r.d; if (s < rv0 || s > rv0 + rvl) return;
         const ra = hu0 + (ax === 'x' ? r.z : r.x), rb = ra + (ax === 'x' ? r.d : r.w); [ra, rb].forEach(e => { if (e - hu0 > .1 && hu1 - e > .1) es.add(e.toFixed(2)); });
         const cx = X((ra + rb) / 2); if ((rb - ra) * k > r.name.length * 6.5) txt(cx, Y(y + 1.3), r.name, 13, '#13202c', 'middle', 600);
-        if ((rb - ra) * k > 50) txt(cx, Y(y + 1.3) + 16, fmt(r.w * r.d, 1) + ' m²', 13, '#5a6774', 'middle');
+        if ((rb - ra) * k > 50) txt(cx, Y(y + 1.3) + 16, fmt(roomArea(r), 1) + ' m²', 13, '#5a6774', 'middle');
       });
       es.forEach(e => rect(+e - TI / 2, +e + TI / 2, y, y + (dgF ? Math.max(.1, clearAt(f, ...loc(+e))) : Hw0), '#e8e2da', 'stroke="#9a948c" stroke-width=".5"'));
       const kx = X(hu1) + 14; o.push(`<path d="M${kx - 5} ${Y(y) - 8} l5 8 l5 -8 z" fill="#13202c"/>`); txt(kx + 9, Y(y) - 1, `OKFF ${fname(f)} ${sg(y)}`, 13, '#13202c', 'start', 600);

@@ -108,11 +108,11 @@ function compute() {
       const [x, z] = rc(r), y = yHt(f);
       rts.push({ m: 'heizung', scope: 'int', name: 'Anbindung FBH ' + r.name, pts: [[sx + .45, y, sz - .25], [x, y, sz - .25], [x, y, z]] });
       const x0 = h.x + r.x + .35, x1 = h.x + r.x + r.w - .35, z0 = h.z + r.z + .35, z1 = h.z + r.z + r.d - .35, p = []; let i = 0;
-      for (let zz = z0; zz <= z1 + .001; zz += .5, i++) { if (i % 2) p.push([x1, y, zz], [x0, y, zz]); else p.push([x0, y, zz], [x1, y, zz]); }
+      for (let zz = z0; zz <= z1 + .001; zz += .5, i++) { let a = x0, b = x1; if (r.poly) { const iv = polyRow(r.poly, zz - h.z, .35); if (!iv) continue; a = h.x + iv[0]; b = h.x + iv[1]; } if (i % 2) p.push([b, y, zz], [a, y, zz]); else p.push([a, y, zz], [b, y, zz]); }
       if (p.length > 1 && x1 > x0) rts.push({ m: 'heizung', scope: 'int', name: 'FBH ' + r.name, pts: p, fbh: 1 });
     });
   });
-  const eave = hTop() - .15, cs = [[h.x - .15, h.z - .15], [h.x + h.w + .15, h.z - .15], [h.x - .15, h.z + h.d + .15], [h.x + h.w + .15, h.z + h.d + .15]];
+  const eave = hTop() - .15, fpw = isFree() && footprint(FL().filter(f => f >= 0 && !isDG(f)).at(-1) ?? 0, .15), cs = fpw ? [[1, 1], [-1, 1], [1, -1], [-1, -1]].map(([a, b]) => fpw.reduce((m, p) => a * p[0] + b * p[1] > a * m[0] + b * m[1] ? p : m)).filter((p, i, A) => A.findIndex(q => q === p) === i).map(([x, z]) => [h.x + x, h.z + z]) : [[h.x - .15, h.z - .15], [h.x + h.w + .15, h.z - .15], [h.x - .15, h.z + h.d + .15], [h.x + h.w + .15, h.z + h.d + .15]];
   const Z = c.zis;
   cs.forEach(([x, z], i) => {
     const p = [[x, eave, z], [x, -.8, z]];

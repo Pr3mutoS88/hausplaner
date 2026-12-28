@@ -146,7 +146,7 @@ function floorPrims(f, o) {
   chain([0, h.d, ...opsOf('right')], x0 + h.w + .8, false, .3);
   chain([0, h.w, ...rs.filter(q => q.z < .05).flatMap(q => [q.x, q.x + q.w])], z0 - 1.2, true, .12);
   chain([0, h.d, ...rs.filter(q => q.x < .05).flatMap(q => [q.z, q.z + q.d])], x0 - 1.2, false, -.3);
-  const area = HR().filter(q => q.f === f).reduce((a, q) => a + q.w * q.d, 0);
+  const area = HR().filter(q => q.f === f).reduce((a, q) => a + roomArea(q), 0);
   tx('TEXT', x0 + h.w / 2, z0 + h.d + 1, `Grundriss ${fname(f)} · OKFF ${sg(fy(f))} m · Raumfläche ${fmt(area, 1)} m²`, .45);
   return out;
 }

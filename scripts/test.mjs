@@ -91,6 +91,9 @@ ok(pc.n === 5 && pc.c.bf && pc.c.grz > .05 && pc.c.grz < .6 && /Baufenster/.test
 for (const m of ['innen', 'schnitt', 'begehen', 'aussen', 'grundriss']) { await pg.click(`button[data-mode=${m}]`); await pg.waitForTimeout(300); }
 const dxf2 = await ev(() => window.__hp.toDxf(window.__hp.allSheets().flatMap(s => s.prims), 'Test')), ifc2 = await ev(() => window.__hp.buildIfc()), rep2 = await ev(() => window.__hp.buildReport());
 ok(/EOF\s*$/.test(dxf2) && /END-ISO-10303-21/.test(ifc2) && rep2.length > 50000 && !errors.length, 'freier Grundriss: alle Ansichten, DXF, IFC und Planmappe ohne Fehler');
+// Etappe 3: Technik an freien Wänden
+const tech = await ev(() => { const S = window.__hp.S, ifc = window.__hp.buildIfc(); return { heat: document.querySelector('#pEnergy').textContent.includes('Heizlast'), wfl: document.querySelector('#pRooms').textContent.match(/([\d.,]+) m²Wohnfläche/)?.[1], ifcWalls: (ifc.match(/IFCWALL\(/g) || []).length, tess: /IFCTRIANGULATEDFACESET/.test(ifc), sp: (ifc.match(/IFCSPACE\(/g) || []).length }; });
+ok(tech.heat && tech.ifcWalls > 20 && tech.tess && tech.sp > 5 && !errors.length, `Heizlast, Wohnfläche und IFC mit freien Wänden (${tech.ifcWalls} Wände, Walmdach als Dreiecksnetz)`);
 const keep = await ev(() => ({ n: window.__hp.S.walls.length, r: window.__hp.S.rooms.filter(r => r.poly).length }));
 await pg.reload(); await pg.waitForTimeout(2500);
 const back = await ev(() => ({ mode: window.__hp.S.house.mode, n: window.__hp.S.walls.length, r: window.__hp.S.rooms.filter(r => r.poly).length }));
