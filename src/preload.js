@@ -11,6 +11,9 @@ contextBridge.exposeInMainWorld('native', {
   autosaveRead: () => ipcRenderer.invoke('autosave:read'),
   autosaveFlush: (content) => ipcRenderer.sendSync('autosave:flush', content),
   setTitle: (t) => ipcRenderer.send('win:title', t),
+  checkUpdate: (manual) => ipcRenderer.invoke('update:check', !!manual),
+  updateAuto: (on) => ipcRenderer.invoke('update:auto', on),
+  openDownload: () => ipcRenderer.invoke('update:open'),
   onMenu: (cb) => ipcRenderer.on('menu', (_e, a) => cb(a)),
   onOpenFile: (cb) => ipcRenderer.on('open-file', (_e, f) => cb(f))
 });

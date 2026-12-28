@@ -11,7 +11,7 @@ export const LAYERS = {
   ZAUN: [94, '#2f5a3a', .35], TOR: [32, '#c2610f', .35], TECHNIK: [40, '#c2610f', .25], TEXT: [7, '#13202c', .2], BEMASSUNG: [8, '#5a6774', .18], SCHNITT: [7, '#13202c', .35], ERDREICH: [33, '#8b6a48', .25],
   LEITUNG_STROM: [2, '#c99a00', .35], LEITUNG_WARMWASSER: [1, '#e0302a', .3], LEITUNG_TELEKOM: [3, '#2e9e4f', .35], LEITUNG_WASSER: [5, '#1f6fd1', .35], LEITUNG_GAS: [200, '#8e5bd0', .35], LEITUNG_ABWASSER: [34, '#8a5a2b', .5],
   LEITUNG_REGEN: [151, '#5f8fa8', .4], LEITUNG_HEIZUNG: [30, '#ee7d22', .25], RAHMEN: [7, '#13202c', .35],
-  MOEBEL: [8, '#8a7a66', .18], ELEKTRO: [2, '#b08700', .2], TREPPE: [7, '#13202c', .25], BESTAND: [1, '#d62828', .4, '4 2'], NORDPFEIL: [1, '#c0392b', .3], GELAENDE: [3, '#4f8a3a', .25, '6 3']
+  MOEBEL: [8, '#8a7a66', .18], SCHORNSTEIN: [8, '#6d655d', .35], ELEKTRO: [2, '#b08700', .2], TREPPE: [7, '#13202c', .25], BESTAND: [1, '#d62828', .4, '4 2'], NORDPFEIL: [1, '#c0392b', .3], GELAENDE: [3, '#4f8a3a', .25, '6 3']
 };
 export const medLayer = m => 'LEITUNG_' + m.toUpperCase();
 

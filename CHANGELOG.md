@@ -1,5 +1,24 @@
 # Änderungen
 
+## 1.3.0 – 2026-12-28
+
+- Heizkonzept: Luft- oder Sole-Wärmepumpe (mit Erdsonden), Gas-Brennwert, Pellets (mit Lager und Schornstein) oder Fernwärme; Fußbodenheizung oder Heizkörper je Raum, Heizkörper mit Größe aus der Heizlast
+- Heizlast je Raum und Energiebilanz als Überschlag: Wärmeerzeuger-Größe, Jahresbedarf, Strom der Wärmepumpe, PV-Eigenverbrauch mit Batterie, Energiekosten
+- Kaminofen und Schornstein mit Mündung über First, Prüfung von Abstand, Zuluft und Verlauf durch die Geschosse
+- Dachgeschoss mit Kniestock, Dachfenster und Gauben, Wohnflächenberechnung nach WoFlV
+- Gebäudeflügel für L-, U- und T-förmige Häuser mit eigenem Dach und Durchgängen
+- Hanghaus: Höhenlage des Hauses, freiliegendes Untergeschoss mit Fenstern und Türen, Garage im Untergeschoss mit Tor, Leitungen folgen dem Gelände
+- Gewerke-Modus (Sanitär, Heizung, Elektro, Rohbau, Dach, Tiefbau, Garten, Innenausbau): Darstellung, Listen, Kosten und Exporte nur für ein Gewerk
+- Bauzeitenplan, Bautagebuch mit Fotos, Angebote je Gewerk und Budgetvergleich
+- L- und U-Treppen mit Podest und Wendeltreppe
+- Maßketten in Grundrissen (Öffnungen, Räume, Gesamtmaße) und Raummaße in PDF und DXF
+- Eigene Strom- und Netzwerkleitungen zu Steckdosen, Schaltern und Leuchten; Elektro-Symbole im Grundriss ein- und ausblendbar
+- Innentüren auch in Gästehaus und Nebengebäuden
+- Hinweis auf neue Versionen beim Start (fragt nur GitHub, im Menü Hilfe abschaltbar)
+- Windows-Installer (unsigniert) und Flatpak als zusätzliche Downloads
+- Fehler behoben: Leitungsführung zum Teich, Beschriftungen von Nebengebäuden im EG-Grundriss
+- Intern: Quelltext in Module aufgeteilt, automatische Oberflächentests bei jeder Änderung
+
 ## 1.2.0 – 2026-12-28
 
 - Einrichtung: Möbel und Sanitärobjekte frei setzen, verschieben und drehen. Die Prüfung meldet Überschneidungen, versperrte Türen und zu wenig Bewegungsfläche.

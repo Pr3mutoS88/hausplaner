@@ -121,6 +121,8 @@ textarea{width:100%;min-height:80px}
 .lbl.el{font-size:10px;padding:1px 3px;border-left-width:2px;--c:#c9a400}
 #sunbar{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);z-index:4;display:none;gap:8px;align-items:center;flex-wrap:wrap;background:light-dark(#ffffffeb,#141b23eb);padding:6px 10px;border-radius:10px;box-shadow:0 2px 10px #0003;max-width:calc(100% - 20px);font-size:13px}
 #sunbar input[type=range]{width:200px}
+.trade{display:flex;align-items:center;gap:6px;color:#fff;font-size:13px;font-weight:600}.trade select{max-width:170px;border-radius:6px;padding:4px 6px;color:#13202c;background:#fff}
+.gantt{display:grid;gap:4px}.gr{display:grid;grid-template-columns:1fr 128px 58px 22px 34px;gap:4px;align-items:center}.gr input{min-width:0;padding:3px 4px}.gr .bar{grid-column:1/-1;position:relative;height:16px;background:var(--bg);border-radius:4px}.gr .bar i{display:block;height:100%;background:var(--bp);border-radius:4px;opacity:.75}.gr .bar i.done{background:#2e7d32}.gr .bar small{position:absolute;right:4px;top:0;font-size:11px;color:var(--mute)}
 
 .dz{border:2px dashed var(--bp);border-radius:10px;padding:16px;text-align:center;background:var(--bg);display:grid;gap:8px;justify-items:center}
 .dz b{font-size:16px}
@@ -162,6 +164,7 @@ dialog .lb{width:100%;max-height:60vh;object-fit:contain;background:#000;border-
     <button data-mode="begehen">Rundgang</button>
   </nav>
   <div class="hd-act">
+    <label class="trade" title="Gewerk: Darstellung, Listen, Kosten und Exporte filtern"><span>Gewerk</span><select id="trade" aria-label="Gewerk"></select></label>
     <button id="bImport" class="pri" title="Pläne, Bilder, Fotos oder CSV importieren (Strg+I)">Importieren</button>
     <button id="bOpen" title="Projekt öffnen (Strg+O)">Öffnen</button>
     <button id="bSave" title="Projekt speichern (Strg+S)">Speichern</button>
@@ -221,7 +224,9 @@ dialog .lb{width:100%;max-height:60vh;object-fit:contain;background:#000;border-
   <details open id="dRooms"><summary>Räume</summary><div class="pb" id="pRooms"></div></details>
   <details id="dAus"><summary>Einrichtung, Elektro, Fenster</summary><div class="pb" id="pAus"></div></details>
   <details><summary>Anschlüsse, Technik, Regenwasser</summary><div class="pb" id="pConn"></div></details>
+  <details id="dEnergy"><summary>Heizung und Energie</summary><div class="pb" id="pEnergy"></div></details>
   <details id="dCost"><summary>Kosten (Schätzung)</summary><div class="pb" id="pCost"></div></details>
+  <details id="dBau"><summary>Bauablauf, Tagebuch, Budget</summary><div class="pb" id="pBau"></div></details>
   <details id="dAsb"><summary>Bestand (wie gebaut)</summary><div class="pb" id="pAsb"></div></details>
   <details id="dVar"><summary>Varianten</summary><div class="pb" id="pVar"></div></details>
   <details><summary>Projekt und Export</summary><div class="pb" id="pData"></div></details>

@@ -95,11 +95,14 @@ function buildMenu() {
     { label: 'Hilfe', submenu: [
       { label: 'Produktseite', click: () => shell.openExternal(pkg.homepage) },
       { label: 'Lizenzen Dritter', click: () => send('licenses') },
+      { label: 'Nach Updates suchen…', click: () => send('updateCheck') },
+      { label: 'Beim Start nach Updates suchen', type: 'checkbox', checked: true, id: 'autoUpdate', click: (it) => send(it.checked ? 'updateAutoOn' : 'updateAutoOff') },
       { type: 'separator' },
       { label: 'Über Hausplaner 3D', click: () => dialog.showMessageBox(win, { type: 'info', title: 'Über', message: 'Hausplaner 3D ' + app.getVersion(), detail: '3D-Planer für Haus, Grundstück, Räume und Hausanschlüsse.\n\n© 2026 Maximilian Baumbach · Alle Rechte vorbehalten.\nFür enthaltene Bausteine Dritter gelten deren eigene Lizenzen (Hilfe → Lizenzen Dritter).' }) }
     ] }
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(tpl));
+  readSettings().then(st => { const it = Menu.getApplicationMenu()?.getMenuItemById('autoUpdate'); if (it) it.checked = st.updateCheck !== false; });
 }
 
 // ---------- IPC ----------
@@ -166,6 +169,21 @@ ipcMain.on('autosave:flush', (e, content) => {
   try { if (typeof content === 'string') { fsSync.mkdirSync(app.getPath('userData'), { recursive: true }); fsSync.writeFileSync(autosaveFile() + '.tmp', content); fsSync.renameSync(autosaveFile() + '.tmp', autosaveFile()); } e.returnValue = true; }
   catch { e.returnValue = false; }
 });
+// Update-Hinweis: fragt nur die öffentliche Release-Liste auf GitHub ab, in einer eigenen Sitzung ohne Cookies; abschaltbar
+const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
+async function readSettings() { try { return JSON.parse(await fs.readFile(settingsFile(), 'utf8')) || {}; } catch { return {}; } }
+const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
+ipcMain.handle('update:check', async (_e, manual) => {
+  const st = await readSettings(); if (!manual && st.updateCheck === false) return { off: true };
+  const ses = session.fromPartition('updatecheck', { cache: false });
+  const r = await ses.fetch('https://api.github.com/repos/Pr3mutoS88/hausplaner/releases/latest', { headers: { 'User-Agent': 'Hausplaner3D', Accept: 'application/vnd.github+json' } });
+  if (!r.ok) throw new Error('GitHub antwortet nicht (' + r.status + ')');
+  const j = await r.json(), latest = String(j.tag_name || '').replace(/^v/, '');
+  if (!/^\d+\.\d+\.\d+$/.test(latest)) throw new Error('Unbekannte Antwort');
+  return { latest, current: app.getVersion(), newer: verCmp(latest, app.getVersion()) > 0 };
+});
+ipcMain.handle('update:auto', async (_e, on) => { const st = await readSettings(); if (typeof on === 'boolean') { st.updateCheck = on; await fs.mkdir(app.getPath('userData'), { recursive: true }); await fs.writeFile(settingsFile(), JSON.stringify(st)); } return st.updateCheck !== false; });
+ipcMain.handle('update:open', () => shell.openExternal(pkg.homepage + '#herunterladen'));
 ipcMain.handle('autosave:read', async () => { try { return await fs.readFile(autosaveFile(), 'utf8'); } catch { return null; } });
 ipcMain.on('win:title', (_e, t) => { if (win && typeof t === 'string') win.setTitle(t.slice(0, 200)); });
 

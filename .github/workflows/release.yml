@@ -1,5 +1,5 @@
 name: Release
-# Neues Release: Version in package.json und app/app.js erhöhen, CHANGELOG.md ergänzen, committen. Dann
+# Neues Release: Version in package.json und app/src/00-kopf.js erhöhen, CHANGELOG.md ergänzen, committen. Dann
 #   entweder  git tag v1.0.1 && git push --tags
 #   oder      unter Actions → Release → „Run workflow“ starten (legt das Tag selbst an).
 on:
@@ -20,28 +20,94 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Version und Tag bestimmen
+      - name: Version prüfen
         run: |
           V=$(node -p "require('./package.json').version")
-          echo "VERSION=$V" >> "$GITHUB_ENV"
-          echo "TAG=v$V" >> "$GITHUB_ENV"
           if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$V" ]; then
             echo "::error::Tag ${GITHUB_REF_NAME} passt nicht zu package.json ($V)"; exit 1
           fi
       - run: npm ci
-      - name: Pakete bauen (AppImage, .deb, SHA256SUMS.txt)
+      - name: Oberflächentests
+        run: npm test
+      - name: Pakete bauen (AppImage, .deb)
         run: npm run dist
       - name: Paket startet
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
           xvfb-run -a timeout 25s dist/linux-unpacked/hausplaner --no-sandbox --disable-gpu || [ $? -eq 124 ]
-      - name: Release-Text aus CHANGELOG.md
-        run: awk -v v="## ${VERSION}" 'index($0, v)==1 {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md && test -s notes.md
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            dist/hausplaner-x86_64.AppImage
+            dist/hausplaner-amd64.deb
+            dist/THIRD-PARTY-NOTICES.md
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Installer bauen (NSIS, unsigniert)
+        run: npm run dist:win
+      - name: Programm startet
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath "dist/win-unpacked/Hausplaner 3D.exe" -PassThru
+          Start-Sleep -Seconds 20
+          if ($p.HasExited) { Write-Error "Programm wurde vorzeitig beendet (Code $($p.ExitCode))"; exit 1 }
+          Stop-Process -Id $p.Id -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: dist/hausplaner-setup-x64.exe
+
+  flatpak:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Flatpak-Werkzeuge
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq flatpak flatpak-builder > /dev/null
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+      - run: npm ci
+      - name: Flatpak bauen
+        run: npm run dist:flatpak
+      - uses: actions/upload-artifact@v4
+        with:
+          name: flatpak
+          path: dist/*.flatpak
+
+  release:
+    needs: [linux, windows, flatpak]
+    if: ${{ !cancelled() && needs.linux.result == 'success' && needs.windows.result == 'success' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Prüfsummen und Release-Text
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "VERSION=$V" >> "$GITHUB_ENV"; echo "TAG=v$V" >> "$GITHUB_ENV"
+          cd out && ls -la && sha256sum $(ls | sort) > SHA256SUMS.txt && cat SHA256SUMS.txt && cd ..
+          awk -v v="## ${V}" 'index($0, v)==1 {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md && test -s notes.md
       - name: GitHub-Release veröffentlichen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          FILES="dist/hausplaner-x86_64.AppImage dist/hausplaner-amd64.deb dist/SHA256SUMS.txt dist/THIRD-PARTY-NOTICES.md"
+          FILES=$(ls out/* | tr '\n' ' ')
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" $FILES --clobber
             gh release edit "$TAG" --title "Hausplaner 3D ${VERSION}" --notes-file notes.md --latest

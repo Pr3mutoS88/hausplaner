@@ -12,10 +12,11 @@ Hausplaner 3D ist ein Linux-Programm, mit dem du Haus, Grundstück und Räume in
 |---|---|
 | [hausplaner-amd64.deb](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-amd64.deb) | Ubuntu, Linux Mint, Debian und verwandte Systeme. Wird über die Paketverwaltung installiert und erhält einen Eintrag im Startmenü. |
 | [hausplaner-x86_64.AppImage](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-x86_64.AppImage) | Alle anderen Linux-Systeme. Wird ohne Installation direkt gestartet. |
+| [hausplaner-setup-x64.exe](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-setup-x64.exe) | Windows 10 und 11 (64 Bit). Installer ohne Administratorrechte. Er ist nicht signiert, deshalb zeigt Windows beim ersten Start „Der Computer wurde durch Windows geschützt“: auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken. |
 | [SHA256SUMS.txt](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/SHA256SUMS.txt) | Prüfsummen zum Kontrollieren der Downloads |
 | [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | Lizenzen der enthaltenen Bausteine Dritter |
 
-**Systemvoraussetzungen:** Linux 64 Bit (x86_64) mit grafischer Oberfläche und OpenGL. Getestet unter Ubuntu 24.04. Das AppImage braucht FUSE 2 (unter Ubuntu 24.04 das Paket `libfuse2t64`).
+**Systemvoraussetzungen:** Linux 64 Bit (x86_64) mit grafischer Oberfläche und OpenGL, getestet unter Ubuntu 24.04. Windows 10/11 64 Bit; der Windows-Installer wird automatisch gebaut und auf einem Windows-Server gestartet, ist aber noch nicht auf echten PCs erprobt. Das AppImage braucht FUSE 2 (unter Ubuntu 24.04 das Paket `libfuse2t64`).
 
 ## Installation und Update
 
@@ -70,8 +71,33 @@ Projekte, die du nicht ausdrücklich speicherst, sichert die App automatisch in 
 - **Anschlüsse**: Nebengebäude an Strom (mit Wallbox in der Garage), Wasser, Telekom und Abwasser anschließen. Die Leitungen laufen im Graben ums Haus, das Gefälle zum Revisionsschacht wird geprüft.
 - **Prüfung und Mengen**: Grenzbebauung, Abstände, Überschneidungen; überbaute und versiegelte Fläche mit Grundflächenzahl
 
+### Hausformen, Dach und Hang
+
+- **Gebäudeflügel** für L-, U- und T-Formen, jeder mit eigener Größe, Geschosszahl und eigenem Dach; Innentüren in der Hauswand werden zu Durchgängen
+- **Dachgeschoss** mit Kniestock, **Dachfenster und Gauben**; die **Wohnfläche nach WoFlV** berücksichtigt Dachschrägen (unter 1 m nicht, 1–2 m zur Hälfte) und Terrassen zu einem Viertel
+- **Hanghaus**: Höhenlage des Hauses frei wählbar oder ans Gelände angepasst, freiliegende Kellerwände bekommen Fenster und Türen, **Garage im Untergeschoss** mit Tor; Leitungen im Erdreich folgen dem Gelände
+
+### Heizung und Energie
+
+- **Wärmeerzeuger**: Luft- oder Sole-Wärmepumpe (mit Erdsonden), Gas-Brennwert, Pellets (mit Lager und Schornstein) oder Fernwärme
+- **Heizflächen** je Raum: Fußbodenheizung oder Heizkörper, deren Größe aus der Heizlast bei 55 °C Vorlauf folgt
+- **Heizlast je Raum** und **Energiebilanz** als Überschlag nach Gebäudestandard: Größe des Wärmeerzeugers, Jahresbedarf, Strom der Wärmepumpe, PV-Eigenverbrauch mit Batterie, Energiekosten
+- **Kaminofen und Schornstein** mit Mündung über First; geprüft werden Abstand zu Möbeln, Zuluft und der Verlauf durch die Geschosse
+
+### Gewerke-Modus
+
+Oben in der Kopfleiste ein Gewerk wählen (Sanitär, Heizung, Elektro, Rohbau, Dach, Tiefbau, Garten- und Landschaftsbau, Innenausbau): 3D, Schnitt, Leitungsliste, Kosten sowie PDF, DXF und IFC zeigen dann nur dieses Gewerk.
+
+### Bauablauf und Budget
+
+- **Bauzeitenplan** mit typischen Abschnitten als Vorlage, Dauer und Erledigt-Haken
+- **Bautagebuch** mit Datum, Notizen und zugeordneten Fotos
+- **Angebote** je Gewerk eintragen und mit Kostenschätzung und Budget vergleichen
+
 ### Innenausbau
 
+- **Treppen**: gerade, L- und U-Form mit Podest, Wendeltreppe
+- **Maßketten** in den Plänen: Öffnungen, Räume und Gesamtmaße je Seite
 - **Einrichtung**: 21 Möbel und Sanitärobjekte, frei verschieben und drehen. Die Prüfung meldet Überschneidungen, versperrte Türen und zu wenig freie Fläche, etwa vor der Küchenzeile.
 - **Türen, Fenster, Treppen**: Innentüren schneiden die Öffnung in die Wand. Fenster und Außentüren setzt du selbst oder lässt sie automatisch verteilen. Gerade Treppen sparen die Decke aus, ihre Lauflänge wird nach der Schrittmaßregel geprüft.
 - **Elektro**: Vorschlag pro Raum angelehnt an DIN 18015-2 mit Steckdosen, Schaltern, Leuchten, Netzwerk, TV, Herd, Gerätesteckdosen und Rauchwarnmeldern. Dazu ein Belegungsplan der Verteilungen mit Sicherungen, Leitungen und FI-Gruppen.
@@ -141,10 +167,18 @@ Die App arbeitet vollständig offline. Sie sendet keine Daten und lädt keine In
 src/main.js          Hauptprozess: Fenster, Menü, Dateidialoge, automatische Sicherung, app://-Protokoll
 src/preload.js       schmale, abgesicherte Verbindung zwischen Oberfläche und Dateisystem
 app/index.html       Oberfläche und Gestaltung
-app/app.js           3D-Modell, Leitungsberechnung, Schnitt, Importe
+app/src/             Quelltext der Oberfläche in Teilen (Daten, Leitungen, 3D, Bedienung, Pläne, IFC …)
+app/app.js           daraus erzeugt (npm run bundle)
+app/aussen.js        Außenanlagen, Nebengebäude, Zäune
+app/ausbau.js        Einrichtung, Elektro, Treppen, Kosten, Sonne, PV, Gelände
+app/energie.js       Heizlast, Wärmeerzeuger, Energiebilanz
+app/export.js        DXF und maßstäbliche Pläne
+app/ifc.js           IFC4-Ausgabe
 scripts/vendor.mjs   kopiert three.js, pdf.js und die Schrift nach app/vendor
 scripts/notices.mjs  erzeugt THIRD-PARTY-NOTICES.md aus den installierten Paketen
 scripts/check.mjs    Prüfungen für CI und Release
+scripts/test.mjs     Oberflächentests im Browser (npm test)
+scripts/bundle.mjs   setzt app/app.js aus app/src zusammen
 scripts/checksums.mjs  schreibt SHA256SUMS.txt
 build/icon.png       App-Symbol
 docs/                Produktseite (GitHub Pages) und Bildschirmfotos
@@ -159,8 +193,11 @@ Voraussetzung ist Node.js 22.
 ```bash
 npm install        # installiert Electron und kopiert die Bibliotheken nach app/vendor
 npm start          # startet die App
+npm run bundle     # app/app.js aus app/src/ erzeugen (macht npm start selbst)
 npm run check      # Syntax, Versionsnummern, CSP-Hash, Urheberhinweis
+npm test           # Oberflächentests in Chrome (Beispielhaus, Gewerke, Exporte)
 npm run dist       # baut AppImage und .deb in dist/ und schreibt SHA256SUMS.txt
+npm run dist:win   # Windows-Installer (unter Windows; unter Linux nur mit Wine)
 ```
 
 Ein neues Release erstellst du so:

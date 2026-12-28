@@ -175,7 +175,7 @@ export function quantities(S) {
   const P = S.plot, h = S.house, plot = P.w * P.d, rows = [];
   const objs = S.objects || [];
   const area = o => o.shape === 'oval' ? Math.PI * o.w * o.d / 4 : o.w * o.d;
-  let built = h.w * h.d, sealed = 0;
+  let built = h.w * h.d + (S.wings || []).reduce((s, q) => s + q.w * q.d, 0), sealed = 0;
   for (const o of objs) {
     const K = KINDS[o.k], A = area(o);
     if (K.g === 'bau') { built += o.k === 'carport' ? 0 : A; sealed += o.k === 'carport' ? A : 0; rows.push([o.name, K.n, `${fmtN(A)} m² Grundfläche`]); }

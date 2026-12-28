@@ -1,7 +1,7 @@
 {
   "name": "hausplaner",
   "productName": "Hausplaner 3D",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "3D-Planer für Haus, Grundstück und Räume mit Schnitten und Hausanschlüssen (Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser, Heizung).",
   "private": true,
   "license": "UNLICENSED",
@@ -20,18 +20,23 @@
   "main": "src/main.js",
   "desktopName": "hausplaner.desktop",
   "scripts": {
-    "start": "electron .",
+    "start": "npm run bundle && electron .",
     "postinstall": "node scripts/vendor.mjs",
     "vendor": "node scripts/vendor.mjs",
     "notices": "node scripts/notices.mjs && node scripts/vendor.mjs",
-    "check": "node scripts/check.mjs",
-    "dist": "npm run notices && npm run check && electron-builder --linux AppImage deb --publish never && node scripts/checksums.mjs"
+    "check": "node scripts/bundle.mjs --check && node scripts/check.mjs",
+    "dist": "npm run notices && npm run check && electron-builder --linux AppImage deb --publish never && node scripts/checksums.mjs",
+    "test": "node scripts/test.mjs",
+    "bundle": "node scripts/bundle.mjs",
+    "dist:win": "npm run check && electron-builder --win nsis --publish never",
+    "dist:flatpak": "npm run check && electron-builder --linux flatpak --publish never"
   },
   "devDependencies": {
     "@fontsource/archivo": "5.3.1",
     "electron": "45.8.2",
     "electron-builder": "26.18.0",
     "pdfjs-dist": "6.5.438",
+    "playwright-core": "^1.66.1",
     "three": "0.160.0"
   },
   "build": {
@@ -40,7 +45,8 @@
     "files": [
       "src/**",
       "app/**",
-      "package.json"
+      "package.json",
+      "!app/src/**"
     ],
     "directories": {
       "output": "dist",
@@ -90,6 +96,40 @@
       "de",
       "en-US"
     ],
-    "publish": null
+    "publish": null,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "hausplaner-setup-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "deleteAppDataOnUninstall": false,
+      "shortcutName": "Hausplaner 3D",
+      "artifactName": "hausplaner-setup-${arch}.${ext}"
+    },
+    "flatpak": {
+      "runtimeVersion": "24.08",
+      "baseVersion": "24.08",
+      "artifactName": "hausplaner-${arch}.${ext}",
+      "finishArgs": [
+        "--share=ipc",
+        "--socket=x11",
+        "--socket=wayland",
+        "--device=dri",
+        "--share=network",
+        "--filesystem=home",
+        "--talk-name=org.freedesktop.portal.*"
+      ]
+    }
   }
 }

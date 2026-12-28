@@ -41,10 +41,15 @@ export const LIB = {
   herd: { n: 'Herdanschluss 400 V', g: 'elektro', y: .5, sym: 'H', col: '#d9534f' },
   geraet: { n: 'Gerätesteckdose', g: 'elektro', y: .3, sym: 'G', col: '#f0b44c' },
   rwm: { n: 'Rauchwarnmelder', g: 'elektro', y: 'decke', sym: 'RWM', col: '#ff6a4d' },
+  kamin: { n: 'Kaminofen', g: 'heiz', w: .6, d: .5, h: 1.15, col: '#3b3f44', front: .8, flue: 1 },
+  schornstein: { n: 'Schornstein', g: 'heiz', w: .45, d: .45, h: .2, col: '#9b8f84', flue: 1 },
   innentuer: { n: 'Innentür', g: 'bau', w: .885, d: .12, h: 2.01, col: '#efe9df' },
-  treppe: { n: 'Treppe (gerade)', g: 'bau', w: 1.0, d: 3.6, col: '#b9925f' }
+  treppe: { n: 'Treppe (gerade)', g: 'bau', w: 1.0, d: 3.6, col: '#b9925f', stair: 1 },
+  treppe_l: { n: 'Treppe (L, Podest)', g: 'bau', w: 2.0, d: 2.9, col: '#b9925f', stair: 1 },
+  treppe_u: { n: 'Treppe (U, Podest)', g: 'bau', w: 2.1, d: 2.9, col: '#b9925f', stair: 1 },
+  wendel: { n: 'Wendeltreppe', g: 'bau', w: 1.9, d: 1.9, col: '#8d9399', stair: 1 }
 };
-export const LIBGROUPS = [['moebel', 'Möbel und Sanitär'], ['elektro', 'Elektro'], ['bau', 'Türen und Treppen']];
+export const LIBGROUPS = [['moebel', 'Möbel und Sanitär'], ['elektro', 'Elektro'], ['heiz', 'Kamin und Schornstein'], ['bau', 'Türen und Treppen']];
 export const isWallEl = it => LIB[it.k]?.g === 'elektro' && LIB[it.k].y !== 'decke';
 
 export function newItem(k, f, b, x, z, extra = {}) {
@@ -169,10 +174,10 @@ export function itemChecks(items, rooms, doors, sp, fh, label = '') {
     const hit = furn.find(i => overlap(bx.get(i), zone, .03)); if (hit) out.push(['warn', `${pre}${hit.name} versperrt ${d.name || 'eine Tür'}.`]);
   }
   // Treppen
-  for (const t of items.filter(i => i.k === 'treppe')) {
-    const st = stairCalc(fh, t.d);
-    if (t.d < st.len - .05) out.push(['warn', `${pre}${t.name}: Für ${fmtN(fh)} m Geschosshöhe sind etwa ${fmtN(st.len)} m Lauflänge nötig (${st.n} Steigungen ${fmtN(st.h * 100, 1)}/${fmtN(st.g * 100, 1)} cm), geplant ${fmtN(t.d)} m.`]);
-    if (t.w < .8) out.push(['warn', `${pre}${t.name}: Laufbreite unter 0,80 m.`]);
+  for (const t of items.filter(i => LIB[i.k]?.stair)) {
+    const st = stairSteps(t, fh);
+    if (st.gAct < st.g - .01) out.push(['warn', `${pre}${t.name}: Auftritt auf der Lauflinie nur ${fmtN(st.gAct * 100, 1)} cm statt ${fmtN(st.g * 100, 1)} cm (${st.n} Steigungen à ${fmtN(st.h * 100, 1)} cm) – Treppe vergrößern.`]);
+    if (st.b < .8) out.push(['warn', `${pre}${t.name}: Laufbreite ${fmtN(st.b)} m unter 0,80 m.`]);
   }
   return out;
 }
@@ -180,6 +185,28 @@ export function itemChecks(items, rooms, doors, sp, fh, label = '') {
 export function stairCalc(fh, len) {
   const nSt = Math.max(2, Math.ceil(fh / .19)), h = fh / nSt, g = .63 - 2 * h;
   return { n: nSt, h, g, len: (nSt - 1) * g, fits: len == null ? true : len >= (nSt - 1) * g - .05 };
+}
+
+// Stufen einer Treppe in Elementkoordinaten (x quer, z in Laufrichtung ab −d/2): [{ poly, y }], Lauflinie, Auftritt auf der Lauflinie
+export function stairSteps(it, fh) {
+  const st = stairCalc(fh), n = st.n, nT = n - 1, w = it.w, d = it.d, steps = [], rect = (x0, z0, x1, z1) => [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+  if (it.k === 'wendel') {
+    const R = Math.min(w, d) / 2, r0 = .1, tot = Math.PI * 2 * .85, rl = R * .55, a = tot / nT;
+    for (let i = 0; i < nT; i++) { const p = []; for (let k = 0; k <= 4; k++) { const t = -Math.PI / 2 + (i + k / 4) * a; p.push([Math.cos(t) * R, Math.sin(t) * R]); } for (let k = 4; k >= 0; k--) { const t = -Math.PI / 2 + (i + k / 4) * a; p.push([Math.cos(t) * r0, Math.sin(t) * r0]); } steps.push({ poly: p, y: (i + 1) * st.h }); }
+    const path = []; for (let i = 0; i <= 24; i++) { const t = -Math.PI / 2 + i / 24 * tot; path.push([Math.cos(t) * rl, Math.sin(t) * rl]); }
+    return { ...st, steps, path, gAct: tot * rl / nT, b: R - r0, wendel: 1 };
+  }
+  if (it.k === 'treppe_l' || it.k === 'treppe_u') {
+    const b = Math.min(1.0, w / 2 - (it.k === 'treppe_u' ? .05 : 0)), L1 = d - b, L2 = it.k === 'treppe_l' ? w - b : d - b, k1 = Math.max(1, Math.round((nT - 1) * L1 / (L1 + L2))), k2 = Math.max(1, nT - 1 - k1);
+    const g1 = L1 / k1, g2 = L2 / k2, x0 = -w / 2, z0 = -d / 2;
+    for (let i = 0; i < k1; i++) steps.push({ poly: rect(x0, z0 + i * g1, x0 + b, z0 + (i + 1) * g1), y: (i + 1) * st.h });
+    const land = it.k === 'treppe_l' ? rect(x0, d / 2 - b, x0 + b, d / 2) : rect(x0, d / 2 - b, w / 2, d / 2); steps.push({ poly: land, y: (k1 + 1) * st.h, landing: 1 });
+    for (let j = 0; j < k2; j++) steps.push({ poly: it.k === 'treppe_l' ? rect(x0 + b + j * g2, d / 2 - b, x0 + b + (j + 1) * g2, d / 2) : rect(w / 2 - b, d / 2 - b - (j + 1) * g2, w / 2, d / 2 - b - j * g2), y: (k1 + 2 + j) * st.h });
+    const path = it.k === 'treppe_l' ? [[x0 + b / 2, z0], [x0 + b / 2, d / 2 - b / 2], [w / 2, d / 2 - b / 2]] : [[x0 + b / 2, z0], [x0 + b / 2, d / 2 - b / 2], [w / 2 - b / 2, d / 2 - b / 2], [w / 2 - b / 2, z0]];
+    return { ...st, steps, path, gAct: Math.min(g1, g2), b };
+  }
+  const g = d / nT; for (let i = 0; i < nT; i++) steps.push({ poly: rect(-w / 2, -d / 2 + i * g, w / 2, -d / 2 + (i + 1) * g), y: (i + 1) * st.h });
+  return { ...st, steps, path: [[0, -d / 2 + .15], [0, d / 2 - .1]], gAct: g, b: w };
 }
 
 /* ---------- Kosten ---------- */
@@ -201,7 +228,10 @@ export const PRICES = [
   ['l_wasser', 'Leitungen', 'Kaltwasserleitungen', 'm', 35], ['l_warmwasser', 'Leitungen', 'Warmwasserleitungen gedämmt', 'm', 40],
   ['l_gas', 'Leitungen', 'Gasleitungen', 'm', 60], ['l_abwasser', 'Leitungen', 'Abwasserleitungen', 'm', 45],
   ['l_regen', 'Leitungen', 'Regenwasserleitungen', 'm', 35], ['l_heizung', 'Leitungen', 'Heizungsverteilung', 'm', 30],
-  ['fbh', 'Heizung', 'Fußbodenheizung', 'm²', 55], ['wp', 'Heizung', 'Luft-Wasser-Wärmepumpe mit Speicher', 'Stk', 18000], ['therme', 'Heizung', 'Gas-Brennwerttherme mit Speicher', 'Stk', 9000],
+  ['fbh', 'Heizung', 'Fußbodenheizung', 'm²', 55], ['hk', 'Heizung', 'Heizkörper mit Anbindung', 'Stk', 650], ['wp', 'Heizung', 'Luft-Wasser-Wärmepumpe mit Speicher', 'Stk', 18000],
+  ['sole', 'Heizung', 'Sole-Wasser-Wärmepumpe mit Speicher', 'Stk', 20000], ['sonde', 'Heizung', 'Erdsondenbohrung', 'm', 75], ['therme', 'Heizung', 'Gas-Brennwertkessel mit Speicher', 'Stk', 9000],
+  ['pellet', 'Heizung', 'Pelletkessel mit Puffer und Lager', 'Stk', 24000], ['fern', 'Heizung', 'Fernwärme-Übergabestation und Anschluss', 'Stk', 9000],
+  ['kamin', 'Heizung', 'Kaminofen mit Anschluss', 'Stk', 3500], ['schornstein', 'Heizung', 'Schornstein (Systemschornstein)', 'm', 450],
   ['bad', 'Sanitär', 'Bad komplett (Objekte und Installation)', 'Stk', 9000], ['wc', 'Sanitär', 'Gäste-WC komplett', 'Stk', 2800], ['nass', 'Sanitär', 'Küchen- und HWR-Anschlüsse', 'Stk', 900],
   ['uv', 'Elektro', 'Zählerschrank / Unterverteilung', 'Stk', 1800], ['kreis', 'Elektro', 'Stromkreis mit Schutzschalter', 'Stk', 140],
   ['sd', 'Elektro', 'Steckdose / Geräteanschluss', 'Stk', 65], ['schalter', 'Elektro', 'Schalter', 'Stk', 60], ['leuchte', 'Elektro', 'Leuchtenauslass', 'Stk', 70],
