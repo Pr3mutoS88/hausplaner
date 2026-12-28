@@ -77,6 +77,13 @@ const HR = () => S.rooms.filter(r => !r.b);
 const N = (v, d, a = -1e4, b = 1e4) => { v = Number(v); return Number.isFinite(v) ? clamp(v, a, b) : d; };
 const PTS = (p, min) => Array.isArray(p) && p.length >= min && p.length <= 400 && p.every(q => Array.isArray(q) && q.length === 2 && q.every(Number.isFinite)) ? p.map(q => [clamp(q[0], -60, 120), clamp(q[1], -60, 120)]) : null;
 const STR = (v, d = '', n = 120) => typeof v === 'string' ? v.slice(0, n) : d;
+// Oberflächen eines Raums (2.0)
+const FIN = f => { if (!f || typeof f !== 'object') return null; const o = {};
+  if (f.wall) o.wall = { m: WALLMAT[f.wall.m] ? f.wall.m : 'farbe', c: COL(f.wall.c, '#f3f1ed'), code: STR(f.wall.code, '', 30) };
+  if (f.floor && FLOORMAT[f.floor.m]) o.floor = { m: f.floor.m, ...(COL(f.floor.c, null) ? { c: f.floor.c } : {}) };
+  if (f.ceil) o.ceil = { c: COL(f.ceil.c, '#f6f5f1'), code: STR(f.ceil.code, '', 30) };
+  if (Number.isFinite(+f.tileH) && +f.tileH > 0) { o.tileH = clamp(+f.tileH, .1, 3); o.tileC = COL(f.tileC, '#e8e6e1'); }
+  return Object.keys(o).length ? o : null; };
 const COL = (v, d) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d;
 const ONE = (v, list, d) => list.includes(v) ? v : d;
 const ID = v => typeof v === 'string' && /^[\w-]{1,40}$/.test(v) ? v : null;
@@ -107,14 +114,15 @@ function migrate(src) {
     pts: (Array.isArray(f.pts) ? f.pts : []).slice(0, 200).map(PT).filter(Boolean),
     gates: (Array.isArray(f.gates) ? f.gates : []).slice(0, 50).map(g => g && ({ s: Math.round(N(g.s, 0, 0, 199)), pos: N(g.pos, 0, 0, 500), w: N(g.w, 1, .5, 8), k: GATES[g.k] ? g.k : 'tuer' })).filter(Boolean) })).filter(f => f && f.pts.length >= 2);
   const bIds = new Set(o.objects.filter(q => KINDS[q.k].rooms).map(q => q.id));
-  o.rooms = (Array.isArray(s.rooms) ? s.rooms : []).slice(0, 400).map(r => r && ({ id: ID(r.id) || uid('r'), f: Math.round(N(r.f, 0, -1, 2)), ...(bIds.has(r.b) ? { b: r.b, f: 0 } : {}), name: STR(r.name, 'Raum', 60) || 'Raum', type: TYPES[r.type] ? r.type : 'wohnen', ...(EMIT[r.heat] ? { heat: r.heat } : {}), ...(PTS(r.poly, 3) ? { poly: PTS(r.poly, 3) } : {}), x: N(r.x, 0, -40, 80), z: N(r.z, 0, -40, 80), w: N(r.w, 3, .25, 60), d: N(r.d, 3, .25, 60) })).filter(Boolean);
+  o.rooms = (Array.isArray(s.rooms) ? s.rooms : []).slice(0, 400).map(r => r && ({ id: ID(r.id) || uid('r'), f: Math.round(N(r.f, 0, -1, 2)), ...(bIds.has(r.b) ? { b: r.b, f: 0 } : {}), name: STR(r.name, 'Raum', 60) || 'Raum', type: TYPES[r.type] ? r.type : 'wohnen', ...(EMIT[r.heat] ? { heat: r.heat } : {}), ...(PTS(r.poly, 3) ? { poly: PTS(r.poly, 3) } : {}), ...(FIN(r.fin) ? { fin: FIN(r.fin) } : {}), x: N(r.x, 0, -40, 80), z: N(r.z, 0, -40, 80), w: N(r.w, 3, .25, 60), d: N(r.d, 3, .25, 60) })).filter(Boolean);
   const IT = q => { const L = LIB[q.k], v = { id: ID(q.id) || uid('i'), k: q.k, f: Math.round(N(q.f, 0, -1, 2)), name: STR(q.name, L.n, 60) || L.n, x: N(q.x, 0, -5, 80), z: N(q.z, 0, -5, 80), w: N(q.w, L.w || .16, .05, 12), d: N(q.d, L.d || .16, .05, 12), rot: N(q.rot, 0, -360, 360) };
-    if (bIds.has(q.b)) { v.b = q.b; v.f = 0; } if (q.auto) v.auto = true; return v; };
+    if (bIds.has(q.b)) { v.b = q.b; v.f = 0; } if (q.auto) v.auto = true; if (COL(q.c, null)) v.c = q.c; return v; };
   o.items = (Array.isArray(s.items) ? s.items : []).slice(0, 3000).filter(q => q && LIB[q.k] && (!q.b || bIds.has(q.b))).map(IT);
   const P2 = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? [N(p[0], 0, -60, 120), N(p[1], 0, -60, 120)] : null;
   o.walls = (Array.isArray(s.walls) ? s.walls : []).slice(0, 1500).filter(q => q && P2(q.a) && P2(q.b) && WALLK[q.k]).map(q => ({ id: ID(q.id) || uid('w'), f: Math.round(N(q.f, 0, -1, 2)), a: P2(q.a), b: P2(q.b), ...(P2(q.m) ? { m: P2(q.m) } : {}), k: q.k, t: N(q.t, WALLK[q.k].t, .05, 1) }));
   const wIds = new Set(o.walls.map(q => q.id));
   o.ops = Array.isArray(s.ops) ? s.ops.slice(0, 600).filter(q => q && OPKINDS[q.k] && (['front', 'back', 'left', 'right'].includes(q.side) || wIds.has(q.wall))).map(q => ({ id: ID(q.id) || uid('w'), f: Math.round(N(q.f, 0, -1, 2)), side: q.wall && wIds.has(q.wall) ? null : q.side, ...(wIds.has(q.wall) ? { wall: q.wall } : {}), k: q.k, pos: N(q.pos, 1, 0, 60), w: N(q.w, 1.2, .4, 8), h: N(q.h, 1.4, .3, 3), sill: N(q.sill, .9, 0, 2) })) : null;
+  if (STYLES[s.style]) o.style = s.style;
   o.prices = {}; for (const [k] of PRICES) if (Number.isFinite(s.prices?.[k])) o.prices[k] = N(s.prices[k], 0, 0, 1e7);
   const L0 = s.loc || {}; o.loc = { lat: N(L0.lat, 51.2, -66, 66), lon: N(L0.lon, 10.4, -180, 180), north: N(L0.north, 0, -360, 360), place: STR(L0.place, '', 80) };
   o.pv = { on: !!s.pv?.on, faces: [s.pv?.faces?.[0] !== false, s.pv?.faces?.[1] !== false] };

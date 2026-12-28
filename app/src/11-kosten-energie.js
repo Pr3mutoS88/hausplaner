@@ -18,6 +18,7 @@ function costMeasures() {
   const ci = allCircuits(); add('uv', ci.length); add('kreis', ci.reduce((a, u) => a + u.rows.length, 0));
   const ic = k => S.items.filter(i => i.k === k).length;
   add('sd', ic('steckdose') + ic('steckdose2') + ic('geraet') + ic('herd')); add('schalter', ic('schalter')); add('leuchte', ic('leuchte')); add('netz', ic('netz') + ic('tv')); add('rwm', ic('rwm'));
+  add('einrichtung', S.items.filter(i => ['moebel', 'deko', 'licht'].includes(LIB[i.k].g)).reduce((a, i) => a + (LIB[i.k].price || 0), 0)); add('oberflaechen', finishTable().cost);
   add('wallbox', S.objects.filter(o => (o.k === 'garage' || o.k === 'doppelgarage') && o.conn?.strom).length);
   if (S.pv.on) add('pv', pvNow().kwp);
   const area = o => o.shape === 'oval' ? Math.PI * o.w * o.d / 4 : o.w * o.d;
@@ -37,6 +38,7 @@ function renderCost() {
   el.innerHTML = `<p class="kpi"><b>${eur(cs.total)}</b><span>geschätzte Kosten brutto${tradeOn() ? ` · Gewerk ${TR().n}` : ''}</span></p>
   <label class="ck"><input type="checkbox" id="costAll" ${ui.costAll ? 'checked' : ''}> Alle Positionen zeigen</label>
   ${costTable(cs, !ui.costAll)}
+  ${(() => { const F = finishTable(); return F.tot.length ? `<details><summary class="h3" style="cursor:pointer">Materialmengen Wand, Boden und Decke</summary><table class="tbl"><thead><tr><th>Material</th><th style="text-align:right">Menge</th><th style="text-align:right">Material €</th></tr></thead><tbody>${F.tot.map(q => `<tr><td>${esc(q.n)}<br><small>${esc(q.hint || '')}</small></td><td style="text-align:right">${fmt(q.q, 1)} ${q.u}</td><td style="text-align:right">${eur(q.q * q.p)}</td></tr>`).join('')}</tbody></table><p class="note" style="margin:0">Aus ${F.per.length} Räumen mit festgelegten Oberflächen, Öffnungen abgezogen, mit Verschnitt. Nur Material, ohne Arbeitslohn.</p></details>` : ''; })()}
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="costEdit">Preise anpassen…</button><button class="btn" id="costCsv">Als CSV</button></div>
   <p class="note" style="margin:0">Grobe Schätzung aus den Mengen des Modells mit Richtpreisen (brutto). Preise schwanken regional und mit der Ausstattung stark – für Angebote und Finanzierung immer Fachleute fragen.</p>`;
   $('#costAll').onchange = e => { ui.costAll = e.target.checked; saveUi(); renderCost(); };

@@ -43,6 +43,17 @@ ok(/ENTITIES/.test(dxf) && /EOF\s*$/.test(dxf) && (dxf.match(/POLYLINE\r?\n/g) |
 const rep = await ev(() => window.__hp.buildReport());
 ok(rep.length > 100000 && /Wohnfläche nach WoFlV/.test(rep) && /Kostenschätzung/.test(rep), 'PDF-Planmappe (HTML)');
 
+// Etappe 4: Innengestaltung – Stil, Oberflächen, alle neuen Möbel, Deko und Leuchten
+await pg.click('button[data-mode=innen]'); await pg.waitForTimeout(400);
+await ev(() => { document.querySelector('#dAus').open = true; document.querySelector('#styK').value = 'landhaus'; document.querySelector('#styRooms').click(); document.querySelector('#styFurn').click(); document.querySelector('#styDeco').click(); });
+await pg.waitForTimeout(600);
+const nNew = await ev(() => { const S = window.__hp.S, L = window.__hp.LIB, r = S.rooms.find(q => q.type === 'wohnen' && !q.b), ks = Object.keys(L).filter(k => L[k].shape); ks.forEach((k, i) => S.items.push({ id: 'n' + i, k, f: r.f, name: L[k].n, x: r.x + .6 + (i % 8) * (r.w - 1.2) / 8, z: r.z + .6 + Math.floor(i / 8) * .3, w: L[k].w, d: Math.max(.05, L[k].d), rot: 0, ...(i % 3 ? {} : { c: '#7fa35a' }) })); return ks.length; });
+await change(); for (const m of ['innen', 'begehen', 'schnitt', 'aussen']) { await pg.click(`button[data-mode=${m}]`); await pg.waitForTimeout(400); }
+const fin = await ev(() => { const F = window.__hp.finishTable(); return { rooms: window.__hp.S.rooms.filter(r => r.fin).length, tot: F.tot.length, cost: F.cost, paint: F.tot.find(q => q.u === 'l')?.q, cost2: document.querySelector('#pCost').textContent.includes('Materialmengen') }; });
+ok(nNew >= 100 && fin.rooms > 8 && fin.tot > 4 && fin.cost > 1000 && fin.paint > 10 && fin.cost2 && !errors.length, `Innengestaltung: Stil „Landhaus“, ${nNew} neue Möbel/Deko/Leuchten, Materialmengen (${Math.round(fin.cost)} € Material)`);
+await ev(() => { document.querySelector('#libQ').value = 'pendel'; document.querySelector('#libQ').dispatchEvent(new Event('input')); });
+ok(await ev(() => { const vis = [...document.querySelectorAll('#libCats [data-place]')].filter(b => !b.hidden && !b.closest('details').hidden); return vis.length >= 2 && vis.every(b => b.dataset.q.includes('pendel')); }), 'Suche in der Möbelauswahl');
+await ev(() => { const S = window.__hp.S; S.items = S.items.filter(i => !/^n\d+$/.test(i.id)); }); await change();
 // Freier Grundriss (2.0): Umwandeln, Wände zeichnen, Bogen, Raum erkennen, Wand ziehen, Speichern
 await pg.click('button[data-mode=grundriss]'); await pg.waitForTimeout(400);
 await ev(() => { document.querySelector('#freeOn').scrollIntoView(); }); await pg.click('#freeOn'); await pg.waitForTimeout(200); await pg.click('#dlg button[value=ok]'); await pg.waitForTimeout(800);

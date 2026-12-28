@@ -8,7 +8,8 @@ const TRADES = {
   dach: { n: 'Dachdecker / Zimmerer', med: ['regen'], it: () => false, cost: (k, g) => g === 'Photovoltaik' },
   tiefbau: { n: 'Tiefbau / Erdarbeiten', med: ['strom', 'telekom', 'wasser', 'gas', 'abwasser', 'regen'], scopes: ['main', 'ext', 'site'], it: () => false, cost: (k, g) => ['Erdarbeiten', 'Hausanschlüsse', 'Entwässerung'].includes(g) || k === 'sonde' },
   galabau: { n: 'Garten- und Landschaftsbau', med: [], it: () => false, cost: (k, g) => g === 'Außenanlagen' || g === 'Zäune' },
-  innenausbau: { n: 'Innenausbau / Tischler', med: [], it: k => LIB[k].g === 'moebel' || k === 'innentuer' || !!LIB[k].stair, cost: (k, g) => false }
+  innenausbau: { n: 'Innenausbau / Tischler', med: [], it: k => LIB[k].g === 'moebel' || k === 'innentuer' || !!LIB[k].stair, cost: (k, g) => k === 'einrichtung' },
+  maler: { n: 'Maler / Bodenleger / Einrichtung', med: [], it: k => ['moebel', 'deko', 'licht'].includes(LIB[k].g), cost: (k, g) => g === 'Einrichtung' }
 };
 const TR = () => TRADES[ui.trade] || TRADES.alle;
 const tradeOn = () => ui.trade && ui.trade !== 'alle';
