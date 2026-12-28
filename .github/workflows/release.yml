@@ -62,7 +62,7 @@ jobs:
       - run: npm ci
       - name: Oberflächentests
         run: npm test
-      - name: Pakete bauen (AppImage, .deb)
+      - name: Paket bauen (.deb)
         run: npm run dist
       - name: Paket startet
         run: |
@@ -72,7 +72,6 @@ jobs:
         with:
           name: linux
           path: |
-            dist/hausplaner-x86_64.AppImage
             dist/hausplaner-amd64.deb
             dist/THIRD-PARTY-NOTICES.md
 
@@ -107,7 +106,6 @@ jobs:
     needs: plan
     if: needs.plan.outputs.bauen == 'true'
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
         with:
@@ -130,7 +128,7 @@ jobs:
 
   release:
     needs: [linux, windows, flatpak]
-    if: ${{ !cancelled() && needs.linux.result == 'success' && needs.windows.result == 'success' }}
+    if: ${{ !cancelled() && needs.linux.result == 'success' && needs.windows.result == 'success' && needs.flatpak.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write   # Tag und GitHub-Release anlegen

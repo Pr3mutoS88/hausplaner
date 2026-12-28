@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.3.2 – 2026-12-28
+
+- Das AppImage entfällt. Für Linux gibt es das .deb und das Flatpak, dazu weiterhin den Windows-Installer.
+- Flatpak mit aktueller Laufzeit 25.08, die alte bekommt keine Sicherheitsupdates mehr
+- Urheberhinweis: Das Programm darf zum privaten Gebrauch genutzt werden.
+
 ## 1.3.1 – 2026-12-28
 
 - Öl-Brennwertkessel als Wärmeerzeuger: Heizöltank im Keller (bzw. Erdtank ohne Keller) mit Größe aus dem Jahresbedarf, Füll-, Entlüftungs- und Saugleitung, Schornstein, Kosten und Energiebilanz
