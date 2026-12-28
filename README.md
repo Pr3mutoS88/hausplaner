@@ -11,13 +11,12 @@ Hausplaner 3D ist ein Programm für Linux und Windows, mit dem du Haus, Grundst�
 | Datei | Für wen |
 |---|---|
 | [hausplaner-amd64.deb](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-amd64.deb) | Ubuntu, Linux Mint, Debian und verwandte Systeme. Wird über die Paketverwaltung installiert und erhält einen Eintrag im Startmenü. |
-| [hausplaner-x86_64.AppImage](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-x86_64.AppImage) | Alle anderen Linux-Systeme. Wird ohne Installation direkt gestartet. |
 | [hausplaner-x86_64.flatpak](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-x86_64.flatpak) | Linux-Systeme mit Flatpak (z. B. Fedora, Arch, openSUSE). Installation: `flatpak install --user ./hausplaner-x86_64.flatpak` (Flathub muss eingerichtet sein), Start: `flatpak run io.github.hausplaner`. Noch wenig erprobt. |
 | [hausplaner-setup-x64.exe](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-setup-x64.exe) | Windows 10 und 11 (64 Bit). Installer ohne Administratorrechte. Er ist nicht signiert, deshalb zeigt Windows beim ersten Start „Der Computer wurde durch Windows geschützt“: auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken. |
 | [SHA256SUMS.txt](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/SHA256SUMS.txt) | Prüfsummen zum Kontrollieren der Downloads |
 | [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | Lizenzen der enthaltenen Bausteine Dritter |
 
-**Systemvoraussetzungen:** Linux 64 Bit (x86_64) mit grafischer Oberfläche und OpenGL, getestet unter Ubuntu 24.04. Windows 10/11 64 Bit; der Windows-Installer wird automatisch gebaut und auf einem Windows-Server gestartet, ist aber noch nicht auf echten PCs erprobt. Das AppImage braucht FUSE 2 (unter Ubuntu 24.04 das Paket `libfuse2t64`).
+**Systemvoraussetzungen:** Linux 64 Bit (x86_64) mit grafischer Oberfläche und OpenGL, getestet unter Ubuntu 24.04. Windows 10/11 64 Bit; der Windows-Installer wird automatisch gebaut und auf einem Windows-Server gestartet, ist aber noch nicht auf echten PCs erprobt.
 
 ## Installation und Update
 
@@ -29,16 +28,6 @@ sudo apt install ./hausplaner-amd64.deb
 ```
 
 Für ein Update lädst du die neue Datei herunter und installierst sie mit demselben Befehl. Projekte und die automatische Sicherung bleiben dabei erhalten.
-
-**AppImage**
-
-```bash
-wget https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-x86_64.AppImage
-chmod +x hausplaner-x86_64.AppImage
-./hausplaner-x86_64.AppImage
-```
-
-Für ein Update ersetzt du die Datei durch die neue.
 
 **Downloads prüfen (optional)**
 
@@ -207,7 +196,7 @@ npm start          # startet die App
 npm run bundle     # app/app.js aus app/src/ erzeugen (macht npm start selbst)
 npm run check      # Syntax, Versionsnummern, CSP-Hash, Urheberhinweis
 npm test           # Oberflächentests in Chrome (Beispielhaus, Gewerke, Exporte)
-npm run dist       # baut AppImage und .deb in dist/ und schreibt SHA256SUMS.txt
+npm run dist       # baut das .deb in dist/ und schreibt SHA256SUMS.txt
 npm run dist:win   # Windows-Installer (unter Windows; unter Linux nur mit Wine)
 ```
 
@@ -223,6 +212,6 @@ Die Tiefen, Materialien und Abstände in der App sind übliche Richtwerte (u. a.
 
 © 2026 Maximilian Baumbach · Alle Rechte vorbehalten.
 
-Eigentümer und Ersteller von Programm, Skripten, Produktseite, Grafiken und Beispieldateien ist Maximilian Baumbach. Der Quellcode ist zur Ansicht veröffentlicht; es wird keine Lizenz erteilt. Vervielfältigung, Weitergabe oder Veränderung – auch auszugsweise – nur mit schriftlicher Zustimmung des Eigentümers.
+Eigentümer und Ersteller von Programm, Skripten, Produktseite, Grafiken und Beispieldateien ist Maximilian Baumbach. Das veröffentlichte Programm darf zum privaten Gebrauch genutzt werden. Der Quellcode ist zur Ansicht veröffentlicht; eine weitergehende Lizenz wird nicht erteilt. Vervielfältigung, Weitergabe oder Veränderung – auch auszugsweise – nur mit schriftlicher Zustimmung des Eigentümers.
 
 Für enthaltene Bausteine Dritter gelten deren eigene Lizenzen, siehe THIRD-PARTY-NOTICES.md.

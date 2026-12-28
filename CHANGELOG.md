@@ -34,6 +34,11 @@ Große Erweiterung: freie Grundrisse, neue Dachformen, Innengestaltung sowie Gar
 **Sonstiges**
 - Release-Workflow kann einen anderen Zweig bauen und Vorabversionen veröffentlichen
 - Update-Hinweis erkennt Vorabversionen richtig
+## 1.3.2 – 2026-12-28
+
+- Das AppImage entfällt. Für Linux gibt es das .deb und das Flatpak, dazu weiterhin den Windows-Installer.
+- Flatpak mit aktueller Laufzeit 25.08, die alte bekommt keine Sicherheitsupdates mehr
+- Urheberhinweis: Das Programm darf zum privaten Gebrauch genutzt werden.
 
 ## 1.3.1 – 2026-12-28
 
