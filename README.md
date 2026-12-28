@@ -1,8 +1,8 @@
 # Hausplaner 3D
 
-Hausplaner 3D ist ein Linux-Programm, mit dem du Haus, Grundstück und Räume in 3D planst. Schnitte zeigen dabei alle Hausanschlüsse und Leitungen: Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser und Heizung.
+Hausplaner 3D ist ein Programm für Linux und Windows, mit dem du Haus, Grundstück, Räume, Einrichtung und Garten in 3D planst. Schnitte zeigen dabei alle Hausanschlüsse und Leitungen: Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser und Heizung.
 
-**Produktseite:** https://pr3mutos88.github.io/hausplaner/ · aktuelle Version **1.0.0**
+**Produktseite:** https://pr3mutos88.github.io/hausplaner/ · aktuelle Version **2.0.0**
 
 ![Hausplaner 3D – Haus mit Garage, Teich und Zaun auf dem Grundstück](docs/bilder/hero.webp)
 
@@ -61,6 +61,16 @@ Projekte, die du nicht ausdrücklich speicherst, sichert die App automatisch in 
 - **Anschlüsse**: Nebengebäude an Strom (mit Wallbox in der Garage), Wasser, Telekom und Abwasser anschließen. Die Leitungen laufen im Graben ums Haus, das Gefälle zum Revisionsschacht wird geprüft.
 - **Prüfung und Mengen**: Grenzbebauung, Abstände, Überschneidungen; überbaute und versiegelte Fläche mit Grundflächenzahl
 
+### Neu in 2.0
+
+- **Freier Grundriss**: Wände als Linien und Bögen zeichnen, schräge Wände, Rundungen und Vielecke; Räume erkennt das Programm aus geschlossenen Wandzügen. Bestehende Projekte lassen sich umwandeln. Heizlast, Wohnfläche, Elektro, Schnitte, Pläne, Mengen und IFC rechnen mit den freien Wänden.
+- **Dächer**: zusätzlich Walm-, Zelt- und Mansarddach, auch über L-, U- und T-Formen und Rundungen.
+- **Grundstück** mit freien Ecken, **Baufenster** und Grundflächenzahl.
+- **Innengestaltung**: Wand-, Boden- und Deckenoberflächen mit RAL- und NCS-Tönen, Fliesenspiegel, vier Stile (Skandinavisch, Landhaus, Modern, Industrial), über 100 weitere Möbel, Deko-Stücke und Leuchten, Materialmengen und Einrichtungskosten.
+- **Garten**: 82 Pflanzen mit deutschem und botanischem Namen und Wuchs nach Jahren, freie Gartenflächen, Gartenelemente und -möbel, Bewässerung.
+- **Teich** mit Zonen, Technik, Folienmaß, Volumen und Sicherheitshinweisen.
+- **Außenbeleuchtung** mit Stromkreisen, Schaltung und Erdkabel vom Haus, dazu eine **Nachtansicht**.
+
 ### Hausformen, Dach und Hang
 
 - **Gebäudeflügel** für L-, U- und T-Formen, jeder mit eigener Größe, Geschosszahl und eigenem Dach; Innentüren in der Hauswand werden zu Durchgängen
@@ -88,7 +98,7 @@ Oben in der Kopfleiste ein Gewerk wählen (Sanitär, Heizung, Elektro, Rohbau, D
 
 - **Treppen**: gerade, L- und U-Form mit Podest, Wendeltreppe
 - **Maßketten** in den Plänen: Öffnungen, Räume und Gesamtmaße je Seite
-- **Einrichtung**: 21 Möbel und Sanitärobjekte, frei verschieben und drehen. Die Prüfung meldet Überschneidungen, versperrte Türen und zu wenig freie Fläche, etwa vor der Küchenzeile.
+- **Einrichtung**: über 120 Möbel, Sanitärobjekte, Deko-Stücke und Leuchten, frei verschieben, drehen und einfärben. Die Prüfung meldet Überschneidungen, versperrte Türen und zu wenig freie Fläche, etwa vor der Küchenzeile.
 - **Türen, Fenster, Treppen**: Innentüren schneiden die Öffnung in die Wand. Fenster und Außentüren setzt du selbst oder lässt sie automatisch verteilen. Gerade Treppen sparen die Decke aus, ihre Lauflänge wird nach der Schrittmaßregel geprüft.
 - **Elektro**: Vorschlag pro Raum angelehnt an DIN 18015-2 mit Steckdosen, Schaltern, Leuchten, Netzwerk, TV, Herd, Gerätesteckdosen und Rauchwarnmeldern. Dazu ein Belegungsplan der Verteilungen mit Sicherungen, Leitungen und FI-Gruppen.
 

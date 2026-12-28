@@ -13,13 +13,13 @@ function render3D(w = 1800, h = 1000) {
 }
 function tableHtml(head, rows, raw) { return `<table><thead><tr>${head.map(x => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>${rows.map(r => `<tr>${r.map(c => `<td>${raw ? c : esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`; }
 async function buildReport() {
-  const sheets = allSheets(), h = H(), P = S.plot, q = quantities(S), d = new Date(), date = d.toLocaleDateString('de-DE');
+  const sheets = allSheets(), h = H(), P = S.plot, q = quants(), d = new Date(), date = d.toLocaleDateString('de-DE');
   const AREA = [400, 236];
   const fills = { HAUS: '#ece7df', NEBENGEBAEUDE: '#e4ded3', WASSER: '#cfe5f3', FLAECHEN: '#ecebe6', BAEUME: '#e3eedc', RAEUME: '#fbfaf7', WAENDE: '#d9d4cc', FENSTER: '#e7f3fa', TECHNIK: '#fff1e6' };
   const head = (title, scale) => `<div class="sf"><b>${esc(S.name)}${tradeOn() ? ' · Gewerk ' + esc(TR().n) : ''}</b><span>${esc(title)}</span><span>${scale ? `Maßstab 1:${scale} (A3)` : 'ohne Maßstab'} · ${date}</span><span>Erstellt mit Hausplaner 3D ${APP_VERSION} · Planungsentwurf, keine Ausführungsplanung</span></div>`;
   const pages = [];
   const img = render3D();
-  const living = HR().filter(r => r.f >= 0 && !['technik', 'abstell'].includes(r.type)).reduce((a, r) => a + r.w * r.d, 0);
+  const living = HR().filter(r => r.f >= 0 && !['technik', 'abstell'].includes(r.type)).reduce((a, r) => a + roomArea(r), 0);
   const facts = [['Grundstück', `${fmt(P.w)} × ${fmt(P.d)} m = ${fmt(P.w * P.d, 0)} m²`], ['Haus', `${fmt(h.w)} × ${fmt(h.d)} m, ${h.floors} Vollgeschoss(e)${h.cellar ? ' + Keller' : ''}`], ['Dach', `${{ sattel: 'Satteldach', pult: 'Pultdach', flach: 'Flachdach' }[h.roof]} ${h.roof !== 'flach' ? fmt(h.pitch, 0) + '°' : ''}, First ${sg(hTop() + roofMax())} m`],
     ['Raumfläche Haus (ohne Technik/Abstell)', `${fmt(living, 1)} m²`], ['Nebengebäude', S.objects.filter(isBuilding).map(o => o.name).join(', ') || '–'], ['Überbaute Fläche', `${fmt(q.built, 1)} m² · GRZ ≈ ${fmt(q.grz, 2)}`], ['Befestigte Fläche gesamt', `${fmt(q.sealed, 1)} m² (${fmt(q.grz2 * 100, 0)} %)`], ['Heizung', C().heat === 'wp' ? 'Luft-Wasser-Wärmepumpe' : 'Gas-Brennwert']];
   pages.push(`<section class="page cover"><div class="ct"><h1>${esc(S.name)}</h1><p>Planmappe · ${date}</p></div><img src="${img}" alt=""><div class="facts">${tableHtml(['Kennwert', 'Wert'], facts)}<div><h3>Inhalt</h3><ol>${sheets.map(s2 => `<li>${esc(s2.title)}</li>`).join('')}<li>Leitungsliste und Prüfung</li><li>Räume und Mengen</li></ol></div></div>${head('Deckblatt')}</section>`);
@@ -34,7 +34,7 @@ async function buildReport() {
     }
   }
   pages.push(`<section class="page flow"><h2>Leitungsliste</h2><table>${$('#ltab').closest('table').innerHTML}</table><h2>Prüfung</h2><ul class="chk">${model.checks.map(([l, t]) => `<li class="${l}">${esc(t)}</li>`).join('')}</ul>${head('Leitungsliste und Prüfung')}</section>`);
-  const rooms = [...HR().map(r => [fname(r.f), r.name, TYPES[r.type][0], fmt(r.w), fmt(r.d), fmt(r.w * r.d, 1)]), ...S.rooms.filter(r => r.b).map(r => [S.objects.find(o => o.id === r.b)?.name || '', r.name, TYPES[r.type][0], fmt(r.w), fmt(r.d), fmt(r.w * r.d, 1)])];
+  const rooms = [...HR().map(r => [fname(r.f), r.name, TYPES[r.type][0], fmt(r.w), fmt(r.d), fmt(roomArea(r), 1)]), ...S.rooms.filter(r => r.b).map(r => [S.objects.find(o => o.id === r.b)?.name || '', r.name, TYPES[r.type][0], fmt(r.w), fmt(r.d), fmt(roomArea(r), 1)])];
   const WF = woflvAll();
   pages.push(`<section class="page flow"><div class="cols"><div><h2>Wohnfläche nach WoFlV: ${fmt(WF.total, 1)} m²</h2>${tableHtml(['Raum', 'Geschoss', 'Wohnfläche m²', 'Hinweis'], WF.rows.map(q => [q.name, q.where, fmt(q.a, 2), q.note]))}${WF.gast.length ? `<p>${WF.gast.map(g => `${esc(g.name)}: ${fmt(g.a, 1)} m² (eigene Wohneinheit)`).join(' · ')}</p>` : ''}</div><div><h2>Heizung und Energie</h2>${(() => { const en = energyNow(); return tableHtml(['Kennwert', 'Wert'], [['Gebäudestandard', STANDARDS[S.energy.std].n], ['Heizlast', fmt(en.load / 1000, 1) + ' kW'], ['Wärmeerzeuger', `${GENS[C().heat].n}, ${en.size} kW`], ['Heizflächen', EMIT[C().emit][0] + ' (Standard)'], ['Wärmebedarf Heizung + Warmwasser', fmt(en.need, 0) + ' kWh/a'], ['Strom gesamt', fmt(en.elec, 0) + ' kWh/a'], ...(S.pv.on ? [['PV-Autarkie', fmt(en.aut * 100, 0) + ' %']] : []), ['Energiekosten (Richtwert)', eur(en.cost) + ' im Jahr']]); })()}</div></div>${head('Wohnfläche und Energie')}</section>`);
   pages.push(`<section class="page flow"><div class="cols"><div><h2>Räume</h2>${tableHtml(['Geschoss / Gebäude', 'Raum', 'Nutzung', 'Breite m', 'Tiefe m', 'Fläche m²'], rooms)}</div><div><h2>Außenanlagen und Mengen</h2>${tableHtml(['Objekt', 'Art', 'Menge'], q.rows)}<p>Überbaute Fläche ${fmt(q.built, 1)} m² (GRZ ≈ ${fmt(q.grz, 2)}), befestigt gesamt ${fmt(q.sealed, 1)} m² (${fmt(q.grz2 * 100, 0)} % des Grundstücks).</p></div></div>
@@ -91,7 +91,7 @@ async function exportMenu() {
   ({ pdf: exportPdf, dxf: exportDxf, svg: exportSvg, png: exportPng, ifc: exportIfc, csv: async () => { await exportLines(); await exportRooms(); await exportSite(); await exportCosts(); if (S.asbuilt.length) await exportAsbuilt(); } })[r.k]();
 }
 function exportSite() {
-  const q = quantities(S), rows = [['Objekt', 'Art', 'Menge / Maße']].concat(q.rows, [['Überbaute Fläche', 'GRZ ' + fmt(q.grz, 2), fmt(q.built, 1) + ' m²'], ['Befestigt gesamt', fmt(q.grz2 * 100, 0) + ' %', fmt(q.sealed, 1) + ' m²']]);
+  const q = quants(), rows = [['Objekt', 'Art', 'Menge / Maße']].concat(q.rows, [['Überbaute Fläche', 'GRZ ' + fmt(q.grz, 2), fmt(q.built, 1) + ' m²'], ['Befestigt gesamt', fmt(q.grz2 * 100, 0) + ' %', fmt(q.sealed, 1) + ' m²']]);
   return exportFile(`${S.name || 'Haus'} – Außenanlagen.csv`, '\uFEFF' + rows.map(r => r.map(csvCell).join(';')).join('\r\n'), 'csv', 'text/csv');
 }
 

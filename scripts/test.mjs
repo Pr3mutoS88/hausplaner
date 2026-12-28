@@ -21,7 +21,7 @@ const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } });
 const errors = []; pg.on('pageerror', e => errors.push(String(e)));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok    ' : 'FEHLER') + '  ' + m); if (!c) fails++; };
 const ev = (f, a) => pg.evaluate(f, a);
-const change = () => ev(() => document.querySelector('[data-k="plot.w"]').dispatchEvent(new Event('change')));
+const change = () => ev(() => document.querySelector('[data-k="house.fh"]').dispatchEvent(new Event('change')));
 
 await pg.goto(`http://localhost:${port}/index.html?selftest`); await ev(() => localStorage.clear()); await pg.reload(); await pg.waitForTimeout(3000);
 ok(await ev(() => window.__hp.S.items.length > 100), 'Beispielhaus mit Einrichtung und Elektro');
@@ -42,6 +42,94 @@ const dxf = await ev(() => window.__hp.toDxf(window.__hp.allSheets().flatMap(s =
 ok(/ENTITIES/.test(dxf) && /EOF\s*$/.test(dxf) && (dxf.match(/POLYLINE\r?\n/g) || []).length > 100, 'DXF-Export');
 const rep = await ev(() => window.__hp.buildReport());
 ok(rep.length > 100000 && /Wohnfläche nach WoFlV/.test(rep) && /Kostenschätzung/.test(rep), 'PDF-Planmappe (HTML)');
+
+// Etappe 4: Innengestaltung – Stil, Oberflächen, alle neuen Möbel, Deko und Leuchten
+await pg.click('button[data-mode=innen]'); await pg.waitForTimeout(400);
+await ev(() => { document.querySelector('#dAus').open = true; document.querySelector('#styK').value = 'landhaus'; document.querySelector('#styRooms').click(); document.querySelector('#styFurn').click(); document.querySelector('#styDeco').click(); });
+await pg.waitForTimeout(600);
+const nNew = await ev(() => { const S = window.__hp.S, L = window.__hp.LIB, r = S.rooms.find(q => q.type === 'wohnen' && !q.b), ks = Object.keys(L).filter(k => L[k].shape); ks.forEach((k, i) => S.items.push({ id: 'n' + i, k, f: r.f, name: L[k].n, x: r.x + .6 + (i % 8) * (r.w - 1.2) / 8, z: r.z + .6 + Math.floor(i / 8) * .3, w: L[k].w, d: Math.max(.05, L[k].d), rot: 0, ...(i % 3 ? {} : { c: '#7fa35a' }) })); return ks.length; });
+await change(); for (const m of ['innen', 'begehen', 'schnitt', 'aussen']) { await pg.click(`button[data-mode=${m}]`); await pg.waitForTimeout(400); }
+const fin = await ev(() => { const F = window.__hp.finishTable(); return { rooms: window.__hp.S.rooms.filter(r => r.fin).length, tot: F.tot.length, cost: F.cost, paint: F.tot.find(q => q.u === 'l')?.q, cost2: document.querySelector('#pCost').textContent.includes('Materialmengen') }; });
+ok(nNew >= 100 && fin.rooms > 8 && fin.tot > 4 && fin.cost > 1000 && fin.paint > 10 && fin.cost2 && !errors.length, `Innengestaltung: Stil „Landhaus“, ${nNew} neue Möbel/Deko/Leuchten, Materialmengen (${Math.round(fin.cost)} € Material)`);
+await ev(() => { document.querySelector('#libQ').value = 'pendel'; document.querySelector('#libQ').dispatchEvent(new Event('input')); });
+ok(await ev(() => { const vis = [...document.querySelectorAll('#libCats [data-place]')].filter(b => !b.hidden && !b.closest('details').hidden); return vis.length >= 2 && vis.every(b => b.dataset.q.includes('pendel')); }), 'Suche in der Möbelauswahl');
+await ev(() => { const S = window.__hp.S; S.items = S.items.filter(i => !/^n\d+$/.test(i.id)); }); await change();
+// Etappe 5: Garten, Teich und Außenbeleuchtung
+await ev(() => { document.querySelector('#dSite').open = true; });
+const g0 = await ev(() => window.__hp.S.objects.length);
+await ev(() => { for (const b of document.querySelectorAll('[data-plant]')) b.click(); for (const k of Object.keys(window.__hp.KINDS).filter(k => ['garten', 'licht', 'bewaesserung'].includes(window.__hp.KINDS[k].g))) document.querySelector(`[data-add="${k}"]`).click(); });
+await pg.waitForTimeout(800);
+const g1 = await ev(() => ({ n: window.__hp.S.objects.length, plants: Object.keys(window.__hp.PLANTS).length }));
+for (const m of ['aussen', 'begehen', 'schnitt', 'grundriss']) { await pg.click(`button[data-mode=${m}]`); await pg.waitForTimeout(400); }
+await pg.click('#tNight'); await pg.waitForTimeout(800); await pg.click('button[data-mode=aussen]'); await pg.waitForTimeout(600); await pg.click('#tNight'); await pg.waitForTimeout(400);
+ok(g1.n - g0 >= 105 && g1.plants >= 75 && !errors.length, `Garten: ${g1.plants} Pflanzenarten und alle Gartenelemente, Leuchten und Bewässerung gesetzt, Nachtansicht`);
+await ev(() => { document.querySelector('#gYears').value = 20; document.querySelector('#gYears').dispatchEvent(new Event('input')); }); await pg.waitForTimeout(600);
+await pg.click('button[data-mode=grundriss]'); await pg.waitForTimeout(300);
+await ev(() => { window.scrollTo(0, 0); document.querySelector('#aMat').value = 'mulch'; document.querySelector('#aMat').dispatchEvent(new Event('change')); document.querySelector('#aDraw').click(); }); await pg.waitForTimeout(500);
+await ev(() => window.scrollTo(0, 0)); await pg.waitForTimeout(200);
+{ const pts = await ev(() => { const P = window.__hp.S.plot; return [[2, 2], [6, 2], [6, 4.5], [2, 4]].map(([x, z]) => window.__hp.scr(x, z)); }); for (const [x, y] of pts) { await pg.mouse.click(x, y); await pg.waitForTimeout(150); } await pg.mouse.click(pts[0][0], pts[0][1]); await pg.waitForTimeout(500); }
+const area = await ev(() => { const o = window.__hp.S.objects.at(-1); return { poly: o.poly?.length, mat: o.mat }; });
+ok(area.poly === 4 && area.mat === 'mulch' && !errors.length, 'Freie Gartenfläche (Rindenmulch) im Lageplan gezeichnet');
+const pond = await ev(() => { const S = window.__hp.S, t = S.objects.find(o => o.k === 'teich'); window.__hp.ui.selObj = t.id; document.querySelector('[data-k="house.fh"]').dispatchEvent(new Event('change')); return new Promise(r => setTimeout(() => r(document.querySelector('#pSite').textContent), 400)); });
+const costTxt = await ev(() => { const c = document.querySelector('#costAll'); if (!c.checked) c.click(); return document.querySelector('#pCost').textContent; });
+const dxf3 = await ev(() => window.__hp.toDxf(window.__hp.allSheets().flatMap(s => s.prims), 'Test'));
+ok(/Teichfolie/.test(pond) && /Außenbeleuchtung/.test(pond) && /Pflanzen \(Richtpreise/.test(costTxt) && /Außenleuchten/.test(costTxt) && /EOF\s*$/.test(dxf3) && !errors.length, 'Teichrechner, Lichtkreise, Kosten und Pläne für den Garten');
+await ev(() => { const u = window.__hp.ui; u.site = false; u.tool = 'select'; u.selObj = null; document.querySelector('[data-k="house.fh"]').dispatchEvent(new Event('change')); }); await pg.waitForTimeout(400);
+// Freier Grundriss (2.0): Umwandeln, Wände zeichnen, Bogen, Raum erkennen, Wand ziehen, Speichern
+await pg.click('button[data-mode=grundriss]'); await pg.waitForTimeout(400);
+await ev(() => { document.querySelector('#freeOn').scrollIntoView(); }); await pg.click('#freeOn'); await pg.waitForTimeout(200); await pg.click('#dlg button[value=ok]'); await pg.waitForTimeout(800);
+const fr = await ev(() => { const S = window.__hp.S; return { mode: S.house.mode, walls: S.walls.length, poly: S.rooms.filter(r => r.poly).length, ops: (S.ops || []).filter(o => o.wall).length, wings: S.wings.length }; });
+ok(fr.mode === 'frei' && fr.walls > 15 && fr.poly > 5 && fr.ops > 4 && !fr.wings && !errors.length, `Rechteckhaus mit Flügel in Wände umgewandelt (${fr.walls} Wände, ${fr.ops} Öffnungen)`);
+const W0 = fr.walls, R0 = await ev(() => window.__hp.S.rooms.length);
+const click = async (lx, lz, o = {}) => { const [x, y] = await ev(([a, b]) => { const h = window.__hp.S.house; return window.__hp.scr(h.x + a, h.z + b); }, [lx, lz]); await pg.mouse.click(x, y, o); await pg.waitForTimeout(150); };
+await ev(() => { window.scrollTo(0, 0); }); await pg.click('#tools button[data-t=wall]');
+const hx0 = await ev(() => window.__hp.S.house.x);
+for (const [a, b] of [[-5, 1], [-2, 1], [-3.5, 4], [-5, 1]]) await click(a, b);
+await pg.waitForTimeout(400);
+const fw = await ev(() => ({ n: window.__hp.S.walls.length, x: window.__hp.S.house.x }));
+ok(fw.n === W0 + 3 && Math.abs(fw.x - (hx0 - 5 - .0625 * 0)) < 1, `Wandzug gezeichnet und geschlossen (${fw.n - W0} Wände)`);
+const sh = hx0 - fw.x; // Hauskoordinaten haben sich verschoben
+await pg.click('#tools button[data-t=roomfind]'); await click(-3.5 + sh, 2 + 0); await pg.waitForTimeout(300); await pg.click('#dlg button[value=ok]'); await pg.waitForTimeout(500);
+const rr = await ev(() => { const r = window.__hp.S.rooms.at(-1); return { n: window.__hp.S.rooms.length, k: r.poly?.length }; });
+ok(rr.n === R0 + 1 && rr.k === 3, 'Raum aus geschlossenem Wandzug erkannt (Dreieck)');
+await pg.click('#tools button[data-t=arc]'); for (const [a, b] of [[-5, 6], [-2, 6], [-3.5, 7.5]]) await click(a + sh, b); await pg.waitForTimeout(400);
+ok(await ev(() => !!window.__hp.S.walls.at(-1).m) && !errors.length, 'Bogenwand gezeichnet');
+await pg.click('#tools button[data-t=select]');
+const tri = await ev(() => { const S = window.__hp.S, ws = S.walls.filter(w => !w.m).slice(-3); return ws.map(w => ({ id: w.id, mid: [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2] })); });
+const at = p => ev(([a, b]) => { const h = window.__hp.S.house; return window.__hp.scr(h.x + a, h.z + b); }, p);
+{ const [x, y] = await at(tri[0].mid), [x2, y2] = await at([tri[0].mid[0], tri[0].mid[1] - .5]);
+  await pg.mouse.move(x, y); await pg.mouse.down(); await pg.mouse.move((x + x2) / 2, (y + y2) / 2, { steps: 3 }); await pg.mouse.move(x2, y2, { steps: 3 }); await pg.mouse.up(); await pg.waitForTimeout(500); }
+const moved = await ev(id => { const w = window.__hp.S.walls.find(q => q.id === id); return { sel: window.__hp.ui.selWall === id, card: !!document.querySelector('#wallCard'), poly: window.__hp.S.rooms.at(-1).poly }; }, tri[0].id);
+const p0 = tri[0].mid; ok(moved.sel && moved.card && moved.poly?.length === 3 && !errors.length, 'Wand ausgewählt und gezogen, Wandkarte sichtbar, Raum folgt');
+await pg.click('#tools button[data-t=opening]');
+{ const o0 = await ev(() => (window.__hp.S.ops || []).filter(o => o.wall).length), m = await ev(id => { const w = window.__hp.S.walls.find(q => q.id === id); return [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2]; }, tri[1].id), [x, y] = await at(m);
+  await pg.mouse.click(x, y); await pg.waitForTimeout(300); ok(await ev(() => (window.__hp.S.ops || []).filter(o => o.wall).length) === o0 + 1 && !errors.length, 'Fenster in freie Wand gesetzt'); }
+await pg.click('#tools button[data-t=select]');
+{ const m = await ev(id => { const w = window.__hp.S.walls.find(q => q.id === id); return [w.a[0] * .8 + w.b[0] * .2, w.a[1] * .8 + w.b[1] * .2]; }, tri[2].id), [x, y] = await at(m); await pg.mouse.click(x, y); await pg.waitForTimeout(300); }
+await pg.keyboard.press('Delete'); await pg.waitForTimeout(400);
+const nAfterDel = await ev(() => window.__hp.S.walls.length);
+ok(await ev(id => !window.__hp.S.walls.some(q => q.id === id), tri[2].id), 'Wand mit Entf gelöscht');
+// Etappe 2: Dächer über freien Grundflächen, Fenster in Bogenwänden, Grundstück als Vieleck
+await ev(() => { const S = window.__hp.S, w = S.walls.find(q => q.m); S.ops.push({ id: 'arcw', f: w.f, wall: w.id, side: null, k: 'fenster', w: 1, h: 1.2, sill: .9, pos: 1.2 }); });
+const roofsOk = [];
+for (const r of ['walm', 'zelt', 'mansard', 'sattel', 'pult', 'flach']) { await ev(r2 => { window.__hp.S.house.roof = r2; }, r); await change(); await pg.waitForTimeout(300); roofsOk.push(await ev(() => { const p = window.__hp.houseRoof(); return p.roof === 'flach' || (p.field ? p.rise > .5 : true); })); }
+ok(roofsOk.every(Boolean) && !errors.length, 'Walm-, Zelt-, Mansard-, Sattel-, Pult- und Flachdach über freier Grundfläche, Fenster in Bogenwand');
+await ev(() => { window.__hp.S.house.roof = 'walm'; }); await change();
+await ev(() => { document.querySelector('#plotPoly').scrollIntoView(); }); await pg.click('#plotPoly'); await pg.waitForTimeout(400); await pg.click('#pvAdd'); await pg.waitForTimeout(400);
+await ev(() => { const P = window.__hp.S.plot; P.poly[1] = [P.poly[1][0] + 4, P.poly[1][1] - 0]; P.poly[2] = [P.poly[2][0] - 3, P.poly[2][1]]; }); await change();
+await pg.click('#bfOn'); await pg.waitForTimeout(400);
+const pc = await ev(() => ({ n: window.__hp.S.plot.poly.length, c: window.__hp.plotCheck(), txt: document.querySelector('#pHaus').textContent }));
+ok(pc.n === 5 && pc.c.bf && pc.c.grz > .05 && pc.c.grz < .6 && /Baufenster/.test(pc.txt) && !errors.length, `Grundstück als Vieleck mit Baufenster (GRZ ${pc.c.grz.toFixed(2)})`);
+for (const m of ['innen', 'schnitt', 'begehen', 'aussen', 'grundriss']) { await pg.click(`button[data-mode=${m}]`); await pg.waitForTimeout(300); }
+const dxf2 = await ev(() => window.__hp.toDxf(window.__hp.allSheets().flatMap(s => s.prims), 'Test')), ifc2 = await ev(() => window.__hp.buildIfc()), rep2 = await ev(() => window.__hp.buildReport());
+ok(/EOF\s*$/.test(dxf2) && /END-ISO-10303-21/.test(ifc2) && rep2.length > 50000 && !errors.length, 'freier Grundriss: alle Ansichten, DXF, IFC und Planmappe ohne Fehler');
+// Etappe 3: Technik an freien Wänden
+const tech = await ev(() => { const S = window.__hp.S, ifc = window.__hp.buildIfc(); return { heat: document.querySelector('#pEnergy').textContent.includes('Heizlast'), wfl: document.querySelector('#pRooms').textContent.match(/([\d.,]+) m²Wohnfläche/)?.[1], ifcWalls: (ifc.match(/IFCWALL\(/g) || []).length, tess: /IFCTRIANGULATEDFACESET/.test(ifc), sp: (ifc.match(/IFCSPACE\(/g) || []).length }; });
+ok(tech.heat && tech.ifcWalls > 20 && tech.tess && tech.sp > 5 && !errors.length, `Heizlast, Wohnfläche und IFC mit freien Wänden (${tech.ifcWalls} Wände, Walmdach als Dreiecksnetz)`);
+const keep = await ev(() => ({ n: window.__hp.S.walls.length, r: window.__hp.S.rooms.filter(r => r.poly).length }));
+await pg.reload(); await pg.waitForTimeout(2500);
+const back = await ev(() => ({ mode: window.__hp.S.house.mode, n: window.__hp.S.walls.length, r: window.__hp.S.rooms.filter(r => r.poly).length }));
+ok(back.mode === 'frei' && back.n === keep.n && back.r === keep.r && nAfterDel < keep.n + 2, 'freier Grundriss bleibt nach Neustart erhalten');
 ok(!errors.length, 'keine Fehler im Browser' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 await browser.close(); srv.close();
 console.log(fails ? `\n${fails} Test(s) fehlgeschlagen` : '\nAlle Tests bestanden');

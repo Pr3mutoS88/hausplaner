@@ -1,6 +1,7 @@
 // Hausplaner 3D – Innenausbau, Elektro, Kosten, Regenwasser, Sonne, Photovoltaik, Gelände.
 // Reine Funktionen ohne DOM und ohne three.js. Alle Werte sind Richtwerte für die Vorplanung.
 import { corners, aabb, o2w } from './aussen.js';
+import { FURN, BASE_PRICES } from './einrichtung.js';
 
 const RAD = Math.PI / 180;
 let n = 0;
@@ -49,7 +50,11 @@ export const LIB = {
   treppe_u: { n: 'Treppe (U, Podest)', g: 'bau', w: 2.1, d: 2.9, col: '#b9925f', stair: 1 },
   wendel: { n: 'Wendeltreppe', g: 'bau', w: 1.9, d: 1.9, col: '#8d9399', stair: 1 }
 };
-export const LIBGROUPS = [['moebel', 'Möbel und Sanitär'], ['elektro', 'Elektro'], ['heiz', 'Kamin und Schornstein'], ['bau', 'Türen und Treppen']];
+for (const [k, p] of Object.entries(BASE_PRICES)) LIB[k].price = p;
+Object.assign(LIB, FURN);
+export const LIBGROUPS = [['moebel', 'Möbel und Sanitär'], ['deko', 'Dekoration'], ['licht', 'Leuchten innen'], ['elektro', 'Elektro'], ['heiz', 'Kamin und Schornstein'], ['bau', 'Türen und Treppen']];
+// an der Wand befestigt (Elektro und Möbel/Deko/Leuchten mit wall)
+export const isWallMount = it => isWallEl(it) || !!LIB[it.k]?.wall;
 export const isWallEl = it => LIB[it.k]?.g === 'elektro' && LIB[it.k].y !== 'decke';
 
 export function newItem(k, f, b, x, z, extra = {}) {
@@ -239,12 +244,16 @@ export const PRICES = [
   ['pv', 'Photovoltaik', 'PV-Anlage', 'kWp', 1500],
   ['f_pflaster', 'Außenanlagen', 'Pflaster/Beton', 'm²', 85], ['f_holz', 'Außenanlagen', 'Holzdeck', 'm²', 160], ['f_kies', 'Außenanlagen', 'Kiesfläche', 'm²', 35],
   ['f_rasengitter', 'Außenanlagen', 'Rasengitter', 'm²', 55], ['f_beet', 'Außenanlagen', 'Beet', 'm²', 45], ['baum', 'Außenanlagen', 'Baum pflanzen', 'Stk', 350],
+  ['f_rasen', 'Außenanlagen', 'Rasen (Fertigrasen)', 'm²', 12], ['f_wiese', 'Außenanlagen', 'Blumenwiese', 'm²', 8], ['f_mulch', 'Außenanlagen', 'Rindenmulch-Fläche', 'm²', 15], ['f_splitt', 'Außenanlagen', 'Splittfläche', 'm²', 30],
+  ['f_naturstein', 'Außenanlagen', 'Natursteinplatten', 'm²', 140], ['f_wpc', 'Außenanlagen', 'WPC-Deck', 'm²', 130], ['f_sand', 'Außenanlagen', 'Sand-Spielfläche', 'm²', 25],
+  ['pflanzen', 'Außenanlagen', 'Pflanzen (Richtpreise Containerware)', '€', 1], ['garten_el', 'Außenanlagen', 'Gartenelemente, Möbel und Bewässerung (Richtpreise)', '€', 1], ['aussenlicht', 'Elektro', 'Außenleuchten (Richtpreise, ohne Leitung)', '€', 1],
   ['teich', 'Außenanlagen', 'Teich mit Folie und Technik', 'm²', 180], ['pool', 'Außenanlagen', 'Pool mit Technik', 'm²', 1100],
   ['z_doppelstab', 'Zäune', 'Doppelstabmattenzaun', 'm', 90], ['z_holz', 'Zäune', 'Holzzaun', 'm', 110], ['z_maschendraht', 'Zäune', 'Maschendrahtzaun', 'm', 40],
   ['z_hecke', 'Zäune', 'Hecke pflanzen', 'm', 35], ['z_mauer', 'Zäune', 'Mauer', 'm²', 300], ['z_gabione', 'Zäune', 'Gabionen', 'm²', 250],
   ['t_tuer', 'Zäune', 'Gartentor', 'Stk', 600], ['t_tor', 'Zäune', 'Einfahrtstor', 'Stk', 2500], ['t_doppel', 'Zäune', 'Doppelflügeltor', 'Stk', 1800],
   ['b_garage', 'Nebengebäude', 'Garage (Fertiggarage)', 'm²', 550], ['b_doppelgarage', 'Nebengebäude', 'Doppelgarage', 'm²', 500], ['b_carport', 'Nebengebäude', 'Carport', 'm²', 280],
   ['b_schuppen', 'Nebengebäude', 'Gerätehaus', 'm²', 350], ['b_gartenhaus', 'Nebengebäude', 'Gartenhaus', 'm²', 900], ['b_gaestehaus', 'Nebengebäude', 'Gästehaus', 'm²', 2600],
+  ['einrichtung', 'Einrichtung', 'Möbel, Leuchten und Deko aus dem Plan (Richtpreise)', '€', 1], ['oberflaechen', 'Einrichtung', 'Material Wand, Boden und Decke (ohne Verlegen)', '€', 1],
   ['p_neben', 'Zuschläge', 'Baunebenkosten (Planung, Genehmigung, Gutachten)', '%', 15], ['p_reserve', 'Zuschläge', 'Unvorhergesehenes', '%', 10]
 ];
 export const priceOf = (S, k) => { const v = S.prices?.[k]; return Number.isFinite(v) ? v : PRICES.find(p => p[0] === k)?.[4] ?? 0; };
@@ -255,7 +264,7 @@ export function costs(S, M) {
     if (u === '%') continue; const q = M[k]; if (!q) continue;
     const p = priceOf(S, k); rows.push({ k, g, n, u, q, p, sum: q * p });
   }
-  const net = rows.reduce((s, r) => s + r.sum, 0);
+  const net = rows.filter(r => r.g !== 'Einrichtung').reduce((s, r) => s + r.sum, 0);
   for (const [k, g, n] of PRICES.filter(p => p[3] === '%')) { const p = priceOf(S, k); if (p) rows.push({ k, g, n, u: '%', q: p, p: net, sum: net * p / 100 }); }
   const total = rows.reduce((s, r) => s + r.sum, 0), byG = {};
   for (const r of rows) byG[r.g] = (byG[r.g] || 0) + r.sum;

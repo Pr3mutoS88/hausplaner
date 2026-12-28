@@ -6,7 +6,7 @@
 // x nach rechts, y nach oben (im Lageplan: weg von der Straße), alles in Metern.
 
 export const LAYERS = {
-  GRENZE: [6, '#b0127a', .5, '8 3 2 3'], STRASSE: [8, '#8a8f96', .25], HAUS: [7, '#13202c', .5], WAENDE: [7, '#13202c', .5], FENSTER: [4, '#2a8fc1', .25], TUER: [30, '#c2610f', .25],
+  GRENZE: [6, '#b0127a', .5, '8 3 2 3'], BAUGRENZE: [1, '#d1361f', .25, '6 3'], STRASSE: [8, '#8a8f96', .25], HAUS: [7, '#13202c', .5], WAENDE: [7, '#13202c', .5], FENSTER: [4, '#2a8fc1', .25], TUER: [30, '#c2610f', .25],
   RAEUME: [9, '#6b7684', .18], RAUMTEXT: [7, '#13202c', .2], NEBENGEBAEUDE: [7, '#13202c', .4], FLAECHEN: [9, '#8a8f96', .18], WASSER: [5, '#1f6fd1', .3], BAEUME: [3, '#3f7f2e', .18],
   ZAUN: [94, '#2f5a3a', .35], TOR: [32, '#c2610f', .35], TECHNIK: [40, '#c2610f', .25], TEXT: [7, '#13202c', .2], BEMASSUNG: [8, '#5a6774', .18], SCHNITT: [7, '#13202c', .35], ERDREICH: [33, '#8b6a48', .25],
   LEITUNG_STROM: [2, '#c99a00', .35], LEITUNG_WARMWASSER: [1, '#e0302a', .3], LEITUNG_TELEKOM: [3, '#2e9e4f', .35], LEITUNG_WASSER: [5, '#1f6fd1', .35], LEITUNG_GAS: [200, '#8e5bd0', .35], LEITUNG_OEL: [32, '#6b5a3a', .3], LEITUNG_ABWASSER: [34, '#8a5a2b', .5],

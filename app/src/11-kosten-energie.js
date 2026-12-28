@@ -1,8 +1,8 @@
 /* ---------- Kosten ---------- */
 function costMeasures() {
   const h = H(), c = C(), M = {}, add = (k, v) => { if (v > 0) M[k] = (M[k] || 0) + v; };
-  const hr = HR().filter(r => FL().includes(r.f)), wfl = hr.filter(r => r.f >= 0).reduce((a, r) => a + r.w * r.d, 0);
-  add('gebaeude', wfl || h.w * h.d * h.floors * .8); if (h.cellar) add('keller', h.w * h.d);
+  const hr = HR().filter(r => FL().includes(r.f)), wfl = hr.filter(r => r.f >= 0).reduce((a, r) => a + roomArea(r), 0);
+  const fpA = isFree() ? houseArea() : h.w * h.d; add('gebaeude', wfl || fpA * h.floors * .8); if (h.cellar) add('keller', fpA);
   add('aushub', excavation(S.terrain, S.plot, h, h.cellar ? fy(-1) - .35 : -.6).vol);
   const m = model || compute();
   let gr = h.z + 2; for (const o of S.objects) if (o.conn && Object.values(o.conn).some(Boolean)) gr += Math.hypot(o.x - (h.x + h.w / 2), o.z - (h.z + h.d / 2)) * .9;
@@ -11,17 +11,18 @@ function costMeasures() {
   const rc = rainNow(); if (c.regen === 'zisterne') { add('zisterne', 1); add('rigole', rc.rig); } else if (c.regen === 'versickerung') add('rigole', rc.rig);
   for (const rt of m.rts) { if (rt.scope === 'main' || rt.fbh) continue; let L = 0; for (let i = 1; i < rt.pts.length; i++) L += Math.hypot(rt.pts[i][0] - rt.pts[i - 1][0], rt.pts[i][1] - rt.pts[i - 1][1], rt.pts[i][2] - rt.pts[i - 1][2]); add('l_' + rt.m, L); }
   const allR = HR().filter(r => FL().includes(r.f)).concat(S.rooms.filter(r => r.b));
-  add('fbh', allR.filter(r => HEAT.has(r.type)).reduce((a, r) => a + r.w * r.d, 0)); add({ wp: 'wp', sole: 'sole', gas: 'therme', oel: 'oel', pellet: 'pellet', fern: 'fern' }[c.heat], 1); if (c.heat === 'sole') add('sonde', energyNow().sonde);
-  const hk = HR().filter(r => FL().includes(r.f) && heatedRoom(r) && emitOf(r) === 'hk').length; add('hk', hk); if (hk) M.fbh = Math.max(0, (M.fbh || 0) - HR().filter(r => FL().includes(r.f) && heatedRoom(r) && emitOf(r) === 'hk').reduce((a, r) => a + r.w * r.d, 0));
+  add('fbh', allR.filter(r => HEAT.has(r.type)).reduce((a, r) => a + roomArea(r), 0)); add({ wp: 'wp', sole: 'sole', gas: 'therme', oel: 'oel', pellet: 'pellet', fern: 'fern' }[c.heat], 1); if (c.heat === 'sole') add('sonde', energyNow().sonde);
+  const hk = HR().filter(r => FL().includes(r.f) && heatedRoom(r) && emitOf(r) === 'hk').length; add('hk', hk); if (hk) M.fbh = Math.max(0, (M.fbh || 0) - HR().filter(r => FL().includes(r.f) && heatedRoom(r) && emitOf(r) === 'hk').reduce((a, r) => a + roomArea(r), 0));
   add('kamin', S.items.filter(i => i.k === 'kamin').length); add('schornstein', (model?.chs || []).reduce((a, ch) => a + (ch.top - ch.y0), 0));
   add('bad', allR.filter(r => r.type === 'bad').length); add('wc', allR.filter(r => r.type === 'wc').length); add('nass', allR.filter(r => r.type === 'kueche' || r.type === 'hwr').length);
   const ci = allCircuits(); add('uv', ci.length); add('kreis', ci.reduce((a, u) => a + u.rows.length, 0));
   const ic = k => S.items.filter(i => i.k === k).length;
   add('sd', ic('steckdose') + ic('steckdose2') + ic('geraet') + ic('herd')); add('schalter', ic('schalter')); add('leuchte', ic('leuchte')); add('netz', ic('netz') + ic('tv')); add('rwm', ic('rwm'));
+  add('einrichtung', S.items.filter(i => ['moebel', 'deko', 'licht'].includes(LIB[i.k].g)).reduce((a, i) => a + (LIB[i.k].price || 0), 0)); add('oberflaechen', finishTable().cost);
   add('wallbox', S.objects.filter(o => (o.k === 'garage' || o.k === 'doppelgarage') && o.conn?.strom).length);
   if (S.pv.on) add('pv', pvNow().kwp);
   const area = o => o.shape === 'oval' ? Math.PI * o.w * o.d / 4 : o.w * o.d;
-  for (const o of S.objects) { const K = KINDS[o.k]; if (K.g === 'bau') add('b_' + o.k, area(o)); else if (K.g === 'wasser') add(o.k, area(o)); else if (K.g === 'flaeche') add('f_' + (o.mat === 'beton' ? 'pflaster' : o.mat), area(o)); else add('baum', 1); }
+  for (const o of S.objects) { const K = KINDS[o.k]; if (K.g === 'bau') add('b_' + o.k, area(o)); else if (K.g === 'wasser') add(o.k, area(o)); else if (K.g === 'flaeche') add('f_' + (o.mat === 'beton' ? 'pflaster' : o.mat), objArea(o)); else if (K.plant) add('pflanzen', (PLANTS[o.sp]?.price || 0) * (o.n || 1)); else if (K.g === 'garten' || K.g === 'bewaesserung') add('garten_el', K.price || 0); else if (K.g === 'licht') add('aussenlicht', K.price || 0); else add('baum', 1); }
   for (const f of S.fences) { const L = fenceLength(f) - (f.gates || []).reduce((a, g) => a + g.w, 0); add('z_' + f.t, f.t === 'mauer' || f.t === 'gabione' ? L * f.h : L); for (const g of f.gates || []) add('t_' + g.k, 1); }
   return M;
 }
@@ -37,6 +38,7 @@ function renderCost() {
   el.innerHTML = `<p class="kpi"><b>${eur(cs.total)}</b><span>geschätzte Kosten brutto${tradeOn() ? ` · Gewerk ${TR().n}` : ''}</span></p>
   <label class="ck"><input type="checkbox" id="costAll" ${ui.costAll ? 'checked' : ''}> Alle Positionen zeigen</label>
   ${costTable(cs, !ui.costAll)}
+  ${(() => { const F = finishTable(); return F.tot.length ? `<details><summary class="h3" style="cursor:pointer">Materialmengen Wand, Boden und Decke</summary><table class="tbl"><thead><tr><th>Material</th><th style="text-align:right">Menge</th><th style="text-align:right">Material €</th></tr></thead><tbody>${F.tot.map(q => `<tr><td>${esc(q.n)}<br><small>${esc(q.hint || '')}</small></td><td style="text-align:right">${fmt(q.q, 1)} ${q.u}</td><td style="text-align:right">${eur(q.q * q.p)}</td></tr>`).join('')}</tbody></table><p class="note" style="margin:0">Aus ${F.per.length} Räumen mit festgelegten Oberflächen, Öffnungen abgezogen, mit Verschnitt. Nur Material, ohne Arbeitslohn.</p></details>` : ''; })()}
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="costEdit">Preise anpassen…</button><button class="btn" id="costCsv">Als CSV</button></div>
   <p class="note" style="margin:0">Grobe Schätzung aus den Mengen des Modells mit Richtpreisen (brutto). Preise schwanken regional und mit der Ausstattung stark – für Angebote und Finanzierung immer Fachleute fragen.</p>`;
   $('#costAll').onchange = e => { ui.costAll = e.target.checked; saveUi(); renderCost(); };
@@ -61,7 +63,7 @@ function rainNow() {
   const surfaces = S.objects.filter(o => KINDS[o.k].g === 'flaeche' && o.mat !== 'beet').map(o => ({ a: o.w * o.d, c: RUNOFF[o.mat] ?? .5 }));
   const R0 = S.rain; return rainCalc({ roofs, surfaces, mm: R0.mm, persons: R0.persons, garden: R0.garden, rain: R0.storm, pore: R0.pore, kf: R0.kf });
 }
-function pvNow() { const faces = pvRoof(houseRoof(), S.loc.north, S.loc.lat), on = faces.filter((F, i) => F.flat || S.pv.faces[i]); return { faces, kwp: on.reduce((a, F) => a + F.kwp, 0), kwh: on.reduce((a, F) => a + F.kwh, 0), n: on.reduce((a, F) => a + F.n, 0) }; }
+function pvNow() { const faces = simpleRoof() ? pvRoof(houseRoof(), S.loc.north, S.loc.lat) : [], on = faces.filter((F, i) => F.flat || S.pv.faces[i]); return { faces, kwp: on.reduce((a, F) => a + F.kwp, 0), kwh: on.reduce((a, F) => a + F.kwh, 0), n: on.reduce((a, F) => a + F.n, 0) }; }
 // Sonnenstunden an einem Punkt für einen Tag (Blick zur Sonne alle 10 Minuten, Verschattung durch Gebäude, Bäume, Zäune)
 function sunHours(x, z, y0, dateStr) {
   const [Y, Mo, D] = dateStr.split('-').map(Number); let hrs = 0; const rc = new THREE.Raycaster(), casters = [];
@@ -75,10 +77,10 @@ function sunHours(x, z, y0, dateStr) {
 }
 function applySun() {
   const on = ui.sun?.on; $('#sunbar').style.display = on && ui.mode !== 'grundriss' ? 'flex' : 'none';
-  if (!on) { fitSun(); sun.intensity = dark ? 1.4 : 2.2; invalidate(); return; }
+  if (!on) { fitSun(); sun.intensity = ui.night ? .05 : dark ? 1.4 : 2.2; invalidate(); return; }
   const [Y, Mo, D] = (ui.sun.date || '2026-06-21').split('-').map(Number), sp = sunPos(deTime(Y, Mo - 1, D, ui.sun.hour), S.loc.lat, S.loc.lon);
   const v = sunVec(Math.max(sp.alt, .5), sp.az, S.loc.north), t = sun.target.position;
-  sun.position.set(t.x + v[0] * 70, t.y + v[1] * 70, t.z - v[2] * 70); sun.intensity = sp.alt > 0 ? (dark ? 1.4 : 2.4) * Math.min(1, .25 + sp.alt / 30) : .05;
+  sun.position.set(t.x + v[0] * 70, t.y + v[1] * 70, t.z - v[2] * 70); sun.intensity = ui.night ? .05 : sp.alt > 0 ? (dark ? 1.4 : 2.4) * Math.min(1, .25 + sp.alt / 30) : .05;
   const hh = Math.floor(ui.sun.hour), mm = Math.round((ui.sun.hour - hh) * 60);
   $('#sunVal').textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')} Uhr · ${sp.alt > 0 ? `Sonnenhöhe ${fmt(sp.alt, 0)}°, aus ${compass(sp.az)} (${fmt(sp.az, 0)}°)` : 'Sonne untergegangen'}`;
   invalidate();
@@ -93,7 +95,7 @@ async function showSunHours() {
 /* ---------- Heizung und Energie ---------- */
 function energyNow() {
   const L = (model || compute()).loads || roomLoads(), vals = Object.values(L), H2 = vals.reduce((a, q) => a + q.HT + q.HV, 0), load = vals.reduce((a, q) => a + q.W, 0);
-  const area = HR().filter(r => L[r.id]).reduce((a, r) => a + r.w * r.d, 0) + S.rooms.filter(r => r.b && L[r.id]).reduce((a, r) => a + r.w * r.d, 0);
+  const area = HR().filter(r => L[r.id]).reduce((a, r) => a + roomArea(r), 0) + S.rooms.filter(r => r.b && L[r.id]).reduce((a, r) => a + roomArea(r), 0);
   return { ...energyBalance({ H: H2, load, persons: S.energy.persons, gen: C().heat, emit: C().emit, pvKwh: S.pv.on ? pvNow().kwh : 0, bat: S.energy.bat, gt: S.energy.gt, area }), H: H2, load, area };
 }
 function renderEnergy() {

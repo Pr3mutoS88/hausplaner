@@ -5,8 +5,9 @@ function itemXf(it) {
   if (it.b) { const o = S.objects.find(q => q.id === it.b); if (!o) return null; const [x, z] = o2w(o, it.x - o.w / 2, it.z - o.d / 2); return { x, z, y: tY(o.x, o.z) + floorY(o), rot: o.rot + it.rot, fh: o.h, ud: { bitem: o.id } }; }
   const h = H(); return { x: h.x + it.x, z: h.z + it.z, y: fy(it.f), rot: it.rot, fh: fH(it.f), ud: { f: it.f } };
 }
-function furnGroup(it, g) {
-  const L = LIB[it.k], w = it.w, d = it.d, c = L.col, B = (bw, bh, bd, x, y, z, col = c, m) => gbox(g, bw, bh, bd, col, x, y, z, m);
+function furnGroup(it, g, fh = 2.75) {
+  if (LIB[it.k].shape) return furnShape(it, g, fh);
+  const L = LIB[it.k], w = it.w, d = it.d, c = it.c || L.col, B = (bw, bh, bd, x, y, z, col = c, m) => gbox(g, bw, bh, bd, col, x, y, z, m);
   switch (it.k) {
     case 'sofa': case 'sessel': B(w, .42, d, 0, .21, 0); B(w, .45, .2, 0, .62, d / 2 - .1); B(.18, .25, d, -w / 2 + .09, .55, 0); B(.18, .25, d, w / 2 - .09, .55, 0); break;
     case 'bett': case 'doppelbett': case 'kinderbett': B(w, .32, d, 0, .16, 0, '#8a6d4f'); B(w - .06, .16, d - .08, 0, .4, 0, '#f4f1ea'); B(w - .2, .1, .35, 0, .53, d / 2 - .3, '#ffffff'); B(w - .04, .04, d * .55, 0, .5, -d * .18, c); B(w, .7, .06, 0, .35, d / 2 - .03, '#8a6d4f'); break;
@@ -29,7 +30,7 @@ function buildItems(cut) {
     const g = new THREE.Group(); g.position.set(X.x, X.y, X.z); g.rotation.y = -X.rot * RAD;
     if (!tradeItem(it.k)) continue;
     const ud = { ...X.ud, item2: it.id, ...(L.g === 'elektro' ? { m: 'strom' } : {}) };
-    if (L.g === 'moebel') furnGroup(it, g);
+    if (L.g === 'moebel' || L.g === 'deko' || L.g === 'licht') furnGroup(it, g, X.fh);
     else if (L.g === 'elektro') {
       if (L.y === 'decke') { const top = X.fh - SL - .02, yy = cut && !it.b && it.f === ui.f ? Math.min(top, ui.cut - .06) : top; const m = new THREE.Mesh(new THREE.CylinderGeometry(it.k === 'rwm' ? .06 : .16, it.k === 'rwm' ? .06 : .16, .04, 20), new THREE.MeshStandardMaterial({ color: L.col, emissive: it.k === 'leuchte' ? '#ffcc33' : '#000', emissiveIntensity: it.k === 'leuchte' ? .8 : 0 })); m.position.y = yy; m.userData.ownMat = 1; g.add(m); }
       else { gbox(g, .085, .085, .025, L.col, 0, L.y, 0); if (it.k !== 'steckdose' && it.k !== 'schalter') gbox(g, .03, .03, .01, it.k === 'netz' ? '#2e9e4f' : it.k === 'herd' ? '#d9534f' : it.k === 'tv' ? '#5b7fb8' : '#f0b44c', 0, L.y, -.015); }
@@ -58,7 +59,7 @@ function dgWall([x0, z0, x1, z1], f, cap, col) {
 }
 // Dachfenster und Gauben
 function buildRoofOps() {
-  const h = H(); if (h.roof === 'flach') return; const glass = mat('#7fa9c4', { roughness: .1, metalness: .2 });
+  const h = H(); if (h.roof === 'flach' || !simpleRoof()) return; const glass = mat('#7fa9c4', { roughness: .1, metalness: .2 });
   for (const q of S.roofOps) {
     const g = roofOpGeo(q), p = g.p, cp = Math.cos(p.pitch * RAD), W = (a, b) => { const [lx, lz] = g.M(a, b); return [h.x + lx, h.z + lz]; };
     if (q.k === 'dachfenster') {
@@ -90,7 +91,7 @@ function doorCuts(f, b, hor, line, a, c2) {
 function splitSeg(a, c2, cuts) { const out = []; let x = a; for (const [p, q] of cuts) { if (p > x) out.push([x, Math.min(p, c2), 0]); out.push([Math.max(p, a), Math.min(q, c2), 1]); x = Math.max(x, q); } if (x < c2) out.push([x, c2, 0]); return out; }
 // Photovoltaik auf dem Hausdach
 function buildPv() {
-  if (!S.pv.on) return; const h = H(), p = houseRoof(), faces = pvRoof(p, S.loc.north, S.loc.lat), pm = mat('#1d2a44', { roughness: .3, metalness: .2 });
+  if (!S.pv.on || !simpleRoof()) return; const h = H(), p = houseRoof(), faces = pvRoof(p, S.loc.north, S.loc.lat), pm = mat('#1d2a44', { roughness: .3, metalness: .2 });
   const t = Math.tan(p.pitch * RAD), cp = Math.cos(p.pitch * RAD), ov = p.roof === 'flach' ? 0 : p.ov, Sp = p.ridge === 'x' ? h.d : h.w, Lr = (p.ridge === 'x' ? h.w : h.d) + 2 * ov;
   faces.forEach((F, fi) => {
     if (F.flat || !S.pv.faces[fi]) { if (!F.flat) return; }
@@ -157,9 +158,7 @@ function build() {
   box(X1 - X0, .06, 2.5, '#bdb8ae', (X0 + X1) / 2, .03, -1.25, { deco: 1 });
   for (let x = X0 + 2; x < X1; x += 6) box(2.5, .045, .15, '#f2f2f2', x, .03, (Z0 - 2.5) / 2, { deco: 1 });
   label('Straße', [P.w / 2, .1, (Z0 - 2.5) / 2], 'main', { kind: 'info' });
-  const lp = [[0, 0], [P.w, 0], [P.w, P.d], [0, P.d], [0, 0]].map(([x, z]) => new THREE.Vector3(x, .09, z));
-  add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(lp), new THREE.LineBasicMaterial({ color: '#ffffff' })), { deco: 1 });
-  for (const [x, z] of [[0, 0], [P.w, 0], [P.w, P.d], [0, P.d]]) box(.12, .5, .12, '#f4f4f4', x, .25, z, { deco: 1 });
+  buildPlot();
   label('Grundstücksgrenze', [0, .6, P.d / 2], '', { kind: 'info' }, '#ffffff');
   buildSite();
   // Planunterlagen
@@ -171,9 +170,9 @@ function build() {
     g.position.set(u.x, u.f === 'site' ? .1 : fy(u.f) + .05, u.z); g.rotation.y = u.rot * Math.PI / 180;
     add(g, { under: 1, uf: u.f, uid: u.id });
   });
-  box(h.w + .2, .25, h.d + .2, '#9a9a95', h.x + h.w / 2, fy(fl[0]) - .125, h.z + h.d / 2, { f: fl[0] });
+  if (isFree()) buildFree(cut); else box(h.w + .2, .25, h.d + .2, '#9a9a95', h.x + h.w / 2, fy(fl[0]) - .125, h.z + h.d / 2, { f: fl[0] });
   const nPh = id => S.photos.filter(p => p.room === id).length;
-  fl.forEach(f => {
+  if (!isFree()) fl.forEach(f => {
     const dgF = isDG(f), full = dgF ? h.knee : fH(f) - SL, Hw = cut && f === ui.f ? Math.min(full, ui.cut) : full, col = f < 0 ? '#b4b3ae' : h.color, ud = { f };
     ['front', 'back', 'left', 'right'].forEach(s => wallPieces(s, f, Hw, col, ud));
     if (!dgF) slabWithHoles(f, f < 0 ? '#a3a29d' : h.color, { ceil: f });
@@ -192,10 +191,10 @@ function build() {
         }
       });
       const n = nPh(r.id);
-      label([r.name, fmt(r.w * r.d, 1) + ' m²' + (n ? ` · ${n} Foto${n > 1 ? 's' : ''}` : '')], [h.x + r.x + r.w / 2, fy(f) + .1, h.z + r.z + r.d / 2], 'room', { kind: 'room', f });
+      label([r.name, fmt(roomArea(r), 1) + ' m²' + (n ? ` · ${n} Foto${n > 1 ? 's' : ''}` : '')], [h.x + r.x + r.w / 2, fy(f) + .1, h.z + r.z + r.d / 2], 'room', { kind: 'room', f });
     });
   });
-  buildRoof(); buildWings(cut); buildRoofOps(); buildPv(); buildItems(cut);
+  if (!isFree()) { buildRoof(); buildWings(cut); } buildRoofOps(); buildPv(); buildItems(cut); buildFinishes(cut);
   for (const ch of model.chs || []) { const w2 = ch.thin ? .2 : .45; box(w2, ch.top - ch.y0, w2, ch.thin ? '#b7bcc2' : '#9b8f84', ch.x, (ch.y0 + ch.top) / 2, ch.z, { chim: 1, f: ch.f }); if (!ch.thin) box(w2 + .1, .08, w2 + .1, '#6d655d', ch.x, ch.top + .04, ch.z, { chim: 1, roof: 1 }); label(ch.name, [ch.x, ch.top + .3, ch.z], '', { kind: 'dev', out: 1, m: 'heizung' }, '#8a6d55'); }
   const segs = {}, joints = {};
   model.rts.forEach(rt => {

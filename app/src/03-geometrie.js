@@ -9,8 +9,14 @@ const fy = f => (H().y0 || 0) + (f < 0 ? .25 - 2.6 : .25 + f * H().fh);
 const hTop = () => (H().y0 || 0) + .25 + H().floors * H().fh + (hasDG() ? H().knee : 0);
 const fname = f => f === 'site' ? 'Lageplan' : f < 0 ? 'KG' : isDG(f) ? 'DG' : f === 0 ? 'EG' : f === 1 ? 'OG' : f + '. OG';
 const span = () => H().ridge === 'x' ? H().d : H().w;
-const roofMax = () => { const h = H(), t = Math.tan(h.pitch * Math.PI / 180); return h.roof === 'sattel' ? span() / 2 * t : h.roof === 'pult' ? span() * t : .8; };
-const houseRoof = () => { const h = H(); return { w: h.w, d: h.d, roof: h.roof, pitch: h.pitch, ridge: h.ridge, base: hTop(), ov: OV }; };
+const roofMax = () => { if (!simpleRoof()) return houseRoof().rise || .8; const h = H(), t = Math.tan(h.pitch * Math.PI / 180); return h.roof === 'sattel' ? span() / 2 * t : h.roof === 'pult' ? span() * t : .8; };
+let roofCache = { k: '' };
+const houseRoof = () => {
+  const h = H(), p = { w: h.w, d: h.d, roof: h.roof, pitch: h.pitch, ridge: h.ridge, base: hTop(), ov: OV }; if (simpleRoof()) return p;
+  const k = JSON.stringify([h.roof, h.pitch, h.ridge, h.w, h.d, h.mode, h.floors, S.walls.filter(w => w.k === 'aussen')]);
+  if (roofCache.k !== k) { const R = fieldRoof(); roofCache = { k, R, rise: R ? roofRiseOf(R.fp, R.f) : 0 }; }
+  return roofCache.R ? { ...p, field: roofCache.R.f, eaves: roofCache.R.eaves, fp: roofCache.R.fp, rise: roofCache.rise } : p;
+};
 const roofY = (lx, lz) => roofG(houseRoof(), lx, lz);
 function openings(side, f) {
   const h = H();
@@ -61,7 +67,9 @@ function secS() { if (ui.s != null) return ui.s; const h = H(); return ui.axis =
 // Rechteck eines Flügels in Hauskoordinaten [x0, z0, x1, z1]
 function wingRect(q) { const h = H(); return q.side === 'back' ? [q.off, h.d, q.off + q.w, h.d + q.d] : q.side === 'front' ? [q.off, -q.d, q.off + q.w, 0] : q.side === 'left' ? [-q.d, q.off, 0, q.off + q.w] : [h.w, q.off, h.w + q.d, q.off + q.w]; }
 const wingOnFloor = (q, f) => f >= 0 && f < q.floors && !isDG(f);
-const inHouse = (lx, lz, f, tol = 0) => { const h = H(); if (lx >= -tol && lx <= h.w + tol && lz >= -tol && lz <= h.d + tol) return true; return S.wings.some(q => (f === undefined || wingOnFloor(q, f)) && inRect(lx, lz, wingRect(q).map((v, i) => v + (i < 2 ? -tol : tol)))); };
+const polyEdgeDist = (x, z, p) => Math.min(...p.map((q, i) => { const r = p[(i + 1) % p.length], ab = [r[0] - q[0], r[1] - q[1]], L2 = ab[0] ** 2 + ab[1] ** 2 || 1, t = clamp(((x - q[0]) * ab[0] + (z - q[1]) * ab[1]) / L2, 0, 1); return Math.hypot(x - q[0] - ab[0] * t, z - q[1] - ab[1] * t); }));
+const inHouse = (lx, lz, f, tol = 0) => { const h = H();
+  if (isFree()) { const fp = footprint(f ?? (FL().find(q => q >= 0) ?? 0)); if (!fp) return false; const ins = inPoly(lx, lz, fp); return tol > 0 ? ins || polyEdgeDist(lx, lz, fp) <= tol : tol < 0 ? ins && polyEdgeDist(lx, lz, fp) >= -tol : ins; } if (lx >= -tol && lx <= h.w + tol && lz >= -tol && lz <= h.d + tol) return true; return S.wings.some(q => (f === undefined || wingOnFloor(q, f)) && inRect(lx, lz, wingRect(q).map((v, i) => v + (i < 2 ? -tol : tol)))); };
 function houseBox() { const h = H(); let b = [0, 0, h.w, h.d]; for (const q of S.wings) { const w = wingRect(q); b = [Math.min(b[0], w[0]), Math.min(b[1], w[1]), Math.max(b[2], w[2]), Math.max(b[3], w[3])]; } return b; }
 // Flügel in 3D: Außenwände mit Fenstern, Decken, Dach
 function buildWings(cut) {
@@ -105,18 +113,18 @@ function clearAt(f, lx, lz, dorm = dormerRects()) {
 }
 // Wohnfläche nach WoFlV: unter 1 m lichter Höhe nicht, 1–2 m zur Hälfte, ab 2 m voll; Keller und Nebenräume im Keller nicht
 function woflv(r) {
-  if (r.type === 'garage') return { area: 0, full: 0, half: 0, none: r.w * r.d, keller: 1 };
-  if (r.b) return { area: r.w * r.d, full: r.w * r.d, half: 0, none: 0 };
-  if (r.f < 0) return { area: 0, full: 0, half: 0, none: r.w * r.d, keller: 1 };
+  if (r.type === 'garage') return { area: 0, full: 0, half: 0, none: roomArea(r), keller: 1 };
+  if (r.b) return { area: roomArea(r), full: roomArea(r), half: 0, none: 0 };
+  if (r.f < 0) return { area: 0, full: 0, half: 0, none: roomArea(r), keller: 1 };
   const st = .1, dorm = dormerRects(); let full = 0, half = 0, none = 0;
-  for (let x = r.x + st / 2; x < r.x + r.w; x += st) for (let z = r.z + st / 2; z < r.z + r.d; z += st) { const c = clearAt(r.f, x, z, dorm); if (c >= 2) full += st * st; else if (c >= 1) half += st * st; else none += st * st; }
+  for (let x = r.x + st / 2; x < r.x + r.w; x += st) for (let z = r.z + st / 2; z < r.z + r.d; z += st) { if (r.poly && !inPoly(x, z, r.poly)) continue; const c = clearAt(r.f, x, z, dorm); if (c >= 2) full += st * st; else if (c >= 1) half += st * st; else none += st * st; }
   return { area: full + half / 2, full, half, none };
 }
 function woflvAll() {
   const rows = [], add = (name, where, a, note) => rows.push({ name, where, a, note });
   for (const r of HR().filter(q => FL().includes(q.f))) { const w = woflv(r); add(r.name, fname(r.f), w.area, w.keller ? 'Kellerraum, zählt nicht' : w.half || w.none ? `${fmt(w.full, 1)} m² voll, ${fmt(w.half, 1)} m² zur Hälfte, ${fmt(w.none, 1)} m² unter 1 m` : ''); }
   const terr = S.objects.filter(o => o.k === 'terrasse').reduce((a, o) => a + o.w * o.d, 0); if (terr) add('Terrassen', 'außen', terr / 4, `${fmt(terr, 1)} m² zu einem Viertel`);
-  const gast = S.objects.filter(o => KINDS[o.k].rooms).map(o => ({ name: o.name, a: S.rooms.filter(r => r.b === o.id).reduce((a, r) => a + r.w * r.d, 0) }));
+  const gast = S.objects.filter(o => KINDS[o.k].rooms).map(o => ({ name: o.name, a: S.rooms.filter(r => r.b === o.id).reduce((a, r) => a + roomArea(r), 0) }));
   return { rows, total: rows.reduce((a, q) => a + q.a, 0), gast };
 }
 
@@ -127,18 +135,19 @@ function roomLoads() {
   const h = H(), E = S.energy, out = {}, fl = FL(), lowest = fl.find(f => f >= 0) ?? 0, top = fl[fl.length - 1];
   for (const r of HR()) {
     if (!fl.includes(r.f) || !heatedRoom(r)) continue;
+    if (r.poly && isFree()) { out[r.id] = freeRoomLoad(r, top, lowest); continue; }
     const ext = [], hh = fH(r.f) - SL, opsIn = (side, a, b) => openings(side, r.f).filter(o => (o.a + o.b) / 2 > a && (o.a + o.b) / 2 < b).reduce((s2, o) => s2 + (o.b - o.a) * (o.y1 - o.y0), 0);
     const outside = (x, z) => !inHouse(x, z, r.f), inW = r.x < -.01 || r.z < -.01 || r.x + r.w > h.w + .01 || r.z + r.d > h.d + .01;
     if (outside(r.x + r.w / 2, r.z - .3)) ext.push({ side: 'front', len: r.w, h: hh, win: inW ? r.w * .3 : opsIn('front', r.x, r.x + r.w) });
     if (outside(r.x + r.w / 2, r.z + r.d + .3)) ext.push({ side: 'back', len: r.w, h: hh, win: inW ? r.w * .3 : opsIn('back', r.x, r.x + r.w) });
     if (outside(r.x - .3, r.z + r.d / 2)) ext.push({ side: 'left', len: r.d, h: hh, win: inW ? r.d * .3 : opsIn('left', r.z, r.z + r.d) });
     if (outside(r.x + r.w + .3, r.z + r.d / 2)) ext.push({ side: 'right', len: r.d, h: hh, win: inW ? r.d * .3 : opsIn('right', r.z, r.z + r.d) });
-    out[r.id] = { ...roomLoad({ type: r.type, area: r.w * r.d, height: hh, ext, top: r.f === top, bottom: r.f === lowest && !(h.cellar && fl.includes(-1) && false), std: E.std, te: E.te }), ext };
+    out[r.id] = { ...roomLoad({ type: r.type, area: roomArea(r), height: hh, ext, top: r.f === top, bottom: r.f === lowest && !(h.cellar && fl.includes(-1) && false), std: E.std, te: E.te }), ext };
   }
   for (const r of S.rooms.filter(q => q.b && heatedRoom(q))) {
     const o = S.objects.find(q => q.id === r.b); if (!o) continue; const ext = [];
     if (r.z < .05) ext.push({ len: r.w, h: o.h, win: 1.5 }); if (r.z + r.d > o.d - .05) ext.push({ len: r.w, h: o.h, win: 1.5 }); if (r.x < .05) ext.push({ len: r.d, h: o.h, win: 0 }); if (r.x + r.w > o.w - .05) ext.push({ len: r.d, h: o.h, win: 0 });
-    out[r.id] = { ...roomLoad({ type: r.type, area: r.w * r.d, height: o.h, ext, top: true, bottom: true, std: E.std, te: E.te }), ext };
+    out[r.id] = { ...roomLoad({ type: r.type, area: roomArea(r), height: o.h, ext, top: true, bottom: true, std: E.std, te: E.te }), ext };
   }
   return out;
 }

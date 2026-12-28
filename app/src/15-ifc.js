@@ -51,11 +51,24 @@ function buildIfc() {
   for (const f of FL()) {
     const stPl = F.place(bPl, 0, 0, fy(f)), st = F.el('IFCBUILDINGSTOREY', fname(f), stPl, null, `$,.ELEMENT.,${real(fy(f))}`); storeys.push(st);
     const hw = fH(f) - SL, opsOf = side => openings(side, f).map(o => ({ u: (o.a + o.b) / 2, w: o.b - o.a, h: o.y1 - o.y0, sill: o.y0, door: !!o.door || o.k === 'terrasse', name: o.k ? OPKINDS[o.k].n : o.door ? 'Haustür' : 'Fenster' }));
+    const rs = HR().filter(r => r.f === f);
+    if (isFree()) {
+      for (const w of wallsOf(f)) { const P = wallPath(w), ops = wallOps(w), ext = w.k === 'aussen', nm = WALLK[w.k].n; let acc = 0;
+        const inner = P.length === 2 ? innerDoors(w) : [];
+        for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], L = V2.dist(a, b);
+          const os = [...ops, ...inner].filter(o => o.pos - acc >= o.w / 2 - .01 && o.pos - acc <= L - o.w / 2 + .01).map(o => ({ u: o.pos - acc, w: o.w, h: o.h, sill: o.sill, door: !!OPKINDS[o.k]?.door || o.k === 'terrasse' || o.inner, name: o.inner ? 'Innentür' : OPKINDS[o.k]?.n || 'Fenster' }));
+          wall(st, stPl, nm, a[0], a[1], b[0], b[1], w.t, hw, os, ext); acc += L; } }
+      const fpA = footprint(f), fpB = footprint(f, .1);
+      if (fpA) F.el('IFCSLAB', 'Decke über ' + fname(f), F.place(stPl), F.shape([F.polySolid(fpA, SL, [0, 0, fH(f) - SL])]), '$,.FLOOR.', st);
+      if (f === FL()[0] && fpB) F.el('IFCSLAB', 'Bodenplatte', F.place(stPl), F.shape([F.polySolid(fpB, .25, [0, 0, -.25])]), '$,.BASESLAB.', st);
+      const spaces = rs.map(r => { const poly = r.poly || [[r.x, r.z], [r.x + r.w, r.z], [r.x + r.w, r.z + r.d], [r.x, r.z + r.d]], sp2 = F.el('IFCSPACE', r.name, F.place(stPl), F.shape([F.polySolid(poly, hw)]), `${ifcStr(TYPES[r.type][0])},.ELEMENT.,.INTERNAL.,$`); F.pset([sp2], 'Pset_SpaceCommon', { Raumtyp: TYPES[r.type][0], NetFloorArea: Math.round(roomArea(r) * 100) / 100 }); return sp2; });
+      F.agg(st, spaces); putItems(st, stPl, S.items.filter(i => !i.b && i.f === f), fH(f)); continue;
+    }
     wall(st, stPl, 'Außenwand vorn', 0, T / 2, h.w, T / 2, T, hw, opsOf('front'), 1);
     wall(st, stPl, 'Außenwand hinten', 0, h.d - T / 2, h.w, h.d - T / 2, T, hw, opsOf('back'), 1);
     wall(st, stPl, 'Außenwand links', T / 2, 0, T / 2, h.d, T, hw, opsOf('left'), 1);
     wall(st, stPl, 'Außenwand rechts', h.w - T / 2, 0, h.w - T / 2, h.d, T, hw, opsOf('right'), 1);
-    const rs = HR().filter(r => r.f === f), doors = S.items.filter(i => i.k === 'innentuer' && !i.b && i.f === f);
+    const doors = S.items.filter(i => i.k === 'innentuer' && !i.b && i.f === f);
     for (const s2 of innerWalls(rs, h.w, h.d)) {
       const ops = doors.filter(d => (Math.abs(d.rot) % 180 < 1) === !!s2.hor && Math.abs((s2.hor ? d.z : d.x) - s2.c) < .15 && (s2.hor ? d.x : d.z) > s2.a && (s2.hor ? d.x : d.z) < s2.b).map(d => ({ u: (s2.hor ? d.x : d.z) - s2.a, w: d.w, h: 2.01, sill: 0, door: 1, name: d.name }));
       if (s2.hor) wall(st, stPl, 'Innenwand', s2.a, s2.c, s2.b, s2.c, TI, hw, ops, 0); else wall(st, stPl, 'Innenwand', s2.c, s2.a, s2.c, s2.b, TI, hw, ops, 0);
@@ -63,7 +76,7 @@ function buildIfc() {
     const slab = F.el('IFCSLAB', 'Decke über ' + fname(f), F.place(stPl), F.shape([F.boxSolid(h.w, h.d, SL, h.w / 2, h.d / 2, fH(f) - SL)]), '$,.FLOOR.', st);
     void slab;
     if (f === FL()[0]) F.el('IFCSLAB', 'Bodenplatte', F.place(stPl), F.shape([F.boxSolid(h.w + .2, h.d + .2, .25, h.w / 2, h.d / 2, -.25)]), '$,.BASESLAB.', st);
-    const spaces = rs.map(r => { const sp2 = F.el('IFCSPACE', r.name, F.place(stPl, r.x, r.z, 0), F.shape([F.boxSolid(r.w, r.d, hw, r.w / 2, r.d / 2)]), `${ifcStr(TYPES[r.type][0])},.ELEMENT.,.INTERNAL.,$`); F.pset([sp2], 'Pset_SpaceCommon', { Raumtyp: TYPES[r.type][0], NetFloorArea: Math.round(r.w * r.d * 100) / 100 }); return sp2; });
+    const spaces = rs.map(r => { const sp2 = F.el('IFCSPACE', r.name, F.place(stPl, r.x, r.z, 0), F.shape([F.boxSolid(r.w, r.d, hw, r.w / 2, r.d / 2)]), `${ifcStr(TYPES[r.type][0])},.ELEMENT.,.INTERNAL.,$`); F.pset([sp2], 'Pset_SpaceCommon', { Raumtyp: TYPES[r.type][0], NetFloorArea: Math.round(roomArea(r) * 100) / 100 }); return sp2; });
     F.agg(st, spaces);
     putItems(st, stPl, S.items.filter(i => !i.b && i.f === f), fH(f));
   }
@@ -75,7 +88,10 @@ function buildIfc() {
   F.agg(bld, storeys);
   // Dach
   const top = storeys[storeys.length - 1], topPl = F.place(bPl, 0, 0, hTop()), p = houseRoof(), t = Math.tan(p.pitch * RAD);
-  if (p.roof === 'flach') F.el('IFCROOF', 'Flachdach', topPl, F.shape([F.boxSolid(h.w, h.d, .3, h.w / 2, h.d / 2)]), '$,.FLAT_ROOF.', top);
+  if (p.field) { const R = fieldRoof(), g = roofMesh(R.eaves, R.f, 0), a = g.attributes.position.array, pts = [], idx = new Map(), tris = [];
+    for (let i = 0; i < a.length; i += 9) { const tri = [0, 1, 2].map(j => { const x = a[i + j * 3], y = a[i + j * 3 + 1], z = a[i + j * 3 + 2], k = `${x.toFixed(4)},${z.toFixed(4)}`; if (!idx.has(k)) { idx.set(k, pts.length); pts.push([x, z, y]); } return idx.get(k); }); if (new Set(tri).size === 3) tris.push(tri); }
+    F.el('IFCROOF', ROOFS.find(q => q[0] === p.roof)?.[1] || 'Dach', topPl, F.shape([F.triSet(pts, tris)], 'Tessellation'), `$,${{ walm: '.HIP_ROOF.', zelt: '.PAVILION_ROOF.', mansard: '.MANSARD_ROOF.', sattel: '.GABLE_ROOF.', pult: '.SHED_ROOF.', flach: '.FLAT_ROOF.' }[p.roof] || '.NOTDEFINED.'}`, top); }
+  else if (p.roof === 'flach') F.el('IFCROOF', 'Flachdach', topPl, F.shape([F.boxSolid(h.w, h.d, .3, h.w / 2, h.d / 2)]), '$,.FLAT_ROOF.', top);
   else { const Sp = p.ridge === 'x' ? h.d : h.w, L = p.ridge === 'x' ? h.w : h.d, prof = p.roof === 'sattel' ? [[0, 0], [Sp, 0], [Sp / 2, Sp / 2 * t]] : [[0, 0], [Sp, 0], [Sp, Sp * t]];
     const solid = p.ridge === 'x' ? F.polySolid(prof, L, [0, 0, 0], [1, 0, 0], [0, 1, 0]) : F.polySolid(prof, L, [0, h.d, 0], [0, -1, 0], [1, 0, 0]);
     F.el('IFCROOF', p.roof === 'sattel' ? 'Satteldach' : 'Pultdach', topPl, F.shape([solid]), `$,${p.roof === 'sattel' ? '.GABLE_ROOF.' : '.SHED_ROOF.'}`, top); }

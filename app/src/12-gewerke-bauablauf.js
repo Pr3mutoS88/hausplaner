@@ -8,7 +8,8 @@ const TRADES = {
   dach: { n: 'Dachdecker / Zimmerer', med: ['regen'], it: () => false, cost: (k, g) => g === 'Photovoltaik' },
   tiefbau: { n: 'Tiefbau / Erdarbeiten', med: ['strom', 'telekom', 'wasser', 'gas', 'abwasser', 'regen'], scopes: ['main', 'ext', 'site'], it: () => false, cost: (k, g) => ['Erdarbeiten', 'Hausanschlüsse', 'Entwässerung'].includes(g) || k === 'sonde' },
   galabau: { n: 'Garten- und Landschaftsbau', med: [], it: () => false, cost: (k, g) => g === 'Außenanlagen' || g === 'Zäune' },
-  innenausbau: { n: 'Innenausbau / Tischler', med: [], it: k => LIB[k].g === 'moebel' || k === 'innentuer' || !!LIB[k].stair, cost: (k, g) => false }
+  innenausbau: { n: 'Innenausbau / Tischler', med: [], it: k => LIB[k].g === 'moebel' || k === 'innentuer' || !!LIB[k].stair, cost: (k, g) => k === 'einrichtung' },
+  maler: { n: 'Maler / Bodenleger / Einrichtung', med: [], it: k => ['moebel', 'deko', 'licht'].includes(LIB[k].g), cost: (k, g) => g === 'Einrichtung' }
 };
 const TR = () => TRADES[ui.trade] || TRADES.alle;
 const tradeOn = () => ui.trade && ui.trade !== 'alle';
@@ -70,9 +71,9 @@ function metricsOf(p) {
   const keep = S, keepM = model;
   try {
     S = migrate(JSON.parse(JSON.stringify(p))); S.assets = keep.assets; S.variants = [];
-    const m = compute(); model = m; const q = quantities(S), cs = costs(S, costMeasures()), pv = S.pv.on ? pvNow() : null;
+    const m = compute(); model = m; const q = quants(), cs = costs(S, costMeasures()), pv = S.pv.on ? pvNow() : null;
     let len = 0; for (const rt of m.rts) if (rt.scope !== 'main' && !rt.fbh) for (let i = 1; i < rt.pts.length; i++) len += Math.hypot(rt.pts[i][0] - rt.pts[i - 1][0], rt.pts[i][1] - rt.pts[i - 1][1], rt.pts[i][2] - rt.pts[i - 1][2]);
-    const wfl = HR().filter(r => r.f >= 0 && FL().includes(r.f)).reduce((a, r) => a + r.w * r.d, 0) + S.rooms.filter(r => r.b).reduce((a, r) => a + r.w * r.d, 0);
+    const wfl = HR().filter(r => r.f >= 0 && FL().includes(r.f)).reduce((a, r) => a + roomArea(r), 0) + S.rooms.filter(r => r.b).reduce((a, r) => a + roomArea(r), 0);
     return { wfl, rooms: S.rooms.length, len, grz: q.grz, sealed: q.sealed, total: cs.total, warn: m.checks.filter(c => c[0] === 'warn').length + allItemChecks().filter(c => c[0] === 'warn').length, pv: pv ? pv.kwh : 0, heat: C().heat === 'wp' ? 'Wärmepumpe' : 'Gas' };
   } finally { S = keep; model = keepM; }
 }

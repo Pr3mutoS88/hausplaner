@@ -172,7 +172,8 @@ ipcMain.on('autosave:flush', (e, content) => {
 // Update-Hinweis: fragt nur die öffentliche Release-Liste auf GitHub ab, in einer eigenen Sitzung ohne Cookies; abschaltbar
 const settingsFile = () => path.join(app.getPath('userData'), 'settings.json');
 async function readSettings() { try { return JSON.parse(await fs.readFile(settingsFile(), 'utf8')) || {}; } catch { return {}; } }
-const verCmp = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return 0; };
+// Versionen vergleichen; eine Vorabversion (2.0.0-beta.1) liegt vor der fertigen Version (2.0.0)
+const verCmp = (a, b) => { const [ma, pa] = String(a).split('-'), [mb, pb] = String(b).split('-'), x = ma.split('.').map(Number), y = mb.split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); } return pa === pb ? 0 : !pa ? 1 : !pb ? -1 : pa.localeCompare(pb, 'en', { numeric: true }); };
 ipcMain.handle('update:check', async (_e, manual) => {
   const st = await readSettings(); if (!manual && st.updateCheck === false) return { off: true };
   const ses = session.fromPartition('updatecheck', { cache: false });
