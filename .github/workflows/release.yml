@@ -6,6 +6,11 @@ on:
   push:
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      prerelease:
+        description: 'Vorabversion (nicht als neueste markieren)'
+        type: boolean
+        default: false
 permissions:
   contents: write
 concurrency:
@@ -108,9 +113,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           FILES=$(ls out/* | tr '\n' ' ')
+          if [ "${{ inputs.prerelease }}" = "true" ] || echo "$VERSION" | grep -q -- '-'; then FLAG="--prerelease --latest=false"; else FLAG="--latest"; fi
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" $FILES --clobber
-            gh release edit "$TAG" --title "Hausplaner 3D ${VERSION}" --notes-file notes.md --latest
+            gh release edit "$TAG" --title "Hausplaner 3D ${VERSION}" --notes-file notes.md $FLAG
           else
-            gh release create "$TAG" $FILES --target "$GITHUB_SHA" --title "Hausplaner 3D ${VERSION}" --notes-file notes.md --latest
+            gh release create "$TAG" $FILES --target "$GITHUB_SHA" --title "Hausplaner 3D ${VERSION}" --notes-file notes.md $FLAG
           fi

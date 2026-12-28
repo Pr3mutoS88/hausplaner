@@ -17,6 +17,9 @@ const TOOLHINT = {
   calib: 'Zwei Punkte mit bekanntem Abstand anklicken, z. B. Enden einer Maßkette',
   opening: 'Auf eine Außenwand klicken: Fenster oder Tür setzen · vorhandene ziehen: verschieben · Entf: löschen',
   place: 'In den Grundriss klicken, um das Element zu setzen · Esc: fertig · Steckdosen und Schalter rasten an der Wand ein',
+  wall: 'Punkte anklicken: Wandzug · Enden rasten ein, Winkel in 15°-Schritten · L: Länge eingeben · Doppelklick oder Enter: fertig · Klick auf ersten Punkt: geschlossen · Esc: abbrechen',
+  arc: 'Drei Klicks: Anfang, Ende, dann einen Punkt auf dem Bogen',
+  roomfind: 'In eine von Wänden umschlossene Fläche klicken: Raum anlegen',
   asbuilt: 'Verlauf der verlegten Leitung anklicken · Doppelklick oder Enter: fertig · danach Tiefe und Datum eintragen'
 };
 function setMode(m, keepCam) {
@@ -83,9 +86,12 @@ function drawFx() {
   calib.forEach(p => { const m = new THREE.Mesh(sphG, new THREE.MeshBasicMaterial({ color: '#ff5a1f' })); m.position.set(p.x, y, p.z); m.scale.setScalar(.12 * Math.max(1, (ocam.right - ocam.left) / 20)); fx.add(m); });
   if (calib.length === 2) fx.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(calib.map(p => new THREE.Vector3(p.x, y, p.z))), new THREE.LineBasicMaterial({ color: '#ff5a1f' })));
   if (draft) {
-    const pts = [...draft.pts, ...(hover ? [hover] : [])];
-    if (pts.length > 1) fx.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(p[0], .25, p[1]))), new THREE.LineBasicMaterial({ color: '#ff5a1f', depthTest: false })));
-    draft.pts.forEach((p, i) => { const m = new THREE.Mesh(sphG, new THREE.MeshBasicMaterial({ color: i ? '#ff5a1f' : '#ffffff' })); m.position.set(p[0], .25, p[1]); m.scale.setScalar(.18); fx.add(m); });
+    const wd = draft.kind === 'wall' || draft.kind === 'arc', dy = wd ? y + .3 : .25;
+    let pts = [...draft.pts, ...(hover ? [hover] : [])];
+    if (draft.kind === 'arc' && pts.length === 3) pts = wallPath({ a: pts[0], b: pts[1], m: pts[2] });
+    if (pts.length > 1) fx.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.map(p => new THREE.Vector3(p[0], dy, p[1]))), new THREE.LineBasicMaterial({ color: '#ff5a1f', depthTest: false })));
+    draft.pts.forEach((p, i) => { const m = new THREE.Mesh(sphG, new THREE.MeshBasicMaterial({ color: i ? '#ff5a1f' : '#ffffff', depthTest: false })); m.position.set(p[0], dy, p[1]); m.scale.setScalar(.18); fx.add(m); });
+    if (draft.kind === 'wall' && hover && draft.pts.length) { const p = draft.pts.at(-1); $('#hint').textContent = `Länge ${fmt(Math.hypot(hover[0] - p[0], hover[1] - p[1]))} m · Richtung ${Math.round(((Math.atan2(hover[1] - p[1], hover[0] - p[0]) * 180 / Math.PI) + 360) % 360)}° · L: Maß eingeben · Doppelklick oder Enter: fertig · Shift: ohne Winkelraster`; }
   }
 }
 // Bearbeitungsraum im Grundriss: Haupthaus (Geschoss ui.f) oder ein Nebengebäude mit Räumen
@@ -186,6 +192,7 @@ function itemHit(sp, lx, lz) {
   return best?.it || null;
 }
 function opHit(lx, lz) {
+  if (isFree()) return curBld() ? null : freeOpHit(lx, lz);
   if (!S.ops || curBld()) return null; const ns = nearSide(lx, lz); if (ns.d > .6) return null;
   return S.ops.find(o => o.f === ui.f && o.side === ns.side && ns.pos >= o.pos - o.w / 2 - .1 && ns.pos <= o.pos + o.w / 2 + .1) || null;
 }
@@ -226,6 +233,23 @@ renderer.domElement.addEventListener('pointerdown', e => {
     const sp = space(), [l0, m0] = sp.toL(g.x, g.z), it = newItem(ui.placeK, sp.f, sp.b, clamp(Math.round(l0 * 20) / 20, sp.x0 ?? 0, sp.x1 ?? sp.w), clamp(Math.round(m0 * 20) / 20, sp.z0 ?? 0, sp.z1 ?? sp.d));
     snapItem(it, sp.rooms()); push(); S.items.push(it); ui.selItem = it.id; commit(); return;
   }
+  else if (!ui.site && !curBld() && isFree() && (tool === 'wall' || tool === 'arc')) {
+    const prev = draft?.pts.at(-1), p = snapWallPt(g.x - h.x, g.z - h.z, tool === 'wall' && prev ? [prev[0] - h.x, prev[1] - h.z] : null, e.shiftKey), pw = [p[0] + h.x, p[1] + h.z];
+    if (!draft) draft = { pts: [], kind: tool };
+    if (tool === 'arc') { if (e.detail >= 2) return; draft.pts.push(pw); if (draft.pts.length === 3) finishArc(); else drawFx(); return; }
+    if (draft.pts.length > 2 && (V2.dist(pw, draft.pts[0]) < .3 || V2.dist([g.x, g.z], draft.pts[0]) < .4)) return finishWalls(true);
+    if (e.detail >= 2 && draft.pts.length >= 2) return finishWalls(false);
+    draft.pts.push(pw); drawFx(); return;
+  }
+  else if (!ui.site && !curBld() && isFree() && tool === 'roomfind') { addRoomAt(g.x - h.x, g.z - h.z); return; }
+  else if (!ui.site && !curBld() && isFree() && tool === 'opening') {
+    const lx = g.x - h.x, lz = g.z - h.z, hit = freeOpHit(lx, lz);
+    if (hit) { push(); ui.selOp = hit.id; ui.selItem = null; ui.selWall = null; drag = { op: hit, g }; renderAus(); build(); renderer.domElement.setPointerCapture(e.pointerId); return; }
+    const wh = wallHit(lx, lz); if (!wh) return toast('Bitte auf eine Wand klicken.'); if (wh.w.m) return toast('Fenster in Bogenwänden folgen in einer späteren Vorabversion – bitte eine gerade Wand wählen.');
+    const K = ui.opK || 'fenster', D = OPKINDS[K], L = pathLen(wallPath(wh.w)); if (L < D.w + .3) return toast('Die Wand ist zu kurz für dieses Element.');
+    push(); S.ops ||= []; const o = { id: uid('w'), f: ui.f, side: null, wall: wh.w.id, k: K, w: D.w, h: D.h, sill: D.sill, pos: clamp(Math.round(wh.s * 20) / 20, D.w / 2 + .1, L - D.w / 2 - .1) };
+    S.ops.push(o); ui.selOp = o.id; ui.selItem = null; commit(); return;
+  }
   else if (!ui.site && tool === 'opening' && !curBld()) {
     const h = H(), lx = g.x - h.x, lz = g.z - h.z, hit = opHit(lx, lz);
     if (hit) { push(); ui.selOp = hit.id; ui.selItem = null; drag = { op: hit, pos0: hit.pos, g }; renderAus(); build(); renderer.domElement.setPointerCapture(e.pointerId); return; }
@@ -259,6 +283,13 @@ renderer.domElement.addEventListener('pointerdown', e => {
     if (ih) { push(); if (ui.selItem !== ih.id) { ui.selItem = ih.id; ui.selOp = null; renderAus(); } drag = { item: ih, lx, lz, o: { x: ih.x, z: ih.z }, sp }; build(); renderer.domElement.setPointerCapture(e.pointerId); return; }
     const oh = !sp.b && opHit(g.x - H().x, g.z - H().z);
     if (oh) { push(); ui.selOp = oh.id; ui.selItem = null; drag = { op: oh, pos0: oh.pos, g }; renderAus(); build(); renderer.domElement.setPointerCapture(e.pointerId); return; }
+    if (isFree() && !sp.b) {
+      const wh = wallHit(lx, lz);
+      if (wh) { const w = wh.w, P = [lx, lz], end = V2.dist(w.a, P) < .35 ? 'a' : V2.dist(w.b, P) < .35 ? 'b' : w.m && V2.dist(w.m, P) < .35 ? 'm' : null;
+        push(); ui.selWall = w.id; ui.sel = null; ui.selItem = ui.selOp = null; drag = { wall: w, end, lx, lz, o: JSON.parse(JSON.stringify(wallsOf(w.f))) }; renderRooms(); renderAus(); build(); renderer.domElement.setPointerCapture(e.pointerId); return; }
+      if (ui.selWall) ui.selWall = null;
+      const r = rs.find(q => roomHas(q, lx, lz)); ui.sel = r?.id || null; if (ui.selItem || ui.selOp) { ui.selItem = null; ui.selOp = null; renderAus(); } renderRooms(); renderPhotos(); build(); return;
+    }
     if (ui.selItem || ui.selOp) { ui.selItem = null; ui.selOp = null; renderAus(); }
     for (const r of rs) { const nx = Math.abs(lx - (r.x + r.w)) < .3 && lz > r.z && lz < r.z + r.d, nz = Math.abs(lz - (r.z + r.d)) < .3 && lx > r.x && lx < r.x + r.w; if (nx || nz) { hit = r; mode = nx && nz ? 'rxz' : nx ? 'rx' : 'rz'; break; } }
     if (!hit) hit = rs.find(r => lx >= r.x && lx <= r.x + r.w && lz >= r.z && lz <= r.z + r.d);
@@ -269,16 +300,18 @@ renderer.domElement.addEventListener('pointerdown', e => {
 });
 renderer.domElement.addEventListener('pointermove', e => {
   if (!drag) {
-    if (draft && ui.mode === 'grundriss') { const g = groundAt(e); if (g) { hover = snapPt(g); drawFx(); } }
+    if (draft && ui.mode === 'grundriss') { const g = groundAt(e); if (g) { const h = H(), pv = draft.pts.at(-1); if (draft.kind === 'wall' || draft.kind === 'arc') { const p = snapWallPt(g.x - h.x, g.z - h.z, draft.kind === 'wall' && pv ? [pv[0] - h.x, pv[1] - h.z] : null, e.shiftKey); hover = [p[0] + h.x, p[1] + h.z]; } else hover = snapPt(g); drawFx(); } }
     return;
   }
   if (drag.walk) { walk.yaw = drag.yaw - (e.clientX - drag.x) * .005; walk.pitch = clamp(drag.pitch - (e.clientY - drag.y) * .005, -1.2, 1.2); return; }
   const g = groundAt(e); if (!g) return; const h = H(); drag.moved = true;
-  if (drag.under) { drag.under.x = drag.o.x + g.x - drag.g.x; drag.under.z = drag.o.z + g.z - drag.g.z; }
+  if (drag.wall) dragWall(drag, g.x - h.x, g.z - h.z, e.shiftKey);
+  else if (drag.under) { drag.under.x = drag.o.x + g.x - drag.g.x; drag.under.z = drag.o.z + g.z - drag.g.z; }
   else if (drag.item) {
     const it = drag.item, [lx, lz] = drag.sp.toL(g.x, g.z), st = LIB[it.k].g === 'moebel' || it.k === 'treppe' ? .05 : .05;
     it.x = Math.round((drag.o.x + lx - drag.lx) / st) * st; it.z = Math.round((drag.o.z + lz - drag.lz) / st) * st; snapItem(it, drag.sp.rooms());
   }
+  else if (drag.op && drag.op.wall) { const o = drag.op, w = S.walls.find(q => q.id === o.wall); if (w) { const L = pathLen(wallPath(w)); o.pos = clamp(Math.round(wallDist(w, g.x - h.x, g.z - h.z).s * 20) / 20, o.w / 2 + .1, L - o.w / 2 - .1); } }
   else if (drag.op) { const o = drag.op, along = o.side === 'front' || o.side === 'back' ? g.x - drag.g.x : g.z - drag.g.z; o.pos = clamp(Math.round((drag.pos0 + along) * 20) / 20, o.w / 2 + .15, sideLen(o.side) - o.w / 2 - .15); }
   else if (drag.house && drag.draw) { const x0 = snap(Math.min(drag.g.x, g.x)), z0 = snap(Math.min(drag.g.z, g.z)); h.x = Math.max(0, x0); h.z = Math.max(0, z0); h.w = Math.max(4, snap(Math.abs(g.x - drag.g.x))); h.d = Math.max(4, snap(Math.abs(g.z - drag.g.z))); ui.s = null; }
   else if (drag.house) { h.x = snap(drag.o.x + g.x - drag.g.x); h.z = snap(drag.o.z + g.z - drag.g.z); ui.s = null; }
@@ -315,7 +348,8 @@ renderer.domElement.addEventListener('pointerup', async e => {
       if (a) { r.name = a.n || r.name; r.type = a.t; } else { S.rooms = S.rooms.filter(q => q !== r); }
       commit();
     }
-  } else if (d && (d.item || d.op)) { if (d.moved) commit(); else { hist.pop(); renderAus(); build(); } }
+  } else if (d && d.wall) { if (d.moved) { normalizeFree(); commit(); } else { hist.pop(); renderRooms(); build(); } }
+  else if (d && (d.item || d.op)) { if (d.moved) commit(); else { hist.pop(); renderAus(); build(); } }
   else if (d && !d.walk) { if (d.moved) commit(); else { hist.pop(); renderRooms(); renderPhotos(); build(); } }
   if (down && !d && (ui.mode === 'innen' || ui.mode === 'aussen') && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) {
     const hit = pickAt(e);
@@ -338,12 +372,16 @@ addEventListener('keydown', e => {
     if (e.key === 'i') { e.preventDefault(); $('#fileIn').click(); return; }
     if (e.key === 'e') { e.preventDefault(); exportMenu(); return; }
   }
-  if (e.key === 'Escape' && (calib.length || draft)) { calib = []; draft = null; hover = null; drawFx(); }
-  if (e.key === 'Escape' && (ui.tool === 'place' || ui.tool === 'opening')) { ui.tool = 'select'; renderTools(); }
+  const hadD = !!(calib.length || draft);
+  if (e.key === 'Escape' && hadD) { calib = []; draft = null; hover = null; drawFx(); }
+  if (e.key === 'Escape' && !hadD && ['place', 'opening', 'wall', 'arc', 'roomfind'].includes(ui.tool)) { ui.tool = 'select'; renderTools(); }
   const si = S.items.find(i => i.id === ui.selItem), sop = S.ops?.find(o => o.id === ui.selOp);
   if ((e.key === 'Delete' || e.key === 'Backspace') && (si || sop)) { e.preventDefault(); push(); if (si) S.items = S.items.filter(i => i !== si); else S.ops = S.ops.filter(o => o !== sop); ui.selItem = ui.selOp = null; commit(); return; }
   if (e.code === 'KeyR' && si && ui.mode !== 'begehen' && !mod) { push(); si.rot = ((si.rot + (e.shiftKey ? -90 : 90)) + 540) % 360 - 180; commit(); return; }
-  if (e.key === 'Enter' && draft) { e.preventDefault(); setTimeout(() => finishFence(false), 0); return; }
+  if (e.key === 'Enter' && draft) { e.preventDefault(); setTimeout(() => draft?.kind === 'wall' ? finishWalls(false) : finishFence(false), 0); return; }
+  if (e.code === 'KeyL' && draft?.kind === 'wall' && draft.pts.length && !mod) { e.preventDefault(); wallByLength(); return; }
+  const sw = S.walls.find(w => w.id === ui.selWall);
+  if ((e.key === 'Delete' || e.key === 'Backspace') && sw && !si && !sop) { e.preventDefault(); push(); S.walls = S.walls.filter(q => q !== sw); S.ops = (S.ops || []).filter(o => o.wall !== sw.id); ui.selWall = null; normalizeFree(); commit(); return; }
   const so = S.objects.find(o => o.id === ui.selObj), sf = S.fences.find(f => f.id === ui.selObj);
   if ((e.key === 'Delete' || e.key === 'Backspace') && (so || sf)) { e.preventDefault(); removeSel(); return; }
   if (e.code === 'KeyR' && so && ui.mode !== 'begehen' && !mod) { push(); so.rot = ((so.rot + (e.shiftKey ? -15 : 15)) + 540) % 360 - 180; commit(); return; }

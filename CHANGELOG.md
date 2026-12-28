@@ -1,5 +1,20 @@
 # Änderungen
 
+## 2.0.0-beta.1 – 2026-12-28 (Vorabversion)
+
+Erste Etappe von Version 2.0: freie Grundrisse.
+
+- Freier Grundriss: Wände als einzelne Linien und Bögen je Geschoss, mit Wandart (Außen-, Innen-, Trockenbau-, Brandwand) und Dicke
+- Werkzeuge „Wand zeichnen“ (Enden rasten ein, Winkel in 15°-Schritten, Länge per Taste L eingeben) und „Bogenwand“ (drei Klicks)
+- „Raum erkennen“: ein Klick in eine von Wänden umschlossene Fläche legt den Raum als Vieleck an; Räume folgen beim Verschieben der Wände
+- Wände und Wandenden ziehen, angeschlossene Wände wandern mit; Wandkarte mit Art, Dicke, Länge, „auf alle Geschosse kopieren“ und Löschen
+- Fenster und Türen an geraden freien Wänden setzen und verschieben
+- Bestehende Projekte lassen sich mit einem Klick umwandeln: Rechteckhaus, Flügel, Innenwände, Fenster und Türen werden zu Wänden
+- Grundfläche, Decken und Bodenplatte als Vieleck; Grundriss-Pläne und DXF zeichnen freie Wände und Räume
+- Update-Hinweis erkennt Vorabversionen richtig
+
+Noch offen in den nächsten Vorabversionen: Fenster in Bogenwänden, Walm-, Zelt-, Mansard- und Pultdach über freien Grundrissen (bis dahin Flachdach, bei rechteckiger Grundfläche das bisherige Dach), Grundstück als Vieleck, Leitungen, Heizlast, Schnitte und IFC an freien Wänden.
+
 ## 1.3.1 – 2026-12-28
 
 - Öl-Brennwertkessel als Wärmeerzeuger: Heizöltank im Keller (bzw. Erdtank ohne Keller) mit Größe aus dem Jahresbedarf, Füll-, Entlüftungs- und Saugleitung, Schornstein, Kosten und Energiebilanz

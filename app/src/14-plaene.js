@@ -97,6 +97,7 @@ function floorPrims(f, o) {
     return out;
   }
   const h = H(), x0 = h.x, z0 = h.z;
+  if (isFree()) freePrims(f, x0, z0, pl, tx); else {
   pl('WAENDE', rectP(x0, z0, h.w, h.d), 1); pl('WAENDE', rectP(x0 + T, z0 + T, h.w - 2 * T, h.d - 2 * T), 1);
   ['front', 'back', 'left', 'right'].forEach(side => openings(side, f).forEach(op => {
     const L = op.door ? 'TUER' : 'FENSTER';
@@ -115,6 +116,7 @@ function floorPrims(f, o) {
     const cx = x0 + q.x + q.w / 2, cz = z0 + q.z + q.d / 2;
     tx('RAUMTEXT', cx, cz + .15, q.name, .35); tx('RAUMTEXT', cx, cz - .4, `${fmt(q.w * q.d, 1)} m² · ${TYPES[q.type][0]}`, .26); tx('BEMASSUNG', cx, cz - .8, `${fmt(q.w)} × ${fmt(q.d)}`, .2);
   });
+  }
   const ylo = fy(f) - .45, yhi = fy(f) + fH(f) + .05;
   for (const rt of model.rts) if (rt.scope === 'int') {
     for (let i = 1; i < rt.pts.length; i++) { const a = rt.pts[i - 1], b = rt.pts[i]; if (a[1] < ylo || a[1] > yhi || b[1] < ylo || b[1] > yhi) continue; if (Math.hypot(a[0] - b[0], a[2] - b[2]) < .01) continue; pl(medLayer(rt.m), [[a[0], a[2]], [b[0], b[2]]]); }

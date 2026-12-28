@@ -17,9 +17,10 @@ function renderTools() {
   const el = $('#tools');
   if (ui.mode !== 'grundriss') { el.innerHTML = ''; setHint(); return; }
   const T2 = ui.site ? [['select', 'Auswählen / verschieben'], ['fence', 'Zaun zeichnen'], ['gate', 'Tor setzen'], ['asbuilt', 'Leitung einmessen'], ['draw', 'Hausumriss zeichnen'], ['move', 'Unterlage verschieben'], ['calib', 'Maßstab (2 Punkte)']]
-    : [['select', 'Auswählen'], ['draw', 'Raum zeichnen'], ['elsym', ui.elSym === false ? 'Elektro einblenden' : 'Elektro ausblenden'], ...(curBld() ? [] : [['opening', 'Fenster / Außentür']]), ...(ui.tool === 'place' && LIB[ui.placeK] ? [['place', LIB[ui.placeK].n + ' setzen']] : []), ['move', 'Unterlage verschieben'], ['calib', 'Maßstab (2 Punkte)']];
+    : [['select', 'Auswählen'], ...(isFree() && !curBld() ? [['wall', 'Wand zeichnen'], ['arc', 'Bogenwand'], ['roomfind', 'Raum erkennen']] : [['draw', 'Raum zeichnen']]), ['elsym', ui.elSym === false ? 'Elektro einblenden' : 'Elektro ausblenden'], ...(curBld() ? [] : [['opening', isFree() ? 'Fenster / Tür' : 'Fenster / Außentür']]), ...(ui.tool === 'place' && LIB[ui.placeK] ? [['place', LIB[ui.placeK].n + ' setzen']] : []), ['move', 'Unterlage verschieben'], ['calib', 'Maßstab (2 Punkte)']];
   if (!T2.some(t => t[0] === ui.tool)) ui.tool = 'select';
-  el.innerHTML = T2.map(([k, l]) => `<button class="chip tool ${ui.tool === k ? 'sel' : ''}" data-t="${k}">${l}</button>`).join('');
+  el.innerHTML = T2.map(([k, l]) => `<button class="chip tool ${ui.tool === k ? 'sel' : ''}" data-t="${k}">${l}</button>`).join('') + (ui.tool === 'wall' || ui.tool === 'arc' ? `<select id="wallK" class="chip" aria-label="Wandart"><option value="">Wandart automatisch</option>${Object.entries(WALLK).map(([k, q]) => `<option value="${k}" ${ui.wallK === k ? 'selected' : ''}>${q.n} ${fmt(q.t * 100, 1)} cm</option>`).join('')}</select>` : '');
+  $('#wallK')?.addEventListener('change', e => { ui.wallK = e.target.value || null; });
   el.querySelectorAll('button').forEach(b => b.onclick = () => { if (b.dataset.t === 'elsym') { ui.elSym = ui.elSym === false; saveUi(); renderTools(); build(); return; } ui.tool = b.dataset.t; calib = []; draft = null; hover = null; drawFx(); renderTools(); });
   setHint();
 }
@@ -48,14 +49,14 @@ function renderHaus() {
   const h = H(), P = S.plot;
   $('#pHaus').innerHTML = `<div class="h3">Grundstück</div><div class="g2">${num('plot.w', 'Breite (an der Straße) m', P.w, .5, 8, 120)}${num('plot.d', 'Tiefe m', P.d, .5, 10, 200)}</div>
   <div class="h3">Lage des Hauses</div><div class="g2">${num('house.x', 'Abstand linke Grenze m', h.x, .25, 0)}${num('house.z', 'Abstand zur Straße m', h.z, .25, 0)}</div>
-  <div class="h3">Baukörper</div><div class="g2">${num('house.w', 'Breite m', h.w, .25, 4, 40)}${num('house.d', 'Tiefe m', h.d, .25, 4, 40)}
+  <div class="h3">Baukörper</div>${isFree() ? `<p class="kpi"><b>Freier Grundriss</b><span>${S.walls.length} Wände · Außenmaß ${fmt(h.w)} × ${fmt(h.d)} m${footprint(FL().find(f => f >= 0) ?? 0) ? ` · Grundfläche ${fmt(Math.abs(polyArea(footprint(FL().find(f => f >= 0) ?? 0))), 1)} m²` : ''}</span></p><p class="note" style="margin:0">Wände zeichnest du im Grundriss mit „Wand zeichnen“ und „Bogenwand“, Räume legt „Raum erkennen“ an.</p><button class="btn" id="freeOff">Zurück zum Rechteck-Haus</button>` : `<p class="note" style="margin:0">Schräge Wände, Rundungen und Vielecke: </p><button class="btn" id="freeOn">Freien Grundriss beginnen</button>`}<div class="g2">${isFree() ? '' : num('house.w', 'Breite m', h.w, .25, 4, 40) + num('house.d', 'Tiefe m', h.d, .25, 4, 40)}
   ${sel('house.floors', 'Vollgeschosse', String(h.floors), [['1', '1 (EG)'], ['2', '2 (EG + OG)'], ['3', '3']])}${num('house.fh', 'Geschosshöhe m', h.fh, .05, 2.4, 3.5)}</div>
   <label class="ck"><input type="checkbox" data-k="house.cellar" ${h.cellar ? 'checked' : ''}> Keller (KG, 2,60 m)</label>
   ${h.roof !== 'flach' ? `<div class="g2"><label class="ck" style="align-self:end"><input type="checkbox" data-k="house.dg" ${h.dg ? 'checked' : ''}> Dachgeschoss ausgebaut</label>${h.dg ? num('house.knee', 'Kniestock m', h.knee, .05, 0, 2) : '<span></span>'}</div>` : ''}
   <div class="g2">${sel('house.roof', 'Dachform', h.roof, [['sattel', 'Satteldach'], ['pult', 'Pultdach'], ['flach', 'Flachdach']])}${num('house.pitch', 'Dachneigung °', h.pitch, 1, 3, 55)}
   ${sel('house.ridge', 'First', h.ridge, [['x', 'parallel zur Straße'], ['z', 'senkrecht zur Straße']])}<span></span>
   <label class="f">Fassade<input type="color" data-k="house.color" value="${h.color}"></label><label class="f">Dach<input type="color" data-k="house.roofColor" value="${h.roofColor}"></label></div>
-  <div class="h3">Gebäudeflügel (L-, U-, T-Form)</div>
+  ${isFree() ? '<!--' : ''}<div class="h3">Gebäudeflügel (L-, U-, T-Form)</div>
   ${S.wings.map((q, i) => `<div class="obj" data-wg="${i}"><div class="top"><input type="text" data-q="name" value="${esc(q.name)}" aria-label="Name"><button class="x" data-del aria-label="Löschen">×</button></div><div class="g4">
     <label class="f">Seite<select data-q="side">${[['front', 'vorn'], ['back', 'hinten'], ['left', 'links'], ['right', 'rechts']].map(([k, l]) => `<option value="${k}" ${q.side === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     ${[['off', 'Versatz m'], ['w', 'Breite m'], ['d', 'Tiefe m']].map(([k, l]) => `<label class="f">${l}<input type="number" step=".25" data-q="${k}" value="${q[k]}"></label>`).join('')}
@@ -63,7 +64,7 @@ function renderHaus() {
     <label class="f">Dach<select data-q="roof">${[['flach', 'Flach'], ['pult', 'Pult'], ['sattel', 'Sattel']].map(([k, l]) => `<option value="${k}" ${q.roof === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
     <label class="f">Neigung °<input type="number" step="1" data-q="pitch" value="${q.pitch}"></label><label class="f">First<select data-q="ridge"><option value="x">quer</option><option value="z" ${q.ridge === 'z' ? 'selected' : ''}>längs</option></select></label></div></div>`).join('')}
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="wgL">+ L-Form</button><button class="btn" id="wgU">+ U-Form</button><button class="btn" id="wgT">+ T-Form</button><button class="btn" id="wgAdd">+ Flügel</button></div>
-  <p class="note" style="margin:0">Versatz = Lage entlang der Hausseite ab linker bzw. vorderer Ecke. Räume im Flügel zeichnest du im selben Geschoss wie im Haus; eine Innentür auf der Hauswand wird zum Durchgang.</p>
+  <p class="note" style="margin:0">Versatz = Lage entlang der Hausseite ab linker bzw. vorderer Ecke. Räume im Flügel zeichnest du im selben Geschoss wie im Haus; eine Innentür auf der Hauswand wird zum Durchgang.</p>${isFree() ? '-->' : ''}
   ${h.roof !== 'flach' ? `<div class="h3">Dachfenster und Gauben</div>
   ${S.roofOps.map((q, i) => `<div class="obj" data-ro="${i}"><div class="top"><b>${q.k === 'gaube' ? 'Gaube' : 'Dachfenster'}</b><button class="x" data-del aria-label="Löschen">×</button></div><div class="g4">
     <label class="f">Dachfläche<select data-q="face"><option value="0">${h.ridge === 'x' ? 'vorn (Straße)' : 'links'}</option>${h.roof === 'sattel' ? `<option value="1" ${q.face ? 'selected' : ''}>${h.ridge === 'x' ? 'hinten' : 'rechts'}</option>` : ''}</select></label>
@@ -94,10 +95,12 @@ function renderHaus() {
     el.querySelector('[data-del]').onclick = () => { push(); S.wings = S.wings.filter(x => x !== q); commit(); }; });
   const wg = (side, off, w, d, name) => ({ id: uid('f'), name, side, off, w, d, floors: h.floors, roof: 'sattel', pitch: h.pitch, ridge: side === 'front' || side === 'back' ? 'z' : 'x' });
   const addW = list => { push(); S.wings.push(...list); commit(); toast('Flügel angelegt – Maße in der Seitenleiste anpassen, Räume im Grundriss zeichnen.'); };
-  $('#wgL').onclick = () => addW([wg('back', 0, Math.min(5, h.w / 2), 5, 'Flügel L')]);
-  $('#wgU').onclick = () => addW([wg('back', 0, Math.min(4.5, h.w / 3), 5, 'Flügel links'), wg('back', h.w - Math.min(4.5, h.w / 3), Math.min(4.5, h.w / 3), 5, 'Flügel rechts')]);
-  $('#wgT').onclick = () => addW([wg('back', h.w / 2 - 2.5, 5, 5, 'Flügel T')]);
-  $('#wgAdd').onclick = () => addW([{ ...wg('right', 0, Math.min(5, h.d), 4, 'Anbau'), roof: 'flach', floors: 1 }]);
+  $('#freeOn')?.addEventListener('click', async () => { if (!await ask('Freien Grundriss beginnen', '<p>Haus, Flügel, Innenwände, Fenster und Türen werden in einzelne Wände umgewandelt. Danach kannst du jede Wand verschieben, schräg stellen oder als Bogen zeichnen.</p><p class="note">Das ausgebaute Dachgeschoss wird dabei vorerst ausgeschaltet; geneigte Dächer über freien Grundrissen folgen in der nächsten Vorabversion. Rückgängig mit Strg+Z.</p>', [['Abbrechen', ''], ['Umwandeln', 'ok', 1]])) return; push(); toFree(); commit(); toast('Grundriss umgewandelt – Wände im Grundriss anklicken und ziehen.'); });
+  $('#freeOff')?.addEventListener('click', async () => { if (!await ask('Zurück zum Rechteck-Haus', '<p>Alle Wände werden entfernt, das Haus wird wieder ein Rechteck mit den heutigen Außenmaßen. Räume behalten ihr umschließendes Rechteck. Rückgängig mit Strg+Z.</p>', [['Abbrechen', ''], ['Zurück zum Rechteck', 'ok', 2]])) return; push(); delete h.mode; S.walls = []; S.ops = (S.ops || []).filter(o => !o.wall); if (!S.ops.length) S.ops = null; HR().forEach(r => delete r.poly); commit(); });
+  if ($('#wgL')) $('#wgL').onclick = () => addW([wg('back', 0, Math.min(5, h.w / 2), 5, 'Flügel L')]);
+  if ($('#wgU')) $('#wgU').onclick = () => addW([wg('back', 0, Math.min(4.5, h.w / 3), 5, 'Flügel links'), wg('back', h.w - Math.min(4.5, h.w / 3), Math.min(4.5, h.w / 3), 5, 'Flügel rechts')]);
+  if ($('#wgT')) $('#wgT').onclick = () => addW([wg('back', h.w / 2 - 2.5, 5, 5, 'Flügel T')]);
+  if ($('#wgAdd')) $('#wgAdd').onclick = () => addW([{ ...wg('right', 0, Math.min(5, h.d), 4, 'Anbau'), roof: 'flach', floors: 1 }]);
   const roAdd = k => { push(); const L = h.ridge === 'x' ? h.w : h.d; S.roofOps.push({ id: uid('d'), k, face: 0, u: Math.round(L / 2 * 4) / 4, v: k === 'gaube' ? .6 : 1.2, w: k === 'gaube' ? 2.2 : .78, h: k === 'gaube' ? 1.4 : 1.18 }); if (!h.dg && k === 'gaube') toast('Tipp: „Dachgeschoss ausgebaut“ einschalten, damit die Gaube Wohnfläche bringt.'); commit(); };
   $('#roAddW')?.addEventListener('click', () => roAdd('dachfenster')); $('#roAddG')?.addEventListener('click', () => roAdd('gaube'));
   $('#yFit')?.addEventListener('click', () => { push(); const ex = excavation(S.terrain, S.plot, h, 0); h.y0 = Math.round(ex.max * 20) / 20; commit(); toast(`Haus auf +${fmt(h.y0)} m gesetzt (höchster Geländepunkt am Haus).`); });
@@ -125,14 +128,15 @@ function renderRooms() {
   const fl = FL(); if (!fl.includes(ui.f)) ui.f = fl.includes(0) ? 0 : fl[0];
   const bo = curBld(); if (!bo) ui.bld = null;
   const rs = bo ? S.rooms.filter(r => r.b === bo.id) : HR().filter(r => r.f === ui.f);
-  $('#pRooms').innerHTML = `<div class="ftabs">${fl.map(f => `<button data-f="${f}" aria-pressed="${f === ui.f && !bo}">${fname(f)}</button>`).join('')}${S.objects.filter(o => KINDS[o.k].rooms).map(o => `<button data-b="${esc(o.id)}" aria-pressed="${bo === o}">${esc(o.name)}</button>`).join('')}</div>
+  $('#pRooms').innerHTML = `<div class="ftabs">${fl.map(f => `<button data-f="${f}" aria-pressed="${f === ui.f && !bo}">${fname(f)}</button>`).join('')}${S.objects.filter(o => KINDS[o.k].rooms).map(o => `<button data-b="${esc(o.id)}" aria-pressed="${bo === o}">${esc(o.name)}</button>`).join('')}</div>${bo ? '' : renderWallCard()}
   <p class="note" style="margin:0">${bo ? `x / z ab linker vorderer Ecke von „${esc(bo.name)}“` : 'x / z ab linker vorderer Hausecke'}, Breite / Tiefe in m. Im Grundriss auch per Ziehen oder „Raum zeichnen“.</p>
   ${rs.map(r => { const n = S.photos.filter(p => p.room === r.id).length; return `<div class="room ${r.id === ui.sel ? 'on' : ''}" data-id="${esc(r.id)}"><div class="top"><input type="text" data-r="name" value="${esc(r.name)}" aria-label="Raumname"><select data-r="type" aria-label="Raumtyp">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${k === r.type ? 'selected' : ''}>${v[0]}</option>`).join('')}</select><button class="x" data-del aria-label="Raum löschen">×</button></div>
   ${HEAT.has(r.type) ? `<label class="f">Heizfläche<select data-r="heat"><option value="">Standard (${EMIT[C().emit][0]})</option>${Object.entries(EMIT).map(([k, [n]]) => `<option value="${k}" ${r.heat === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
-  <div class="g4">${['x', 'z', 'w', 'd'].map(k => `<label class="f">${{ x: 'x', z: 'z', w: 'Breite', d: 'Tiefe' }[k]}<input type="number" step=".25" data-r="${k}" value="${r[k]}"></label>`).join('')}</div><small>${fmt(r.w * r.d, 1)} m²${WET.has(r.type) ? ' · Wasser + Abwasser' : ''}${heatedRoom(r) ? ` · ${EMIT[emitOf(r)][0]}${model?.loads?.[r.id] ? `, Heizlast ${fmt(model.loads[r.id].W / 1000, 2)} kW` : ''}` : ''}${n ? ` · <button class="ph" data-ph>${n} Foto${n > 1 ? 's' : ''}</button>` : ''}</small></div>`; }).join('') || '<p class="note">Noch keine Räume in diesem Geschoss. Im Grundriss mit „Raum zeichnen“ über einen Plan ziehen oder eine Raumliste (CSV) importieren.</p>'}
+  ${r.poly ? '' : `<div class="g4">${['x', 'z', 'w', 'd'].map(k => `<label class="f">${{ x: 'x', z: 'z', w: 'Breite', d: 'Tiefe' }[k]}<input type="number" step=".25" data-r="${k}" value="${r[k]}"></label>`).join('')}</div>`}<small>${fmt(roomArea(r), 1)} m²${r.poly ? ` · ${r.poly.length} Ecken` : ''}${WET.has(r.type) ? ' · Wasser + Abwasser' : ''}${heatedRoom(r) ? ` · ${EMIT[emitOf(r)][0]}${model?.loads?.[r.id] ? `, Heizlast ${fmt(model.loads[r.id].W / 1000, 2)} kW` : ''}` : ''}${n ? ` · <button class="ph" data-ph>${n} Foto${n > 1 ? 's' : ''}</button>` : ''}</small></div>`; }).join('') || '<p class="note">Noch keine Räume in diesem Geschoss. Im Grundriss mit „Raum zeichnen“ über einen Plan ziehen oder eine Raumliste (CSV) importieren.</p>'}
   <button class="btn" id="addRoom">Raum hinzufügen</button>
-  <p class="note" style="margin:0">Raumfläche ${bo ? esc(bo.name) : fname(ui.f)}: <b>${fmt(rs.reduce((a, r) => a + r.w * r.d, 0), 1)} m²</b>${!bo && isDG(ui.f) ? ` · Wohnfläche nach WoFlV ${fmt(rs.reduce((a, r) => a + woflv(r).area, 0), 1)} m²` : ''}</p>
+  <p class="note" style="margin:0">Raumfläche ${bo ? esc(bo.name) : fname(ui.f)}: <b>${fmt(rs.reduce((a, r) => a + roomArea(r), 0), 1)} m²</b>${!bo && isDG(ui.f) ? ` · Wohnfläche nach WoFlV ${fmt(rs.reduce((a, r) => a + woflv(r).area, 0), 1)} m²` : ''}</p>
   ${(() => { const W = woflvAll(); return `<p class="kpi"><b>${fmt(W.total, 1)} m²</b><span>Wohnfläche Haupthaus nach WoFlV${W.gast.length ? ` · ${W.gast.map(g => `${esc(g.name)} ${fmt(g.a, 1)} m²`).join(', ')}` : ''}</span></p><p class="note" style="margin:0">Dachschrägen: unter 1 m lichter Höhe nicht, 1–2 m zur Hälfte; Keller nicht; Terrassen zu einem Viertel. Grundlage Fertigmaße der Räume.</p>`; })()}`;
+  bindWallCard();
   $('#pRooms').querySelectorAll('.ftabs button').forEach(b => b.onclick = () => { if (b.dataset.b) { ui.bld = b.dataset.b; ui.f = 0; } else { ui.bld = null; ui.f = +b.dataset.f; } ui.site = false; renderRooms(); renderUnder(); if (['innen', 'grundriss', 'begehen'].includes(ui.mode)) setMode(ui.mode); else { renderFloors(); build(); } });
   $('#pRooms').querySelectorAll('.room').forEach(el => {
     const r = S.rooms.find(q => q.id === el.dataset.id);
@@ -141,7 +145,7 @@ function renderRooms() {
     el.querySelector('[data-del]').onclick = () => { push(); S.rooms = S.rooms.filter(q => q !== r); S.photos.forEach(p => { if (p.room === r.id) p.room = null; }); commit(); };
     el.querySelector('[data-ph]')?.addEventListener('click', () => { ui.phFilter = 'room:' + r.id; renderPhotos(); $('#dPlans').open = true; $('#pPhotos').scrollIntoView({ block: 'start' }); });
   });
-  $('#addRoom').onclick = () => { push(); const id = uid('r'); S.rooms.push({ id, f: bo ? 0 : ui.f, ...(bo ? { b: bo.id } : {}), name: 'Neuer Raum', type: 'wohnen', x: 0, z: 0, w: Math.min(3, bo ? bo.w : 3), d: Math.min(3, bo ? bo.d : 3) }); ui.sel = id; commit(); };
+  $('#addRoom').onclick = () => { if (isFree() && !bo) { ui.tool = 'roomfind'; if (ui.mode !== 'grundriss') setMode('grundriss'); renderTools(); return toast('In eine von Wänden umschlossene Fläche klicken.'); } push(); const id = uid('r'); S.rooms.push({ id, f: bo ? 0 : ui.f, ...(bo ? { b: bo.id } : {}), name: 'Neuer Raum', type: 'wohnen', x: 0, z: 0, w: Math.min(3, bo ? bo.w : 3), d: Math.min(3, bo ? bo.d : 3) }); ui.sel = id; commit(); };
 }
 function bind(sel) {
   document.querySelectorAll(sel + ' [data-k]').forEach(inp => inp.addEventListener('change', () => {
