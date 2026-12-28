@@ -58,7 +58,7 @@ function dgWall([x0, z0, x1, z1], f, cap, col) {
 }
 // Dachfenster und Gauben
 function buildRoofOps() {
-  const h = H(); if (h.roof === 'flach') return; const glass = mat('#7fa9c4', { roughness: .1, metalness: .2 });
+  const h = H(); if (h.roof === 'flach' || !simpleRoof()) return; const glass = mat('#7fa9c4', { roughness: .1, metalness: .2 });
   for (const q of S.roofOps) {
     const g = roofOpGeo(q), p = g.p, cp = Math.cos(p.pitch * RAD), W = (a, b) => { const [lx, lz] = g.M(a, b); return [h.x + lx, h.z + lz]; };
     if (q.k === 'dachfenster') {
@@ -90,7 +90,7 @@ function doorCuts(f, b, hor, line, a, c2) {
 function splitSeg(a, c2, cuts) { const out = []; let x = a; for (const [p, q] of cuts) { if (p > x) out.push([x, Math.min(p, c2), 0]); out.push([Math.max(p, a), Math.min(q, c2), 1]); x = Math.max(x, q); } if (x < c2) out.push([x, c2, 0]); return out; }
 // Photovoltaik auf dem Hausdach
 function buildPv() {
-  if (!S.pv.on) return; const h = H(), p = houseRoof(), faces = pvRoof(p, S.loc.north, S.loc.lat), pm = mat('#1d2a44', { roughness: .3, metalness: .2 });
+  if (!S.pv.on || !simpleRoof()) return; const h = H(), p = houseRoof(), faces = pvRoof(p, S.loc.north, S.loc.lat), pm = mat('#1d2a44', { roughness: .3, metalness: .2 });
   const t = Math.tan(p.pitch * RAD), cp = Math.cos(p.pitch * RAD), ov = p.roof === 'flach' ? 0 : p.ov, Sp = p.ridge === 'x' ? h.d : h.w, Lr = (p.ridge === 'x' ? h.w : h.d) + 2 * ov;
   faces.forEach((F, fi) => {
     if (F.flat || !S.pv.faces[fi]) { if (!F.flat) return; }
@@ -157,9 +157,7 @@ function build() {
   box(X1 - X0, .06, 2.5, '#bdb8ae', (X0 + X1) / 2, .03, -1.25, { deco: 1 });
   for (let x = X0 + 2; x < X1; x += 6) box(2.5, .045, .15, '#f2f2f2', x, .03, (Z0 - 2.5) / 2, { deco: 1 });
   label('Straße', [P.w / 2, .1, (Z0 - 2.5) / 2], 'main', { kind: 'info' });
-  const lp = [[0, 0], [P.w, 0], [P.w, P.d], [0, P.d], [0, 0]].map(([x, z]) => new THREE.Vector3(x, .09, z));
-  add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(lp), new THREE.LineBasicMaterial({ color: '#ffffff' })), { deco: 1 });
-  for (const [x, z] of [[0, 0], [P.w, 0], [P.w, P.d], [0, P.d]]) box(.12, .5, .12, '#f4f4f4', x, .25, z, { deco: 1 });
+  buildPlot();
   label('Grundstücksgrenze', [0, .6, P.d / 2], '', { kind: 'info' }, '#ffffff');
   buildSite();
   // Planunterlagen

@@ -21,7 +21,7 @@ const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } });
 const errors = []; pg.on('pageerror', e => errors.push(String(e)));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok    ' : 'FEHLER') + '  ' + m); if (!c) fails++; };
 const ev = (f, a) => pg.evaluate(f, a);
-const change = () => ev(() => document.querySelector('[data-k="plot.w"]').dispatchEvent(new Event('change')));
+const change = () => ev(() => document.querySelector('[data-k="house.fh"]').dispatchEvent(new Event('change')));
 
 await pg.goto(`http://localhost:${port}/index.html?selftest`); await ev(() => localStorage.clear()); await pg.reload(); await pg.waitForTimeout(3000);
 ok(await ev(() => window.__hp.S.items.length > 100), 'Beispielhaus mit Einrichtung und Elektro');
@@ -77,6 +77,17 @@ await pg.click('#tools button[data-t=select]');
 await pg.keyboard.press('Delete'); await pg.waitForTimeout(400);
 const nAfterDel = await ev(() => window.__hp.S.walls.length);
 ok(await ev(id => !window.__hp.S.walls.some(q => q.id === id), tri[2].id), 'Wand mit Entf gelöscht');
+// Etappe 2: Dächer über freien Grundflächen, Fenster in Bogenwänden, Grundstück als Vieleck
+await ev(() => { const S = window.__hp.S, w = S.walls.find(q => q.m); S.ops.push({ id: 'arcw', f: w.f, wall: w.id, side: null, k: 'fenster', w: 1, h: 1.2, sill: .9, pos: 1.2 }); });
+const roofsOk = [];
+for (const r of ['walm', 'zelt', 'mansard', 'sattel', 'pult', 'flach']) { await ev(r2 => { window.__hp.S.house.roof = r2; }, r); await change(); await pg.waitForTimeout(300); roofsOk.push(await ev(() => { const p = window.__hp.houseRoof(); return p.roof === 'flach' || (p.field ? p.rise > .5 : true); })); }
+ok(roofsOk.every(Boolean) && !errors.length, 'Walm-, Zelt-, Mansard-, Sattel-, Pult- und Flachdach über freier Grundfläche, Fenster in Bogenwand');
+await ev(() => { window.__hp.S.house.roof = 'walm'; }); await change();
+await ev(() => { document.querySelector('#plotPoly').scrollIntoView(); }); await pg.click('#plotPoly'); await pg.waitForTimeout(400); await pg.click('#pvAdd'); await pg.waitForTimeout(400);
+await ev(() => { const P = window.__hp.S.plot; P.poly[1] = [P.poly[1][0] + 4, P.poly[1][1] - 0]; P.poly[2] = [P.poly[2][0] - 3, P.poly[2][1]]; }); await change();
+await pg.click('#bfOn'); await pg.waitForTimeout(400);
+const pc = await ev(() => ({ n: window.__hp.S.plot.poly.length, c: window.__hp.plotCheck(), txt: document.querySelector('#pHaus').textContent }));
+ok(pc.n === 5 && pc.c.bf && pc.c.grz > .05 && pc.c.grz < .6 && /Baufenster/.test(pc.txt) && !errors.length, `Grundstück als Vieleck mit Baufenster (GRZ ${pc.c.grz.toFixed(2)})`);
 for (const m of ['innen', 'schnitt', 'begehen', 'aussen', 'grundriss']) { await pg.click(`button[data-mode=${m}]`); await pg.waitForTimeout(300); }
 const dxf2 = await ev(() => window.__hp.toDxf(window.__hp.allSheets().flatMap(s => s.prims), 'Test')), ifc2 = await ev(() => window.__hp.buildIfc()), rep2 = await ev(() => window.__hp.buildReport());
 ok(/EOF\s*$/.test(dxf2) && /END-ISO-10303-21/.test(ifc2) && rep2.length > 50000 && !errors.length, 'freier Grundriss: alle Ansichten, DXF, IFC und Planmappe ohne Fehler');

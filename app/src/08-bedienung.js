@@ -245,7 +245,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
   else if (!ui.site && !curBld() && isFree() && tool === 'opening') {
     const lx = g.x - h.x, lz = g.z - h.z, hit = freeOpHit(lx, lz);
     if (hit) { push(); ui.selOp = hit.id; ui.selItem = null; ui.selWall = null; drag = { op: hit, g }; renderAus(); build(); renderer.domElement.setPointerCapture(e.pointerId); return; }
-    const wh = wallHit(lx, lz); if (!wh) return toast('Bitte auf eine Wand klicken.'); if (wh.w.m) return toast('Fenster in Bogenwänden folgen in einer späteren Vorabversion – bitte eine gerade Wand wählen.');
+    const wh = wallHit(lx, lz); if (!wh) return toast('Bitte auf eine Wand klicken.');
     const K = ui.opK || 'fenster', D = OPKINDS[K], L = pathLen(wallPath(wh.w)); if (L < D.w + .3) return toast('Die Wand ist zu kurz für dieses Element.');
     push(); S.ops ||= []; const o = { id: uid('w'), f: ui.f, side: null, wall: wh.w.id, k: K, w: D.w, h: D.h, sill: D.sill, pos: clamp(Math.round(wh.s * 20) / 20, D.w / 2 + .1, L - D.w / 2 - .1) };
     S.ops.push(o); ui.selOp = o.id; ui.selItem = null; commit(); return;
@@ -271,6 +271,9 @@ renderer.domElement.addEventListener('pointerdown', e => {
     if (ui.site) { drag = { house: 1, draw: 1, g }; }
     else { const sp = space(), [l0, m0] = sp.toL(g.x, g.z), lx = clamp(snap(l0), sp.x0 ?? 0, sp.x1 ?? sp.w), lz = clamp(snap(m0), sp.z0 ?? 0, sp.z1 ?? sp.d); const r = { id: uid('r'), f: sp.f, ...(sp.b ? { b: sp.b } : {}), name: 'Raum', type: 'wohnen', x: lx, z: lz, w: .25, d: .25 }; S.rooms.push(r); ui.sel = r.id; drag = { draw: 1, r, x0: lx, z0: lz, sp }; }
   } else if (ui.site) {
+    const pvi = S.plot.poly ? S.plot.poly.findIndex(p => Math.hypot(p[0] - g.x, p[1] - g.z) < .6) : -1;
+    if (pvi >= 0) { push(); ui.selPv = pvi; drag = { pv: pvi }; build(); renderer.domElement.setPointerCapture(e.pointerId); return; }
+    if (ui.selPv != null) ui.selPv = null;
     const hit = siteHit(g);
     if (!hit) { if (ui.selObj) selectObj(null, false); return; }
     push();
@@ -305,7 +308,8 @@ renderer.domElement.addEventListener('pointermove', e => {
   }
   if (drag.walk) { walk.yaw = drag.yaw - (e.clientX - drag.x) * .005; walk.pitch = clamp(drag.pitch - (e.clientY - drag.y) * .005, -1.2, 1.2); return; }
   const g = groundAt(e); if (!g) return; const h = H(); drag.moved = true;
-  if (drag.wall) dragWall(drag, g.x - h.x, g.z - h.z, e.shiftKey);
+  if (drag.pv != null) { S.plot.poly[drag.pv] = snapPt(g).map(v => Math.max(0, v)); }
+  else if (drag.wall) dragWall(drag, g.x - h.x, g.z - h.z, e.shiftKey);
   else if (drag.under) { drag.under.x = drag.o.x + g.x - drag.g.x; drag.under.z = drag.o.z + g.z - drag.g.z; }
   else if (drag.item) {
     const it = drag.item, [lx, lz] = drag.sp.toL(g.x, g.z), st = LIB[it.k].g === 'moebel' || it.k === 'treppe' ? .05 : .05;
@@ -348,7 +352,8 @@ renderer.domElement.addEventListener('pointerup', async e => {
       if (a) { r.name = a.n || r.name; r.type = a.t; } else { S.rooms = S.rooms.filter(q => q !== r); }
       commit();
     }
-  } else if (d && d.wall) { if (d.moved) { normalizeFree(); commit(); } else { hist.pop(); renderRooms(); build(); } }
+  } else if (d && d.pv != null) { if (d.moved) { plotNorm(); commit(); } else { hist.pop(); build(); } }
+  else if (d && d.wall) { if (d.moved) { normalizeFree(); commit(); } else { hist.pop(); renderRooms(); build(); } }
   else if (d && (d.item || d.op)) { if (d.moved) commit(); else { hist.pop(); renderAus(); build(); } }
   else if (d && !d.walk) { if (d.moved) commit(); else { hist.pop(); renderRooms(); renderPhotos(); build(); } }
   if (down && !d && (ui.mode === 'innen' || ui.mode === 'aussen') && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) {

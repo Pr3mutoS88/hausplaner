@@ -85,9 +85,9 @@ function migrate(src) {
   const b = baseProject(), s = src && typeof src === 'object' ? src : {}, o = {};
   const P = s.plot || {}, h = s.house || {}, c = s.conn || {}, cd = c.depth || {}, bh = b.house, bc = b.conn;
   o.v = 1; o.name = STR(s.name, b.name, 80) || b.name;
-  o.plot = { w: N(P.w, b.plot.w, 8, 200), d: N(P.d, b.plot.d, 10, 300) };
+  o.plot = { w: N(P.w, b.plot.w, 8, 200), d: N(P.d, b.plot.d, 10, 300), ...(PTS(P.poly, 3) ? { poly: PTS(P.poly, 3).map(([x, z]) => [Math.max(0, x), Math.max(0, z)]) } : {}), ...(P.bf ? { bf: { on: !!P.bf.on, front: N(P.bf.front, 3, 0, 50), side: N(P.bf.side, 3, 0, 50) } } : {}) };
   o.house = { x: N(h.x, bh.x, -50, 200), z: N(h.z, bh.z, -50, 300), w: N(h.w, bh.w, 4, 40), d: N(h.d, bh.d, 4, 40), cellar: h.cellar === undefined ? bh.cellar : !!h.cellar,
-    floors: Math.round(N(h.floors, bh.floors, 1, 3)), fh: N(h.fh, bh.fh, 2.4, 3.5), roof: ONE(h.roof, ['sattel', 'pult', 'flach'], bh.roof), pitch: N(h.pitch, bh.pitch, 3, 55),
+    floors: Math.round(N(h.floors, bh.floors, 1, 3)), fh: N(h.fh, bh.fh, 2.4, 3.5), roof: ONE(h.roof, ['sattel', 'walm', 'zelt', 'mansard', 'pult', 'flach'], bh.roof), pitch: N(h.pitch, bh.pitch, 3, 55),
     ridge: ONE(h.ridge, ['x', 'z'], bh.ridge), dg: !!h.dg, knee: N(h.knee, 1, 0, 2), y0: N(h.y0, 0, -3, 5), color: COL(h.color, bh.color), roofColor: COL(h.roofColor, bh.roofColor), ...(h.mode === 'frei' ? { mode: 'frei' } : {}) };
   o.conn = { off: N(c.off, bc.off, 0, 40), depth: Object.fromEntries(Object.entries(bc.depth).map(([k, v]) => [k, N(cd[k], v, .2, 3)])), kanal: N(c.kanal, bc.kanal, 1, 8), slope: N(c.slope, bc.slope, .5, 5),
     frost: N(c.frost, bc.frost, .4, 2), heat: ONE(c.heat, Object.keys(GENS), bc.heat), emit: ONE(c.emit, ['fbh', 'hk'], 'fbh'), regen: ONE(c.regen, ['zisterne', 'versickerung', 'kanal'], bc.regen),

@@ -106,9 +106,9 @@ function migrate(src) {
   const b = baseProject(), s = src && typeof src === 'object' ? src : {}, o = {};
   const P = s.plot || {}, h = s.house || {}, c = s.conn || {}, cd = c.depth || {}, bh = b.house, bc = b.conn;
   o.v = 1; o.name = STR(s.name, b.name, 80) || b.name;
-  o.plot = { w: N(P.w, b.plot.w, 8, 200), d: N(P.d, b.plot.d, 10, 300) };
+  o.plot = { w: N(P.w, b.plot.w, 8, 200), d: N(P.d, b.plot.d, 10, 300), ...(PTS(P.poly, 3) ? { poly: PTS(P.poly, 3).map(([x, z]) => [Math.max(0, x), Math.max(0, z)]) } : {}), ...(P.bf ? { bf: { on: !!P.bf.on, front: N(P.bf.front, 3, 0, 50), side: N(P.bf.side, 3, 0, 50) } } : {}) };
   o.house = { x: N(h.x, bh.x, -50, 200), z: N(h.z, bh.z, -50, 300), w: N(h.w, bh.w, 4, 40), d: N(h.d, bh.d, 4, 40), cellar: h.cellar === undefined ? bh.cellar : !!h.cellar,
-    floors: Math.round(N(h.floors, bh.floors, 1, 3)), fh: N(h.fh, bh.fh, 2.4, 3.5), roof: ONE(h.roof, ['sattel', 'pult', 'flach'], bh.roof), pitch: N(h.pitch, bh.pitch, 3, 55),
+    floors: Math.round(N(h.floors, bh.floors, 1, 3)), fh: N(h.fh, bh.fh, 2.4, 3.5), roof: ONE(h.roof, ['sattel', 'walm', 'zelt', 'mansard', 'pult', 'flach'], bh.roof), pitch: N(h.pitch, bh.pitch, 3, 55),
     ridge: ONE(h.ridge, ['x', 'z'], bh.ridge), dg: !!h.dg, knee: N(h.knee, 1, 0, 2), y0: N(h.y0, 0, -3, 5), color: COL(h.color, bh.color), roofColor: COL(h.roofColor, bh.roofColor), ...(h.mode === 'frei' ? { mode: 'frei' } : {}) };
   o.conn = { off: N(c.off, bc.off, 0, 40), depth: Object.fromEntries(Object.entries(bc.depth).map(([k, v]) => [k, N(cd[k], v, .2, 3)])), kanal: N(c.kanal, bc.kanal, 1, 8), slope: N(c.slope, bc.slope, .5, 5),
     frost: N(c.frost, bc.frost, .4, 2), heat: ONE(c.heat, Object.keys(GENS), bc.heat), emit: ONE(c.emit, ['fbh', 'hk'], 'fbh'), regen: ONE(c.regen, ['zisterne', 'versickerung', 'kanal'], bc.regen),
@@ -233,7 +233,13 @@ const hTop = () => (H().y0 || 0) + .25 + H().floors * H().fh + (hasDG() ? H().kn
 const fname = f => f === 'site' ? 'Lageplan' : f < 0 ? 'KG' : isDG(f) ? 'DG' : f === 0 ? 'EG' : f === 1 ? 'OG' : f + '. OG';
 const span = () => H().ridge === 'x' ? H().d : H().w;
 const roofMax = () => { const h = H(), t = Math.tan(h.pitch * Math.PI / 180); return h.roof === 'sattel' ? span() / 2 * t : h.roof === 'pult' ? span() * t : .8; };
-const houseRoof = () => { const h = H(); return { w: h.w, d: h.d, roof: h.roof, pitch: h.pitch, ridge: h.ridge, base: hTop(), ov: OV }; };
+let roofCache = { k: '' };
+const houseRoof = () => {
+  const h = H(), p = { w: h.w, d: h.d, roof: h.roof, pitch: h.pitch, ridge: h.ridge, base: hTop(), ov: OV }; if (simpleRoof()) return p;
+  const k = JSON.stringify([h.roof, h.pitch, h.ridge, h.w, h.d, h.mode, h.floors, S.walls.filter(w => w.k === 'aussen')]);
+  if (roofCache.k !== k) { const R = fieldRoof(); roofCache = { k, R, rise: R ? roofRiseOf(R.fp, R.f) : 0 }; }
+  return roofCache.R ? { ...p, field: roofCache.R.f, eaves: roofCache.R.eaves, fp: roofCache.R.fp, rise: roofCache.rise } : p;
+};
 const roofY = (lx, lz) => roofG(houseRoof(), lx, lz);
 function openings(side, f) {
   const h = H();
@@ -746,6 +752,7 @@ function roofGroup(q, wallCol, roofCol, tw) {
   const w = new THREE.Group(); g.rotation.y = Math.PI / 2; g.position.set(0, 0, q.d); w.add(g); return w;
 }
 function buildRoof() {
+  if (!simpleRoof()) return buildFieldRoof();
   const h = H(), g = roofGroup(houseRoof(), h.color, h.roofColor, T); g.position.set(h.x, 0, h.z); add(g, { roof: 1 });
 }
 
@@ -957,7 +964,7 @@ function dgWall([x0, z0, x1, z1], f, cap, col) {
 }
 // Dachfenster und Gauben
 function buildRoofOps() {
-  const h = H(); if (h.roof === 'flach') return; const glass = mat('#7fa9c4', { roughness: .1, metalness: .2 });
+  const h = H(); if (h.roof === 'flach' || !simpleRoof()) return; const glass = mat('#7fa9c4', { roughness: .1, metalness: .2 });
   for (const q of S.roofOps) {
     const g = roofOpGeo(q), p = g.p, cp = Math.cos(p.pitch * RAD), W = (a, b) => { const [lx, lz] = g.M(a, b); return [h.x + lx, h.z + lz]; };
     if (q.k === 'dachfenster') {
@@ -989,7 +996,7 @@ function doorCuts(f, b, hor, line, a, c2) {
 function splitSeg(a, c2, cuts) { const out = []; let x = a; for (const [p, q] of cuts) { if (p > x) out.push([x, Math.min(p, c2), 0]); out.push([Math.max(p, a), Math.min(q, c2), 1]); x = Math.max(x, q); } if (x < c2) out.push([x, c2, 0]); return out; }
 // Photovoltaik auf dem Hausdach
 function buildPv() {
-  if (!S.pv.on) return; const h = H(), p = houseRoof(), faces = pvRoof(p, S.loc.north, S.loc.lat), pm = mat('#1d2a44', { roughness: .3, metalness: .2 });
+  if (!S.pv.on || !simpleRoof()) return; const h = H(), p = houseRoof(), faces = pvRoof(p, S.loc.north, S.loc.lat), pm = mat('#1d2a44', { roughness: .3, metalness: .2 });
   const t = Math.tan(p.pitch * RAD), cp = Math.cos(p.pitch * RAD), ov = p.roof === 'flach' ? 0 : p.ov, Sp = p.ridge === 'x' ? h.d : h.w, Lr = (p.ridge === 'x' ? h.w : h.d) + 2 * ov;
   faces.forEach((F, fi) => {
     if (F.flat || !S.pv.faces[fi]) { if (!F.flat) return; }
@@ -1056,9 +1063,7 @@ function build() {
   box(X1 - X0, .06, 2.5, '#bdb8ae', (X0 + X1) / 2, .03, -1.25, { deco: 1 });
   for (let x = X0 + 2; x < X1; x += 6) box(2.5, .045, .15, '#f2f2f2', x, .03, (Z0 - 2.5) / 2, { deco: 1 });
   label('Straße', [P.w / 2, .1, (Z0 - 2.5) / 2], 'main', { kind: 'info' });
-  const lp = [[0, 0], [P.w, 0], [P.w, P.d], [0, P.d], [0, 0]].map(([x, z]) => new THREE.Vector3(x, .09, z));
-  add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(lp), new THREE.LineBasicMaterial({ color: '#ffffff' })), { deco: 1 });
-  for (const [x, z] of [[0, 0], [P.w, 0], [P.w, P.d], [0, P.d]]) box(.12, .5, .12, '#f4f4f4', x, .25, z, { deco: 1 });
+  buildPlot();
   label('Grundstücksgrenze', [0, .6, P.d / 2], '', { kind: 'info' }, '#ffffff');
   buildSite();
   // Planunterlagen
@@ -1290,13 +1295,13 @@ function obox(len, hgt, th, col, cx, cy, cz, ang, ud, m) { const g = new THREE.M
 function buildFreeWalls(f, Hw, ud) {
   const h = H(), glass = mat('#9cc3dc', { transparent: true, opacity: .45, roughness: .1 }), ends = wallsOf(f).flatMap(w => [w.a, w.b]);
   for (const w of wallsOf(f)) {
-    const p = wallPath(w), col = w.id === ui.selWall ? '#ff8a5c' : w.k === 'aussen' ? (f < 0 ? '#b4b3ae' : h.color) : '#f3f1ed', ops = p.length === 2 ? [...wallOps(w), ...innerDoors(w)] : [];
+    const p = wallPath(w), col = w.id === ui.selWall ? '#ff8a5c' : w.k === 'aussen' ? (f < 0 ? '#b4b3ae' : h.color) : '#f3f1ed', ops = p.length === 2 ? [...wallOps(w), ...innerDoors(w)] : wallOps(w); let acc = 0;
     const joinA = ends.filter(q => V2.dist(q, w.a) < .03).length > 1, joinB = ends.filter(q => V2.dist(q, w.b) < .03).length > 1;
     for (let i = 1; i < p.length; i++) {
       const a = p[i - 1], b = p[i], L = V2.dist(a, b), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), d = [(b[0] - a[0]) / (L || 1), (b[1] - a[1]) / (L || 1)];
       const ext0 = i === 1 && joinA && p.length === 2 ? w.t / 2 : 0, ext1 = i === p.length - 1 && joinB && p.length === 2 ? w.t / 2 : 0;
       const piece = (s0, s1, y0, y1, c = col, th = w.t, m) => { if (s1 - s0 < .005 || y1 - y0 < .005) return; const mid = (s0 + s1) / 2; obox(s1 - s0, y1 - y0, th, c, h.x + a[0] + d[0] * mid, fy(f) + (y0 + y1) / 2, h.z + a[1] + d[1] * mid, ang, { ...ud, wall: w.id }, m); };
-      let s = -ext0; const cutsHere = ops.map(o => [o.pos - o.w / 2, o.pos + o.w / 2, o]).sort((x, y) => x[0] - y[0]);
+      let s = -ext0; const cutsHere = ops.map(o => [Math.max(s, o.pos - o.w / 2 - acc), Math.min(L + ext1, o.pos + o.w / 2 - acc), o]).filter(([x, y]) => y - x > .005).sort((x, y) => x[0] - y[0]); acc += L;
       for (const [o0, o1, o] of cutsHere) {
         piece(s, o0, 0, Hw); const y1 = Math.min(Hw, o.sill + o.h);
         if (o.sill > 0) piece(o0, o1, 0, Math.min(o.sill, Hw)); if (Hw > y1) piece(o0, o1, y1, Hw);
@@ -1329,7 +1334,7 @@ function buildFree(cut) {
   }
   // Dach: bei rechteckigem Grundriss wie bisher, sonst vorerst Flachdach (Walm- und Zeltdach folgen)
   const top = fl[fl.length - 1], fp = footprint(top), rect = fp && fp.length === 4 && fp.every((q, i) => { const r = fp[(i + 1) % 4]; return Math.abs(q[0] - r[0]) < .01 || Math.abs(q[1] - r[1]) < .01; });
-  if (rect || (h.roof === 'flach' && !fp)) { const keep = { x: h.x, z: h.z, w: h.w, d: h.d }; if (fp) { const b = polyBox(fp); Object.assign(h, { x: h.x + b[0], z: h.z + b[1], w: b[2] - b[0], d: b[3] - b[1] }); } try { buildRoof(); } finally { Object.assign(h, keep); } } else if (fp) { const fr = offsetPoly(fp, .3); polySlab(fr, hTop(), .3, h.roofColor, { roof: 1 }); }
+  if (!simpleRoof()) buildFieldRoof(); else if (rect || (h.roof === 'flach' && !fp)) { const keep = { x: h.x, z: h.z, w: h.w, d: h.d }; if (fp) { const b = polyBox(fp); Object.assign(h, { x: h.x + b[0], z: h.z + b[1], w: b[2] - b[0], d: b[3] - b[1] }); } try { buildRoof(); } finally { Object.assign(h, keep); } } else if (fp) { const fr = offsetPoly(fp, .3); polySlab(fr, hTop(), .3, h.roofColor, { roof: 1 }); }
 }
 // Wand am Punkt (Hauskoordinaten) im aktuellen Geschoss
 function wallHit(lx, lz) { let best = null; for (const w of wallsOf(ui.f)) { const d = wallDist(w, lx, lz); if (d.d < w.t / 2 + .15 && (!best || d.d < best.d)) best = { w, d: d.d, s: d.s }; } return best; }
@@ -1409,7 +1414,8 @@ function freePrims(f, x0, z0, pl, tx) {
   const W = p => [x0 + p[0], z0 + p[1]];
   for (const w of wallsOf(f)) {
     const p = wallPath(w), n = p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], d = V2.sub(b, a), L = V2.len(d) || 1; return [-d[1] / L, d[0] / L]; }), t = w.t / 2;
-    if (p.length > 2) { pl('WAENDE', p.map((q, i) => W(V2.add(q, V2.mul(n[i], t))))); pl('WAENDE', p.map((q, i) => W(V2.sub(q, V2.mul(n[i], t))))); pl('WAENDE', [W(V2.add(p[0], V2.mul(n[0], t))), W(V2.sub(p[0], V2.mul(n[0], t)))]); pl('WAENDE', [W(V2.add(p.at(-1), V2.mul(n.at(-1), t))), W(V2.sub(p.at(-1), V2.mul(n.at(-1), t)))]); continue; }
+    if (p.length > 2) { for (const o of wallOps(w)) { const s0 = o.pos - o.w / 2, s1 = o.pos + o.w / 2, seg = [pathAt(p, s0).p, ...p.filter((q, i) => { const s = pathLen(p.slice(0, i + 1)); return s > s0 && s < s1; }), pathAt(p, s1).p]; pl(OPKINDS[o.k]?.door ? 'TUER' : 'FENSTER', seg.map(W)); for (const s of [s0, s1]) { const q = pathAt(p, s); pl(OPKINDS[o.k]?.door ? 'TUER' : 'FENSTER', [W(V2.add(q.p, V2.mul([-q.d[1], q.d[0]], t))), W(V2.sub(q.p, V2.mul([-q.d[1], q.d[0]], t)))]); } }
+      pl('WAENDE', p.map((q, i) => W(V2.add(q, V2.mul(n[i], t))))); pl('WAENDE', p.map((q, i) => W(V2.sub(q, V2.mul(n[i], t))))); pl('WAENDE', [W(V2.add(p[0], V2.mul(n[0], t))), W(V2.sub(p[0], V2.mul(n[0], t)))]); pl('WAENDE', [W(V2.add(p.at(-1), V2.mul(n.at(-1), t))), W(V2.sub(p.at(-1), V2.mul(n.at(-1), t)))]); continue; }
     const [a, b] = p, d = V2.mul(V2.sub(b, a), 1 / (V2.dist(a, b) || 1)), nn = n[0], ops = wallOps(w).map(o => [o.pos - o.w / 2, o.pos + o.w / 2, o]).sort((x, y) => x[0] - y[0]), L = V2.dist(a, b);
     const quad = (s0, s1) => [V2.add(V2.add(a, V2.mul(d, s0)), V2.mul(nn, t)), V2.add(V2.add(a, V2.mul(d, s1)), V2.mul(nn, t)), V2.sub(V2.add(a, V2.mul(d, s1)), V2.mul(nn, t)), V2.sub(V2.add(a, V2.mul(d, s0)), V2.mul(nn, t))].map(W);
     let s = 0; for (const [o0, o1, o] of ops) { if (o0 > s) pl('WAENDE', quad(s, o0), 1); const door = OPKINDS[o.k]?.door, q = quad(o0, o1); pl(door ? 'TUER' : 'FENSTER', q, 1); if (!door) pl('FENSTER', [W(V2.add(a, V2.mul(d, o0))), W(V2.add(a, V2.mul(d, o1)))]); s = o1; }
@@ -1419,6 +1425,153 @@ function freePrims(f, x0, z0, pl, tx) {
     const poly = q.poly || [[q.x, q.z], [q.x + q.w, q.z], [q.x + q.w, q.z + q.d], [q.x, q.z + q.d]], [cx, cz] = W(polyCentroid(poly));
     pl('RAEUME', poly.map(W), 1); tx('RAUMTEXT', cx, cz + .15, q.name, .35); tx('RAUMTEXT', cx, cz - .4, `${fmt(roomArea(q), 1)} m² · ${TYPES[q.type][0]}`, .26);
   }
+}
+/* ---------- Dächer über beliebigen Grundflächen (2.0): Walm, Zelt, Mansard, Sattel, Pult ---------- */
+const ROOFS = [['sattel', 'Satteldach'], ['walm', 'Walmdach'], ['zelt', 'Zeltdach'], ['mansard', 'Mansarddach'], ['pult', 'Pultdach'], ['flach', 'Flachdach']];
+const MANS = { pitch: 70, rise: 2.3 }; // unterer Teil des Mansarddachs
+// Grundfläche des Dachs (Außenkante der obersten Wände) in Hauskoordinaten
+function roofFootprint() {
+  const h = H(); if (!isFree()) return [[0, 0], [h.w, 0], [h.w, h.d], [0, h.d]];
+  const top = FL().filter(f => f >= 0 && !isDG(f)).at(-1) ?? 0; return footprint(top);
+}
+const isRectPoly = p => p && p.length === 4 && p.every((q, i) => { const r = p[(i + 1) % 4]; return Math.abs(q[0] - r[0]) < .01 || Math.abs(q[1] - r[1]) < .01; });
+// Dächer, die Gauben, Dachfenster und PV-Belegung kennen: Sattel, Pult und Flach über einem Rechteck
+const simpleRoof = () => ['sattel', 'pult', 'flach'].includes(H().roof) && (!isFree() || isRectPoly(roofFootprint()));
+// Höhenfeld des Dachs über der Traufe: liefert (lx, lz) → Höhe über Traufhöhe
+function roofField(fp, kind, pitch, ridge, ov = OV) {
+  const t = Math.tan(pitch * RAD), P = polyArea(fp) < 0 ? [...fp].reverse() : fp, n = P.length;
+  const E = P.map((a, i) => { const b = P[(i + 1) % n], d = V2.sub(b, a), L = V2.len(d) || 1; return { a, n: [-d[1] / L, d[0] / L], d: [d[0] / L, d[1] / L] }; });
+  const cross = (u, v) => u[0] * v[1] - u[1] * v[0], reflex = E.map((e, i) => cross(E[(i - 1 + n) % n].d, e.d) < -1e-6);
+  const D = (i, x, z) => (x - E[i].a[0]) * E[i].n[0] + (z - E[i].a[1]) * E[i].n[1];
+  // kleinster Abstand zu den Wänden, deren Dachfläche diesen Punkt erreicht (gerades Skelett, für L-, U- und T-Formen genau)
+  const arg = (x, z) => { let m = Infinity, k = -1; for (let i = 0; i < n; i++) { const d = D(i, x, z); if (d < -ov - .05 || d >= m) continue; if (reflex[i] && d < D((i - 1 + n) % n, x, z) - 1e-9) continue; if (reflex[(i + 1) % n] && d < D((i + 1) % n, x, z) - 1e-9) continue; m = d; k = i; } return k; };
+  // kleinster Abstand zu den Wänden, deren Dachfläche diesen Punkt erreicht (gerades Skelett, für L-, U- und T-Formen genau)
+  const dist = (x, z) => { const k = arg(x, z); return k < 0 ? 0 : D(k, x, z); };
+  const b = polyBox(P), axis = ridge === 'x' ? 1 : 0, v0 = b[axis], v1 = b[axis + 2], Sp = v1 - v0, vm = (v0 + v1) / 2, V = (x, z) => axis ? z : x;
+  // Jedes Feld: Höhe f(x, z), Fläche lab(x, z) und Kehle/Grat zwischen zwei Flächen als lineare Funktion (Nullstelle = Kante)
+  const mk = (f, lab = () => 0, cut = () => null) => Object.assign(f, { lab, cut });
+  if (kind === 'flach') return mk(() => .3);
+  if (kind === 'pult') return mk((x, z) => (V(x, z) - v0) * t);
+  if (kind === 'sattel') return mk((x, z) => (Sp / 2 - Math.abs(V(x, z) - vm)) * t, (x, z) => V(x, z) < vm ? 0 : 1, () => (x, z) => V(x, z) - vm);
+  const edgeCut = (a, c) => (x, z) => D(a, x, z) - D(c, x, z);
+  if (kind === 'mansard') {
+    const t1 = Math.tan(MANS.pitch * RAD), dm = MANS.rise / t1;
+    return mk((x, z) => { const d = dist(x, z); return d < dm ? d * t1 : MANS.rise + (d - dm) * t; }, (x, z) => { const k = arg(x, z); return k * 2 + (k >= 0 && D(k, x, z) >= dm ? 1 : 0); },
+      (a, c) => (a >> 1) === (c >> 1) ? (x, z) => D(a >> 1, x, z) - dm : edgeCut(a >> 1, c >> 1));
+  }
+  if (kind === 'zelt') {
+    const c = polyCentroid(P), dc = E.map((e, i) => D(i, ...c)), hc = Math.min(...dc) * t;
+    if (hc > 0 && dc.every(d => d > 0)) { // Spitze über der Mitte, ebene Dreiecke zu jeder Wand
+      const ratio = (i, x, z) => -((x - c[0]) * E[i].n[0] + (z - c[1]) * E[i].n[1]) / dc[i], top = (x, z) => { let k = 0, m = -Infinity; for (let i = 0; i < n; i++) { const r = ratio(i, x, z); if (r > m) { m = r; k = i; } } return k; };
+      return mk((x, z) => hc * (1 - Math.max(0, ratio(top(x, z), x, z))), top, (a, q) => (x, z) => ratio(a, x, z) - ratio(q, x, z));
+    }
+  }
+  return mk((x, z) => dist(x, z) * t, arg, edgeCut); // Walmdach (auch Zelt bei nicht sternförmiger Fläche)
+}
+// höchster Punkt eines Dachs über der Traufe
+function roofRiseOf(fp, f) { const b = polyBox(fp); let m = 0; for (let i = 0; i <= 40; i++) for (let j = 0; j <= 40; j++) { const x = b[0] + (b[2] - b[0]) * i / 40, z = b[1] + (b[3] - b[1]) * j / 40; if (inPoly(x, z, fp)) m = Math.max(m, f(x, z)); } return m; }
+// Dachparameter des Hauses; bei freiem oder nicht rechteckigem Dach mit Höhenfeld (roofG nutzt es)
+function fieldRoof() {
+  const h = H(), fp = roofFootprint(); if (!fp) return null;
+  const ov = h.roof === 'flach' ? 0 : OV, f = roofField(fp, h.roof, h.pitch, h.ridge, ov), eaves = offsetPoly(polyArea(fp) < 0 ? [...fp].reverse() : fp, ov);
+  return { fp, eaves, f, ov };
+}
+// Dachfläche als Netz: Traufvieleck in Dreiecke zerlegen, gleichmäßig verfeinern, Höhe aus dem Feld
+function roofMesh(poly, f, y0, maxEdge = 1.2) {
+  const v2 = poly.map(([x, z]) => new THREE.Vector2(x, z)); let tris = THREE.ShapeUtils.triangulateShape(v2, []).map(t => t.map(i => poly[i]));
+  let longest = 0; for (const t of tris) for (let i = 0; i < 3; i++) longest = Math.max(longest, V2.dist(t[i], t[(i + 1) % 3]));
+  const lv = Math.min(5, Math.max(0, Math.ceil(Math.log2(longest / maxEdge))));
+  for (let k = 0; k < lv; k++) tris = tris.flatMap(([a, b, c]) => { const ab = V2.mul(V2.add(a, b), .5), bc = V2.mul(V2.add(b, c), .5), ca = V2.mul(V2.add(c, a), .5); return [[a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]]; });
+  // Dreiecke an Graten und Kehlen genau teilen, damit jede Dachfläche eben bleibt
+  const out = [], split = (tri, depth) => {
+    const c = V2.mul(V2.add(V2.add(tri[0], tri[1]), tri[2]), 1 / 3), labs = [...tri, c].map(p => f.lab(...p)), other = labs.find(l => l !== labs[0]);
+    if (other === undefined || depth > 10) return out.push(tri);
+    const g = f.cut(labs[0], other); if (!g) return out.push(tri);
+    const s = tri.map(p => g(...p)), A = [], B = [];
+    for (let i = 0; i < 3; i++) { const p = tri[i], q = tri[(i + 1) % 3], sp = s[i], sq = s[(i + 1) % 3]; (sp >= 0 ? A : B).push(p); if ((sp >= 0) !== (sq >= 0) && Math.abs(sp - sq) > 1e-12) { const x = V2.add(p, V2.mul(V2.sub(q, p), sp / (sp - sq))); A.push(x); B.push(x); } }
+    if (A.length < 3 || B.length < 3) return out.push(tri);
+    for (const Q of [A, B]) for (let i = 1; i < Q.length - 1; i++) split([Q[0], Q[i], Q[i + 1]], depth + 1);
+  };
+  tris.forEach(tr => split(tr, 0));
+  const pos = new Float32Array(out.length * 9); let o = 0;
+  for (const t of out) for (const [x, z] of t) { pos[o++] = x; pos[o++] = y0 + f(x, z); pos[o++] = z; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+// senkrechtes Band unter einer Linie bis zur Dachfläche (Giebel, Kniestock, Traufblende)
+function ribbon(pts, yA, yB, step = .25) {
+  const P = []; for (let i = 1; i < pts.length; i++) { const L = V2.dist(pts[i - 1], pts[i]), n = Math.max(1, Math.ceil(L / step)); for (let k = i === 1 ? 0 : 1; k <= n; k++) P.push(V2.add(pts[i - 1], V2.mul(V2.sub(pts[i], pts[i - 1]), k / n))); }
+  const pos = []; for (let i = 1; i < P.length; i++) { const [a, b] = [P[i - 1], P[i]], a0 = yA(a), a1 = yB(a), b0 = yA(b), b1 = yB(b); if (a1 - a0 < .01 && b1 - b0 < .01) continue; pos.push(a[0], a0, a[1], b[0], b0, b[1], b[0], Math.max(b0, b1), b[1], a[0], a0, a[1], b[0], Math.max(b0, b1), b[1], a[0], Math.max(a0, a1), a[1]); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); return g;
+}
+function buildFieldRoof() {
+  const h = H(), R = fieldRoof(); if (!R) return; const base = hTop(), grp = new THREE.Group(), mm = mat(h.roofColor), wm = mat(h.color);
+  const put = (geo, m) => { const o = new THREE.Mesh(geo, m); o.castShadow = o.receiveShadow = true; grp.add(o); };
+  if (h.roof === 'flach') {
+    const sh = new THREE.Shape(R.fp.map(([x, z]) => new THREE.Vector2(x, -z))), geo = new THREE.ExtrudeGeometry(sh, { depth: .3, bevelEnabled: false }), o = new THREE.Mesh(geo, mm); o.rotation.x = -Math.PI / 2; o.position.y = base; o.castShadow = o.receiveShadow = true; grp.add(o);
+    const ring = [...R.fp, R.fp[0]], inner = offsetPoly(R.fp, -.25); put(ribbon(ring, () => base + .3, () => base + .8), wm); put(ribbon([...inner, inner[0]], () => base + .3, () => base + .8), wm);
+  } else {
+    put(roofMesh(R.eaves, R.f, base + .2), mm); put(roofMesh(R.eaves, R.f, base), mat('#d9d2c6'));
+    const ring = [...R.eaves, R.eaves[0]]; put(ribbon(ring, p => base + R.f(...p), p => base + R.f(...p) + .2), mat('#6d4c3d'));
+    // Giebel und Wandstücke bis unter das Dach (Außenkante der obersten Geschosswände)
+    const ring2 = [...R.fp, R.fp[0]]; put(ribbon(ring2, () => base, p => base + Math.max(0, R.f(...p) - .02)), wm);
+  }
+  grp.position.set(h.x, 0, h.z); add(grp, { roof: 1 });
+}
+/* ---------- Grundstück als Vieleck und Baufenster (2.0) ---------- */
+// Grenze in Lageplan-Koordinaten (x ab linker Ecke an der Straße, z von der Straße weg)
+const plotPoly = () => { const P = S.plot; return P.poly?.length >= 3 ? P.poly : [[0, 0], [P.w, 0], [P.w, P.d], [0, P.d]]; };
+const plotArea = () => Math.abs(polyArea(plotPoly()));
+// Breite und Tiefe folgen dem Vieleck, damit Gelände, Straße und Ansicht passen
+function plotNorm() { const P = S.plot; if (!P.poly) return; P.poly = P.poly.map(([x, z]) => [Math.max(0, Math.round(x * 100) / 100), Math.max(0, Math.round(z * 100) / 100)]); const b = polyBox(P.poly); P.w = Math.max(8, b[2]); P.d = Math.max(10, b[3]); }
+// Vieleck mit je Kante eigenem Abstand nach innen versetzen
+function insetEdges(p, ds) {
+  const P = polyArea(p) < 0 ? [...p].reverse() : p, D = polyArea(p) < 0 ? [...ds].reverse().map((d, i, a) => a[(i + a.length - 1) % a.length]) : ds, n = P.length;
+  const L = P.map((a, i) => { const b = P[(i + 1) % n], d = V2.sub(b, a), l = V2.len(d) || 1, nn = [-d[1] / l, d[0] / l]; return { a: V2.add(a, V2.mul(nn, D[i])), d }; });
+  return L.map((e, i) => { const f = L[(i - 1 + n) % n], den = f.d[0] * e.d[1] - f.d[1] * e.d[0]; if (Math.abs(den) < 1e-9) return e.a; const w = V2.sub(e.a, f.a), t = (w[0] * e.d[1] - w[1] * e.d[0]) / den; return V2.add(f.a, V2.mul(f.d, t)); });
+}
+// Baufenster: Abstand zur Straße (Kanten an der Straße) und zu den übrigen Grenzen
+function baufenster() {
+  const B = S.plot.bf; if (!B?.on) return null; const p = plotPoly(), n = p.length;
+  const ds = p.map((a, i) => { const b = p[(i + 1) % n]; return Math.max(a[1], b[1]) < .5 ? B.front : B.side; });
+  return insetEdges(p, ds);
+}
+// Grundfläche des Hauses im Lageplan (mit Flügeln als einzelne Rechtecke)
+function housePolysWorld() {
+  const h = H(); if (isFree()) { const fp = footprint(FL().find(f => f >= 0) ?? 0); return fp ? [fp.map(([x, z]) => [h.x + x, h.z + z])] : []; }
+  return [[[h.x, h.z], [h.x + h.w, h.z], [h.x + h.w, h.z + h.d], [h.x, h.z + h.d]], ...S.wings.map(q => { const [a, b, c2, d2] = wingRect(q); return [[h.x + a, h.z + b], [h.x + c2, h.z + b], [h.x + c2, h.z + d2], [h.x + a, h.z + d2]]; })];
+}
+// Prüfung: Haus im Baufenster, Grundflächenzahl
+function plotCheck() {
+  const bf = baufenster(), hp = housePolysWorld(), area = hp.reduce((s, p) => s + Math.abs(polyArea(p)), 0), grz = area / (plotArea() || 1);
+  let out = 0; if (bf) for (const p of hp) for (const [x, z] of p) if (!inPoly(x, z, bf)) { out = Math.max(out, Math.min(...bf.map((q, i) => { const r = bf[(i + 1) % bf.length], ab = V2.sub(r, q), L2 = ab[0] ** 2 + ab[1] ** 2 || 1, t = clamp(((x - q[0]) * ab[0] + (z - q[1]) * ab[1]) / L2, 0, 1); return V2.dist([x, z], V2.add(q, V2.mul(ab, t))); }))); }
+  return { bf, area, grz, out };
+}
+function buildPlot() {
+  const lp = [...plotPoly(), plotPoly()[0]].map(([x, z]) => new THREE.Vector3(x, .09, z));
+  add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(lp), new THREE.LineBasicMaterial({ color: '#ffffff' })), { deco: 1 });
+  plotPoly().forEach(([x, z], i) => box(.12, .5, .12, ui.selPv === i ? '#ff5a1f' : '#f4f4f4', x, .25, z, { deco: 1 }));
+  const bf = baufenster(); if (bf) add(new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(bf.map(([x, z]) => new THREE.Vector3(x, .1, z))), new THREE.LineDashedMaterial({ color: '#d1361f', dashSize: .5, gapSize: .3 })), { deco: 1 }).computeLineDistances();
+}
+function renderPlotCard() {
+  const P = S.plot, B = P.bf || { on: false, front: 3, side: 3 }, c = plotCheck();
+  return `<label class="ck"><input type="checkbox" id="plotPoly" ${P.poly ? 'checked' : ''}> Grundstück mit freien Ecken (Vieleck)</label>
+  ${P.poly ? `<div class="pvList">${P.poly.map(([x, z], i) => `<div class="g4" data-pv="${i}"><label class="f">Ecke ${i + 1} x m<input type="number" step=".1" data-c="0" value="${x}"></label><label class="f">z m<input type="number" step=".1" data-c="1" value="${z}"></label><span></span><button class="x" data-del aria-label="Ecke löschen" ${P.poly.length < 4 ? 'disabled' : ''}>×</button></div>`).join('')}</div>
+  <button class="btn" id="pvAdd">+ Ecke</button><p class="note" style="margin:0">x ab linker Ecke an der Straße, z von der Straße weg. Im Lageplan Ecken mit „Auswählen“ ziehen.</p>` : ''}
+  <p class="kpi"><b>${fmt(plotArea(), 0)} m²</b><span>Grundstück · bebaut ${fmt(c.area, 1)} m² · GRZ ${fmt(c.grz, 2)}</span></p>
+  <label class="ck"><input type="checkbox" id="bfOn" ${B.on ? 'checked' : ''}> Baufenster einzeichnen</label>
+  ${B.on ? `<div class="g2"><label class="f">Abstand zur Straße m<input type="number" step=".5" id="bfFront" value="${B.front}"></label><label class="f">Abstand zu den übrigen Grenzen m<input type="number" step=".5" id="bfSide" value="${B.side}"></label></div>
+  <p class="note" style="margin:0">${c.out > .01 ? `<b style="color:#c0392b">Das Haus ragt bis ${fmt(c.out)} m aus dem Baufenster.</b>` : 'Das Haus liegt im Baufenster.'} Maßgeblich sind Bebauungsplan und Abstandsflächen der Landesbauordnung (oft 0,4 H, mindestens 3 m).</p>` : ''}`;
+}
+function bindPlotCard() {
+  const P = S.plot;
+  $('#plotPoly').onchange = e => { push(); if (e.target.checked) P.poly = plotPoly().map(p => [...p]); else { delete P.poly; } plotNorm(); commit(); };
+  document.querySelectorAll('[data-pv]').forEach(el => { const i = +el.dataset.pv;
+    el.querySelectorAll('[data-c]').forEach(inp => inp.onchange = () => { push(); P.poly[i][+inp.dataset.c] = Math.max(0, +inp.value || 0); plotNorm(); commit(); });
+    el.querySelector('[data-del]').onclick = () => { if (P.poly.length < 4) return; push(); P.poly.splice(i, 1); plotNorm(); commit(); }; });
+  $('#pvAdd')?.addEventListener('click', () => { push(); let bi = 0, bl = 0; P.poly.forEach((a, i) => { const L = V2.dist(a, P.poly[(i + 1) % P.poly.length]); if (L > bl) { bl = L; bi = i; } }); const a = P.poly[bi], b = P.poly[(bi + 1) % P.poly.length]; P.poly.splice(bi + 1, 0, V2.mul(V2.add(a, b), .5)); plotNorm(); commit(); });
+  $('#bfOn').onchange = e => { push(); P.bf = { front: 3, side: 3, ...(P.bf || {}), on: e.target.checked }; commit(); };
+  $('#bfFront')?.addEventListener('change', e => { push(); P.bf.front = clamp(+e.target.value || 0, 0, 50); commit(); });
+  $('#bfSide')?.addEventListener('change', e => { push(); P.bf.side = clamp(+e.target.value || 0, 0, 50); commit(); });
 }
 /* ---------- Kamera / Modi ---------- */
 const walk = { yaw: 0, pitch: 0, pos: new THREE.Vector3(), keys: {} };
@@ -1667,7 +1820,7 @@ renderer.domElement.addEventListener('pointerdown', e => {
   else if (!ui.site && !curBld() && isFree() && tool === 'opening') {
     const lx = g.x - h.x, lz = g.z - h.z, hit = freeOpHit(lx, lz);
     if (hit) { push(); ui.selOp = hit.id; ui.selItem = null; ui.selWall = null; drag = { op: hit, g }; renderAus(); build(); renderer.domElement.setPointerCapture(e.pointerId); return; }
-    const wh = wallHit(lx, lz); if (!wh) return toast('Bitte auf eine Wand klicken.'); if (wh.w.m) return toast('Fenster in Bogenwänden folgen in einer späteren Vorabversion – bitte eine gerade Wand wählen.');
+    const wh = wallHit(lx, lz); if (!wh) return toast('Bitte auf eine Wand klicken.');
     const K = ui.opK || 'fenster', D = OPKINDS[K], L = pathLen(wallPath(wh.w)); if (L < D.w + .3) return toast('Die Wand ist zu kurz für dieses Element.');
     push(); S.ops ||= []; const o = { id: uid('w'), f: ui.f, side: null, wall: wh.w.id, k: K, w: D.w, h: D.h, sill: D.sill, pos: clamp(Math.round(wh.s * 20) / 20, D.w / 2 + .1, L - D.w / 2 - .1) };
     S.ops.push(o); ui.selOp = o.id; ui.selItem = null; commit(); return;
@@ -1693,6 +1846,9 @@ renderer.domElement.addEventListener('pointerdown', e => {
     if (ui.site) { drag = { house: 1, draw: 1, g }; }
     else { const sp = space(), [l0, m0] = sp.toL(g.x, g.z), lx = clamp(snap(l0), sp.x0 ?? 0, sp.x1 ?? sp.w), lz = clamp(snap(m0), sp.z0 ?? 0, sp.z1 ?? sp.d); const r = { id: uid('r'), f: sp.f, ...(sp.b ? { b: sp.b } : {}), name: 'Raum', type: 'wohnen', x: lx, z: lz, w: .25, d: .25 }; S.rooms.push(r); ui.sel = r.id; drag = { draw: 1, r, x0: lx, z0: lz, sp }; }
   } else if (ui.site) {
+    const pvi = S.plot.poly ? S.plot.poly.findIndex(p => Math.hypot(p[0] - g.x, p[1] - g.z) < .6) : -1;
+    if (pvi >= 0) { push(); ui.selPv = pvi; drag = { pv: pvi }; build(); renderer.domElement.setPointerCapture(e.pointerId); return; }
+    if (ui.selPv != null) ui.selPv = null;
     const hit = siteHit(g);
     if (!hit) { if (ui.selObj) selectObj(null, false); return; }
     push();
@@ -1727,7 +1883,8 @@ renderer.domElement.addEventListener('pointermove', e => {
   }
   if (drag.walk) { walk.yaw = drag.yaw - (e.clientX - drag.x) * .005; walk.pitch = clamp(drag.pitch - (e.clientY - drag.y) * .005, -1.2, 1.2); return; }
   const g = groundAt(e); if (!g) return; const h = H(); drag.moved = true;
-  if (drag.wall) dragWall(drag, g.x - h.x, g.z - h.z, e.shiftKey);
+  if (drag.pv != null) { S.plot.poly[drag.pv] = snapPt(g).map(v => Math.max(0, v)); }
+  else if (drag.wall) dragWall(drag, g.x - h.x, g.z - h.z, e.shiftKey);
   else if (drag.under) { drag.under.x = drag.o.x + g.x - drag.g.x; drag.under.z = drag.o.z + g.z - drag.g.z; }
   else if (drag.item) {
     const it = drag.item, [lx, lz] = drag.sp.toL(g.x, g.z), st = LIB[it.k].g === 'moebel' || it.k === 'treppe' ? .05 : .05;
@@ -1770,7 +1927,8 @@ renderer.domElement.addEventListener('pointerup', async e => {
       if (a) { r.name = a.n || r.name; r.type = a.t; } else { S.rooms = S.rooms.filter(q => q !== r); }
       commit();
     }
-  } else if (d && d.wall) { if (d.moved) { normalizeFree(); commit(); } else { hist.pop(); renderRooms(); build(); } }
+  } else if (d && d.pv != null) { if (d.moved) { plotNorm(); commit(); } else { hist.pop(); build(); } }
+  else if (d && d.wall) { if (d.moved) { normalizeFree(); commit(); } else { hist.pop(); renderRooms(); build(); } }
   else if (d && (d.item || d.op)) { if (d.moved) commit(); else { hist.pop(); renderAus(); build(); } }
   else if (d && !d.walk) { if (d.moved) commit(); else { hist.pop(); renderRooms(); renderPhotos(); build(); } }
   if (down && !d && (ui.mode === 'innen' || ui.mode === 'aussen') && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 5) {
@@ -1861,13 +2019,13 @@ const num = (k, l, v, st = .05, mn = '', mx = '') => `<label class="f">${l}<inpu
 const sel = (k, l, v, opts) => `<label class="f">${l}<select data-k="${k}">${opts.map(([a, b]) => `<option value="${a}" ${a === v ? 'selected' : ''}>${b}</option>`).join('')}</select></label>`;
 function renderHaus() {
   const h = H(), P = S.plot;
-  $('#pHaus').innerHTML = `<div class="h3">Grundstück</div><div class="g2">${num('plot.w', 'Breite (an der Straße) m', P.w, .5, 8, 120)}${num('plot.d', 'Tiefe m', P.d, .5, 10, 200)}</div>
+  $('#pHaus').innerHTML = `<div class="h3">Grundstück</div>${P.poly ? '' : `<div class="g2">${num('plot.w', 'Breite (an der Straße) m', P.w, .5, 8, 120)}${num('plot.d', 'Tiefe m', P.d, .5, 10, 200)}</div>`}${renderPlotCard()}
   <div class="h3">Lage des Hauses</div><div class="g2">${num('house.x', 'Abstand linke Grenze m', h.x, .25, 0)}${num('house.z', 'Abstand zur Straße m', h.z, .25, 0)}</div>
   <div class="h3">Baukörper</div>${isFree() ? `<p class="kpi"><b>Freier Grundriss</b><span>${S.walls.length} Wände · Außenmaß ${fmt(h.w)} × ${fmt(h.d)} m${footprint(FL().find(f => f >= 0) ?? 0) ? ` · Grundfläche ${fmt(Math.abs(polyArea(footprint(FL().find(f => f >= 0) ?? 0))), 1)} m²` : ''}</span></p><p class="note" style="margin:0">Wände zeichnest du im Grundriss mit „Wand zeichnen“ und „Bogenwand“, Räume legt „Raum erkennen“ an.</p><button class="btn" id="freeOff">Zurück zum Rechteck-Haus</button>` : `<p class="note" style="margin:0">Schräge Wände, Rundungen und Vielecke: </p><button class="btn" id="freeOn">Freien Grundriss beginnen</button>`}<div class="g2">${isFree() ? '' : num('house.w', 'Breite m', h.w, .25, 4, 40) + num('house.d', 'Tiefe m', h.d, .25, 4, 40)}
   ${sel('house.floors', 'Vollgeschosse', String(h.floors), [['1', '1 (EG)'], ['2', '2 (EG + OG)'], ['3', '3']])}${num('house.fh', 'Geschosshöhe m', h.fh, .05, 2.4, 3.5)}</div>
   <label class="ck"><input type="checkbox" data-k="house.cellar" ${h.cellar ? 'checked' : ''}> Keller (KG, 2,60 m)</label>
   ${h.roof !== 'flach' ? `<div class="g2"><label class="ck" style="align-self:end"><input type="checkbox" data-k="house.dg" ${h.dg ? 'checked' : ''}> Dachgeschoss ausgebaut</label>${h.dg ? num('house.knee', 'Kniestock m', h.knee, .05, 0, 2) : '<span></span>'}</div>` : ''}
-  <div class="g2">${sel('house.roof', 'Dachform', h.roof, [['sattel', 'Satteldach'], ['pult', 'Pultdach'], ['flach', 'Flachdach']])}${num('house.pitch', 'Dachneigung °', h.pitch, 1, 3, 55)}
+  <div class="g2">${sel('house.roof', 'Dachform', h.roof, ROOFS)}${num('house.pitch', 'Dachneigung °', h.pitch, 1, 3, 55)}
   ${sel('house.ridge', 'First', h.ridge, [['x', 'parallel zur Straße'], ['z', 'senkrecht zur Straße']])}<span></span>
   <label class="f">Fassade<input type="color" data-k="house.color" value="${h.color}"></label><label class="f">Dach<input type="color" data-k="house.roofColor" value="${h.roofColor}"></label></div>
   ${isFree() ? '<!--' : ''}<div class="h3">Gebäudeflügel (L-, U-, T-Form)</div>
@@ -1879,7 +2037,7 @@ function renderHaus() {
     <label class="f">Neigung °<input type="number" step="1" data-q="pitch" value="${q.pitch}"></label><label class="f">First<select data-q="ridge"><option value="x">quer</option><option value="z" ${q.ridge === 'z' ? 'selected' : ''}>längs</option></select></label></div></div>`).join('')}
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="wgL">+ L-Form</button><button class="btn" id="wgU">+ U-Form</button><button class="btn" id="wgT">+ T-Form</button><button class="btn" id="wgAdd">+ Flügel</button></div>
   <p class="note" style="margin:0">Versatz = Lage entlang der Hausseite ab linker bzw. vorderer Ecke. Räume im Flügel zeichnest du im selben Geschoss wie im Haus; eine Innentür auf der Hauswand wird zum Durchgang.</p>${isFree() ? '-->' : ''}
-  ${h.roof !== 'flach' ? `<div class="h3">Dachfenster und Gauben</div>
+  ${!simpleRoof() ? '<p class="note" style="margin:0">Gauben, Dachfenster und die PV-Belegung gibt es für Sattel-, Pult- und Flachdach über einer rechteckigen Grundfläche.</p>' : ''}${h.roof !== 'flach' && simpleRoof() ? `<div class="h3">Dachfenster und Gauben</div>
   ${S.roofOps.map((q, i) => `<div class="obj" data-ro="${i}"><div class="top"><b>${q.k === 'gaube' ? 'Gaube' : 'Dachfenster'}</b><button class="x" data-del aria-label="Löschen">×</button></div><div class="g4">
     <label class="f">Dachfläche<select data-q="face"><option value="0">${h.ridge === 'x' ? 'vorn (Straße)' : 'links'}</option>${h.roof === 'sattel' ? `<option value="1" ${q.face ? 'selected' : ''}>${h.ridge === 'x' ? 'hinten' : 'rechts'}</option>` : ''}</select></label>
     ${[['u', 'Lage m'], ['v', 'ab Wand m'], ['w', 'Breite'], ['h', 'Höhe']].map(([k, l]) => `<label class="f">${l}<input type="number" step=".05" data-q="${k}" value="${q[k]}"></label>`).join('')}</div></div>`).join('')}
@@ -1900,7 +2058,7 @@ function renderHaus() {
   ${num('house.y0', 'Höhenlage Haus über Straße m (Rohfußboden EG = Wert)', h.y0 || 0, .05, -3, 5)}${S.terrain.on ? '<button class="btn" id="yFit">Haus ans Gelände anpassen</button>' : ''}
   ${S.terrain.on ? (() => { const ex = excavation(S.terrain, S.plot, h, h.cellar ? fy(-1) - .35 : -.6); return `<div class="g2">${num('terrain.hl', 'hinten links m', S.terrain.hl, .1, -20, 20)}${num('terrain.hr', 'hinten rechts m', S.terrain.hr, .1, -20, 20)}${num('terrain.vl', 'vorn links (Straße) m', S.terrain.vl, .1, -20, 20)}${num('terrain.vr', 'vorn rechts (Straße) m', S.terrain.vr, .1, -20, 20)}</div>
   <p class="note" style="margin:0">Höhen über (+) oder unter (−) der Straße. Gelände am Haus ${fmt(ex.min)} bis ${fmt(ex.max)} m, Baugrube ca. ${fmt(ex.depth)} m tief, <b>Aushub ca. ${fmt(ex.vol, 0)} m³</b> (mit Arbeitsraum und Böschung). Das Haus liegt auf ${fmt(h.y0 || 0)} m.</p>`; })() : `<p class="note" style="margin:0">Aushub der Baugrube bei ebenem Gelände: ca. ${fmt(excavation(S.terrain, S.plot, h, h.cellar ? fy(-1) - .35 : -.6).vol, 0)} m³.</p>`}`;
-  bind('#pHaus');
+  bind('#pHaus'); bindPlotCard();
   $('#pHaus').querySelectorAll('[data-ro]').forEach(el => { const q = S.roofOps[+el.dataset.ro];
     el.querySelectorAll('[data-q]').forEach(inp => inp.onchange = () => { push(); const k = inp.dataset.q; q[k] = k === 'face' ? +inp.value : clamp(+inp.value || 0, k === 'w' || k === 'h' ? .4 : 0, 60); commit(); });
     el.querySelector('[data-del]').onclick = () => { push(); S.roofOps = S.roofOps.filter(x => x !== q); commit(); }; });
@@ -2250,7 +2408,7 @@ function rainNow() {
   const surfaces = S.objects.filter(o => KINDS[o.k].g === 'flaeche' && o.mat !== 'beet').map(o => ({ a: o.w * o.d, c: RUNOFF[o.mat] ?? .5 }));
   const R0 = S.rain; return rainCalc({ roofs, surfaces, mm: R0.mm, persons: R0.persons, garden: R0.garden, rain: R0.storm, pore: R0.pore, kf: R0.kf });
 }
-function pvNow() { const faces = pvRoof(houseRoof(), S.loc.north, S.loc.lat), on = faces.filter((F, i) => F.flat || S.pv.faces[i]); return { faces, kwp: on.reduce((a, F) => a + F.kwp, 0), kwh: on.reduce((a, F) => a + F.kwh, 0), n: on.reduce((a, F) => a + F.n, 0) }; }
+function pvNow() { const faces = simpleRoof() ? pvRoof(houseRoof(), S.loc.north, S.loc.lat) : [], on = faces.filter((F, i) => F.flat || S.pv.faces[i]); return { faces, kwp: on.reduce((a, F) => a + F.kwp, 0), kwh: on.reduce((a, F) => a + F.kwh, 0), n: on.reduce((a, F) => a + F.n, 0) }; }
 // Sonnenstunden an einem Punkt für einen Tag (Blick zur Sonne alle 10 Minuten, Verschattung durch Gebäude, Bäume, Zäune)
 function sunHours(x, z, y0, dateStr) {
   const [Y, Mo, D] = dateStr.split('-').map(Number); let hrs = 0; const rc = new THREE.Raycaster(), casters = [];
@@ -2728,12 +2886,12 @@ const ovalP = (o, n = 40) => Array.from({ length: n }, (_, i) => o2w(o, Math.cos
 const projRoute = pts => pts.map(p => [p[0], p[2]]).filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > .01);
 function sitePrims() {
   const P = S.plot, h = H(), out = [], pl = (L, p, c) => out.push({ L, t: 'pl', p, c }), tx = (L, x, y, t, hh = .35, a = 'l') => out.push({ L, t: 'tx', x, y, s: t, h: hh, a });
-  pl('GRENZE', rectP(0, 0, P.w, P.d), 1);
+  pl('GRENZE', plotPoly(), 1); const bf = baufenster(); if (bf) { pl('BAUGRENZE', bf, 1); tx('BAUGRENZE', bf[0][0] + .3, bf[0][1] + .3, 'Baufenster', .3); }
   pl('STRASSE', [[-3, 0], [P.w + 3, 0]]); pl('STRASSE', [[-3, -2.5], [P.w + 3, -2.5]]); pl('STRASSE', [[-3, -9], [P.w + 3, -9]]);
   tx('STRASSE', P.w / 2, -6, 'Straße', .7, 'c'); tx('STRASSE', P.w / 2, -1.6, 'Gehweg', .4, 'c');
-  pl('HAUS', rectP(h.x, h.z, h.w, h.d), 1);
+  if (isFree()) housePolysWorld().forEach(p => pl('HAUS', p, 1)); else pl('HAUS', rectP(h.x, h.z, h.w, h.d), 1);
   for (const q of S.wings) { const [a, b, c2, d2] = wingRect(q); pl('HAUS', rectP(h.x + a, h.z + b, c2 - a, d2 - b), 1); }
-  if (h.roof !== 'flach') pl('BEMASSUNG', h.ridge === 'x' ? [[h.x, h.z + (h.roof === 'sattel' ? h.d / 2 : h.d)], [h.x + h.w, h.z + (h.roof === 'sattel' ? h.d / 2 : h.d)]] : [[h.x + (h.roof === 'sattel' ? h.w / 2 : h.w), h.z], [h.x + (h.roof === 'sattel' ? h.w / 2 : h.w), h.z + h.d]]);
+  if (h.roof !== 'flach' && simpleRoof()) pl('BEMASSUNG', h.ridge === 'x' ? [[h.x, h.z + (h.roof === 'sattel' ? h.d / 2 : h.d)], [h.x + h.w, h.z + (h.roof === 'sattel' ? h.d / 2 : h.d)]] : [[h.x + (h.roof === 'sattel' ? h.w / 2 : h.w), h.z], [h.x + (h.roof === 'sattel' ? h.w / 2 : h.w), h.z + h.d]]);
   tx('TEXT', h.x + h.w / 2, h.z + h.d / 2 + .3, 'Wohnhaus', .6, 'c');
   tx('TEXT', h.x + h.w / 2, h.z + h.d / 2 - .6, `${h.cellar ? 'KG + ' : ''}${FL().filter(f => f >= 0).map(fname).join(' + ')} · First ${sg(hTop() + roofMax())} m`, .35, 'c');
   // Grenzabstände
@@ -2792,7 +2950,7 @@ function northPrims(out) {
 }
 function bestandPrims() {
   const P = S.plot, h = H(), out = [], pl = (L, p, c) => out.push({ L, t: 'pl', p, c });
-  pl('GRENZE', rectP(0, 0, P.w, P.d), 1); pl('STRASSE', [[-3, 0], [P.w + 3, 0]]); pl('HAUS', rectP(h.x, h.z, h.w, h.d), 1);
+  pl('GRENZE', plotPoly(), 1); pl('STRASSE', [[-3, 0], [P.w + 3, 0]]); housePolysWorld().forEach(p => pl('HAUS', p, 1));
   for (const o of S.objects) if (KINDS[o.k].g === 'bau' || KINDS[o.k].g === 'wasser') pl(KINDS[o.k].g === 'bau' ? 'NEBENGEBAEUDE' : 'WASSER', o.shape === 'oval' ? ovalP(o) : corners(o), 1);
   asbuiltPrims(out, true); northPrims(out);
   out.push({ L: 'TEXT', t: 'tx', x: P.w / 2, y: -1.2, s: 'Bestandsplan – Maße ab nächster Hausecke, Tiefe unter Gelände', h: .4, a: 'c' });
@@ -3374,7 +3532,7 @@ async function checkUpdate(manual) {
 // Beispielhaus mit Elektro-Vorschlag in allen Räumen
 function sampleFull() { S = sample(); suggestElec(allSpaces()); return S; }
 // Testzugang für automatische Prüfungen (nur mit ?selftest in der Adresse)
-if (new URLSearchParams(location.search).has('selftest')) window.__hp = { world, get ui() { return ui; }, get draft() { return draft; }, buildReport, sitePrims, floorPrims, allSheets, toDxf, buildIfc, costs: () => costs(S, costMeasures()), get S() { return S; }, scr(x, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, fy(ui.f), z).applyMatrix4(world.matrixWorld).project(ocam); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, wallFaces, footprint };
+if (new URLSearchParams(location.search).has('selftest')) window.__hp = { world, get ui() { return ui; }, get draft() { return draft; }, buildReport, sitePrims, floorPrims, allSheets, toDxf, buildIfc, costs: () => costs(S, costMeasures()), get S() { return S; }, scr(x, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, fy(ui.f), z).applyMatrix4(world.matrixWorld).project(ocam); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, wallFaces, footprint, houseRoof, plotCheck, wallPath };
 
 /* ---------- Start ---------- */
 async function boot() {

@@ -135,13 +135,13 @@ function obox(len, hgt, th, col, cx, cy, cz, ang, ud, m) { const g = new THREE.M
 function buildFreeWalls(f, Hw, ud) {
   const h = H(), glass = mat('#9cc3dc', { transparent: true, opacity: .45, roughness: .1 }), ends = wallsOf(f).flatMap(w => [w.a, w.b]);
   for (const w of wallsOf(f)) {
-    const p = wallPath(w), col = w.id === ui.selWall ? '#ff8a5c' : w.k === 'aussen' ? (f < 0 ? '#b4b3ae' : h.color) : '#f3f1ed', ops = p.length === 2 ? [...wallOps(w), ...innerDoors(w)] : [];
+    const p = wallPath(w), col = w.id === ui.selWall ? '#ff8a5c' : w.k === 'aussen' ? (f < 0 ? '#b4b3ae' : h.color) : '#f3f1ed', ops = p.length === 2 ? [...wallOps(w), ...innerDoors(w)] : wallOps(w); let acc = 0;
     const joinA = ends.filter(q => V2.dist(q, w.a) < .03).length > 1, joinB = ends.filter(q => V2.dist(q, w.b) < .03).length > 1;
     for (let i = 1; i < p.length; i++) {
       const a = p[i - 1], b = p[i], L = V2.dist(a, b), ang = Math.atan2(b[1] - a[1], b[0] - a[0]), d = [(b[0] - a[0]) / (L || 1), (b[1] - a[1]) / (L || 1)];
       const ext0 = i === 1 && joinA && p.length === 2 ? w.t / 2 : 0, ext1 = i === p.length - 1 && joinB && p.length === 2 ? w.t / 2 : 0;
       const piece = (s0, s1, y0, y1, c = col, th = w.t, m) => { if (s1 - s0 < .005 || y1 - y0 < .005) return; const mid = (s0 + s1) / 2; obox(s1 - s0, y1 - y0, th, c, h.x + a[0] + d[0] * mid, fy(f) + (y0 + y1) / 2, h.z + a[1] + d[1] * mid, ang, { ...ud, wall: w.id }, m); };
-      let s = -ext0; const cutsHere = ops.map(o => [o.pos - o.w / 2, o.pos + o.w / 2, o]).sort((x, y) => x[0] - y[0]);
+      let s = -ext0; const cutsHere = ops.map(o => [Math.max(s, o.pos - o.w / 2 - acc), Math.min(L + ext1, o.pos + o.w / 2 - acc), o]).filter(([x, y]) => y - x > .005).sort((x, y) => x[0] - y[0]); acc += L;
       for (const [o0, o1, o] of cutsHere) {
         piece(s, o0, 0, Hw); const y1 = Math.min(Hw, o.sill + o.h);
         if (o.sill > 0) piece(o0, o1, 0, Math.min(o.sill, Hw)); if (Hw > y1) piece(o0, o1, y1, Hw);
@@ -174,7 +174,7 @@ function buildFree(cut) {
   }
   // Dach: bei rechteckigem Grundriss wie bisher, sonst vorerst Flachdach (Walm- und Zeltdach folgen)
   const top = fl[fl.length - 1], fp = footprint(top), rect = fp && fp.length === 4 && fp.every((q, i) => { const r = fp[(i + 1) % 4]; return Math.abs(q[0] - r[0]) < .01 || Math.abs(q[1] - r[1]) < .01; });
-  if (rect || (h.roof === 'flach' && !fp)) { const keep = { x: h.x, z: h.z, w: h.w, d: h.d }; if (fp) { const b = polyBox(fp); Object.assign(h, { x: h.x + b[0], z: h.z + b[1], w: b[2] - b[0], d: b[3] - b[1] }); } try { buildRoof(); } finally { Object.assign(h, keep); } } else if (fp) { const fr = offsetPoly(fp, .3); polySlab(fr, hTop(), .3, h.roofColor, { roof: 1 }); }
+  if (!simpleRoof()) buildFieldRoof(); else if (rect || (h.roof === 'flach' && !fp)) { const keep = { x: h.x, z: h.z, w: h.w, d: h.d }; if (fp) { const b = polyBox(fp); Object.assign(h, { x: h.x + b[0], z: h.z + b[1], w: b[2] - b[0], d: b[3] - b[1] }); } try { buildRoof(); } finally { Object.assign(h, keep); } } else if (fp) { const fr = offsetPoly(fp, .3); polySlab(fr, hTop(), .3, h.roofColor, { roof: 1 }); }
 }
 // Wand am Punkt (Hauskoordinaten) im aktuellen Geschoss
 function wallHit(lx, lz) { let best = null; for (const w of wallsOf(ui.f)) { const d = wallDist(w, lx, lz); if (d.d < w.t / 2 + .15 && (!best || d.d < best.d)) best = { w, d: d.d, s: d.s }; } return best; }
@@ -254,7 +254,8 @@ function freePrims(f, x0, z0, pl, tx) {
   const W = p => [x0 + p[0], z0 + p[1]];
   for (const w of wallsOf(f)) {
     const p = wallPath(w), n = p.map((q, i) => { const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], d = V2.sub(b, a), L = V2.len(d) || 1; return [-d[1] / L, d[0] / L]; }), t = w.t / 2;
-    if (p.length > 2) { pl('WAENDE', p.map((q, i) => W(V2.add(q, V2.mul(n[i], t))))); pl('WAENDE', p.map((q, i) => W(V2.sub(q, V2.mul(n[i], t))))); pl('WAENDE', [W(V2.add(p[0], V2.mul(n[0], t))), W(V2.sub(p[0], V2.mul(n[0], t)))]); pl('WAENDE', [W(V2.add(p.at(-1), V2.mul(n.at(-1), t))), W(V2.sub(p.at(-1), V2.mul(n.at(-1), t)))]); continue; }
+    if (p.length > 2) { for (const o of wallOps(w)) { const s0 = o.pos - o.w / 2, s1 = o.pos + o.w / 2, seg = [pathAt(p, s0).p, ...p.filter((q, i) => { const s = pathLen(p.slice(0, i + 1)); return s > s0 && s < s1; }), pathAt(p, s1).p]; pl(OPKINDS[o.k]?.door ? 'TUER' : 'FENSTER', seg.map(W)); for (const s of [s0, s1]) { const q = pathAt(p, s); pl(OPKINDS[o.k]?.door ? 'TUER' : 'FENSTER', [W(V2.add(q.p, V2.mul([-q.d[1], q.d[0]], t))), W(V2.sub(q.p, V2.mul([-q.d[1], q.d[0]], t)))]); } }
+      pl('WAENDE', p.map((q, i) => W(V2.add(q, V2.mul(n[i], t))))); pl('WAENDE', p.map((q, i) => W(V2.sub(q, V2.mul(n[i], t))))); pl('WAENDE', [W(V2.add(p[0], V2.mul(n[0], t))), W(V2.sub(p[0], V2.mul(n[0], t)))]); pl('WAENDE', [W(V2.add(p.at(-1), V2.mul(n.at(-1), t))), W(V2.sub(p.at(-1), V2.mul(n.at(-1), t)))]); continue; }
     const [a, b] = p, d = V2.mul(V2.sub(b, a), 1 / (V2.dist(a, b) || 1)), nn = n[0], ops = wallOps(w).map(o => [o.pos - o.w / 2, o.pos + o.w / 2, o]).sort((x, y) => x[0] - y[0]), L = V2.dist(a, b);
     const quad = (s0, s1) => [V2.add(V2.add(a, V2.mul(d, s0)), V2.mul(nn, t)), V2.add(V2.add(a, V2.mul(d, s1)), V2.mul(nn, t)), V2.sub(V2.add(a, V2.mul(d, s1)), V2.mul(nn, t)), V2.sub(V2.add(a, V2.mul(d, s0)), V2.mul(nn, t))].map(W);
     let s = 0; for (const [o0, o1, o] of ops) { if (o0 > s) pl('WAENDE', quad(s, o0), 1); const door = OPKINDS[o.k]?.door, q = quad(o0, o1); pl(door ? 'TUER' : 'FENSTER', q, 1); if (!door) pl('FENSTER', [W(V2.add(a, V2.mul(d, o0))), W(V2.add(a, V2.mul(d, o1)))]); s = o1; }

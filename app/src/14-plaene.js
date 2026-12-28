@@ -4,12 +4,12 @@ const ovalP = (o, n = 40) => Array.from({ length: n }, (_, i) => o2w(o, Math.cos
 const projRoute = pts => pts.map(p => [p[0], p[2]]).filter((p, i, a) => !i || Math.hypot(p[0] - a[i - 1][0], p[1] - a[i - 1][1]) > .01);
 function sitePrims() {
   const P = S.plot, h = H(), out = [], pl = (L, p, c) => out.push({ L, t: 'pl', p, c }), tx = (L, x, y, t, hh = .35, a = 'l') => out.push({ L, t: 'tx', x, y, s: t, h: hh, a });
-  pl('GRENZE', rectP(0, 0, P.w, P.d), 1);
+  pl('GRENZE', plotPoly(), 1); const bf = baufenster(); if (bf) { pl('BAUGRENZE', bf, 1); tx('BAUGRENZE', bf[0][0] + .3, bf[0][1] + .3, 'Baufenster', .3); }
   pl('STRASSE', [[-3, 0], [P.w + 3, 0]]); pl('STRASSE', [[-3, -2.5], [P.w + 3, -2.5]]); pl('STRASSE', [[-3, -9], [P.w + 3, -9]]);
   tx('STRASSE', P.w / 2, -6, 'Straße', .7, 'c'); tx('STRASSE', P.w / 2, -1.6, 'Gehweg', .4, 'c');
-  pl('HAUS', rectP(h.x, h.z, h.w, h.d), 1);
+  if (isFree()) housePolysWorld().forEach(p => pl('HAUS', p, 1)); else pl('HAUS', rectP(h.x, h.z, h.w, h.d), 1);
   for (const q of S.wings) { const [a, b, c2, d2] = wingRect(q); pl('HAUS', rectP(h.x + a, h.z + b, c2 - a, d2 - b), 1); }
-  if (h.roof !== 'flach') pl('BEMASSUNG', h.ridge === 'x' ? [[h.x, h.z + (h.roof === 'sattel' ? h.d / 2 : h.d)], [h.x + h.w, h.z + (h.roof === 'sattel' ? h.d / 2 : h.d)]] : [[h.x + (h.roof === 'sattel' ? h.w / 2 : h.w), h.z], [h.x + (h.roof === 'sattel' ? h.w / 2 : h.w), h.z + h.d]]);
+  if (h.roof !== 'flach' && simpleRoof()) pl('BEMASSUNG', h.ridge === 'x' ? [[h.x, h.z + (h.roof === 'sattel' ? h.d / 2 : h.d)], [h.x + h.w, h.z + (h.roof === 'sattel' ? h.d / 2 : h.d)]] : [[h.x + (h.roof === 'sattel' ? h.w / 2 : h.w), h.z], [h.x + (h.roof === 'sattel' ? h.w / 2 : h.w), h.z + h.d]]);
   tx('TEXT', h.x + h.w / 2, h.z + h.d / 2 + .3, 'Wohnhaus', .6, 'c');
   tx('TEXT', h.x + h.w / 2, h.z + h.d / 2 - .6, `${h.cellar ? 'KG + ' : ''}${FL().filter(f => f >= 0).map(fname).join(' + ')} · First ${sg(hTop() + roofMax())} m`, .35, 'c');
   // Grenzabstände
@@ -68,7 +68,7 @@ function northPrims(out) {
 }
 function bestandPrims() {
   const P = S.plot, h = H(), out = [], pl = (L, p, c) => out.push({ L, t: 'pl', p, c });
-  pl('GRENZE', rectP(0, 0, P.w, P.d), 1); pl('STRASSE', [[-3, 0], [P.w + 3, 0]]); pl('HAUS', rectP(h.x, h.z, h.w, h.d), 1);
+  pl('GRENZE', plotPoly(), 1); pl('STRASSE', [[-3, 0], [P.w + 3, 0]]); housePolysWorld().forEach(p => pl('HAUS', p, 1));
   for (const o of S.objects) if (KINDS[o.k].g === 'bau' || KINDS[o.k].g === 'wasser') pl(KINDS[o.k].g === 'bau' ? 'NEBENGEBAEUDE' : 'WASSER', o.shape === 'oval' ? ovalP(o) : corners(o), 1);
   asbuiltPrims(out, true); northPrims(out);
   out.push({ L: 'TEXT', t: 'tx', x: P.w / 2, y: -1.2, s: 'Bestandsplan – Maße ab nächster Hausecke, Tiefe unter Gelände', h: .4, a: 'c' });

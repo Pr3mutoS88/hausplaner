@@ -106,6 +106,7 @@ function roofGroup(q, wallCol, roofCol, tw) {
   const w = new THREE.Group(); g.rotation.y = Math.PI / 2; g.position.set(0, 0, q.d); w.add(g); return w;
 }
 function buildRoof() {
+  if (!simpleRoof()) return buildFieldRoof();
   const h = H(), g = roofGroup(houseRoof(), h.color, h.roofColor, T); g.position.set(h.x, 0, h.z); add(g, { roof: 1 });
 }
 

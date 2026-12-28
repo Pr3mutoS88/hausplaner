@@ -80,6 +80,10 @@ export const houseRect = h => ({ x: h.x + h.w / 2, z: h.z + h.d / 2, w: h.w, d: 
 
 // Dachhöhe über einem Punkt (lx/lz ab linker vorderer Ecke). p: { w, d, roof, pitch, ridge, base, ov }
 export function roofG(p, lx, lz) {
+  if (p.field) { // beliebige Grundfläche: Traufvieleck und Höhenfeld
+    const e = p.eaves; let c = false; for (let i = 0, j = e.length - 1; i < e.length; j = i++) if ((e[i][1] > lz) !== (e[j][1] > lz) && lx < (e[j][0] - e[i][0]) * (lz - e[i][1]) / (e[j][1] - e[i][1]) + e[i][0]) c = !c;
+    return c ? p.base + p.field(lx, lz) : null;
+  }
   const t = Math.tan(p.pitch * RAD), o = p.roof === 'flach' ? 0 : (p.ov ?? .5);
   if (lx < -o || lz < -o || lx > p.w + o || lz > p.d + o) return null;
   const v = p.ridge === 'x' ? lz : lx, Sp = p.ridge === 'x' ? p.d : p.w;
@@ -87,7 +91,7 @@ export function roofG(p, lx, lz) {
   if (p.roof === 'pult') return p.base + v * t;
   return p.base + (Sp / 2 - Math.abs(v - Sp / 2)) * t;
 }
-export function roofRise(p) { const t = Math.tan(p.pitch * RAD), Sp = p.ridge === 'x' ? p.d : p.w; return p.roof === 'sattel' ? Sp / 2 * t : p.roof === 'pult' ? Sp * t : .3; }
+export function roofRise(p) { if (p.field) return p.rise; const t = Math.tan(p.pitch * RAD), Sp = p.ridge === 'x' ? p.d : p.w; return p.roof === 'sattel' ? Sp / 2 * t : p.roof === 'pult' ? Sp * t : .3; }
 export const objRoof = o => ({ w: o.w, d: o.d, roof: o.roof, pitch: o.pitch, ridge: o.ridge || 'x', base: floorY(o) + o.h, ov: o.k === 'carport' ? .15 : .3 });
 
 // Zaun: Segmente mit Länge und Toren; liefert Stücke [a, b, art] entlang jedes Segments
