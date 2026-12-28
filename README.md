@@ -12,6 +12,7 @@ Hausplaner 3D ist ein Linux-Programm, mit dem du Haus, Grundstück und Räume in
 |---|---|
 | [hausplaner-amd64.deb](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-amd64.deb) | Ubuntu, Linux Mint, Debian und verwandte Systeme. Wird über die Paketverwaltung installiert und erhält einen Eintrag im Startmenü. |
 | [hausplaner-x86_64.AppImage](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-x86_64.AppImage) | Alle anderen Linux-Systeme. Wird ohne Installation direkt gestartet. |
+| [hausplaner-x86_64.flatpak](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-x86_64.flatpak) | Linux-Systeme mit Flatpak (z. B. Fedora, Arch, openSUSE). Installation: `flatpak install --user ./hausplaner-x86_64.flatpak` (Flathub muss eingerichtet sein), Start: `flatpak run io.github.hausplaner`. Noch wenig erprobt. |
 | [hausplaner-setup-x64.exe](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-setup-x64.exe) | Windows 10 und 11 (64 Bit). Installer ohne Administratorrechte. Er ist nicht signiert, deshalb zeigt Windows beim ersten Start „Der Computer wurde durch Windows geschützt“: auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken. |
 | [SHA256SUMS.txt](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/SHA256SUMS.txt) | Prüfsummen zum Kontrollieren der Downloads |
 | [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | Lizenzen der enthaltenen Bausteine Dritter |

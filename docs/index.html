@@ -363,9 +363,19 @@ sudo apt install /tmp/hausplaner.deb</code></pre><button class="copy" type="butt
 chmod +x ~/hausplaner.AppImage && ~/hausplaner.AppImage</code></pre><button class="copy" type="button">Kopieren</button></div>
       </div>
       <div class="card">
+        <h3>Flatpak (Fedora, Arch, openSUSE …)</h3>
+        <span class="file">hausplaner-x86_64.flatpak</span>
+        <p class="meta">Flatpak-Paket · ca. 92 MB · Laufzeit kommt von Flathub</p>
+        <a class="btn ghost" href="https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-x86_64.flatpak">Flatpak herunterladen</a>
+        <div class="code"><pre><code>flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user ./hausplaner-x86_64.flatpak
+flatpak run io.github.hausplaner</code></pre><button class="copy" type="button">Kopieren</button></div>
+        <p class="meta">Neu und noch wenig erprobt – Rückmeldungen willkommen.</p>
+      </div>
+      <div class="card">
         <h3>Windows 10 und 11</h3>
         <span class="file">hausplaner-setup-x64.exe</span>
-        <p class="meta">Installer · ca. 90 MB · ohne Administratorrechte</p>
+        <p class="meta">Installer · ca. 115 MB · ohne Administratorrechte</p>
         <a class="btn ghost" href="https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-setup-x64.exe">Installer herunterladen</a>
         <p class="meta">Der Installer ist nicht signiert. Windows zeigt beim ersten Start „Der Computer wurde durch Windows geschützt“: auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken. Neu und noch wenig erprobt – Rückmeldungen willkommen.</p>
       </div>
