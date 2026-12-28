@@ -113,6 +113,14 @@ textarea{width:100%;min-height:80px}
 .obj .top small{color:var(--mute);white-space:nowrap}
 .obj .sm{border:1px solid var(--line);background:none;border-radius:6px;min-height:34px;padding:0 8px;font-size:13px}
 .qty{font-size:13px}.qty td{padding:4px 6px}
+.kv{width:100%;border-collapse:collapse}.kv td,.kv th{border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.kv th{font-weight:700;padding:4px 6px}.kv tr.grp th{background:var(--bg)}
+.lib button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.kpi{margin:0;display:grid}.kpi b{font-size:22px}.kpi span{font-size:13px;color:var(--mute)}
+.chk{margin:0;padding-left:18px;font-size:13px;display:grid;gap:4px}.chk .warn{color:#b3261e}.chk .info{color:var(--mute)}
+.dot{width:12px;height:12px;border-radius:50%;flex:none}
+.lbl.el{font-size:10px;padding:1px 3px;border-left-width:2px;--c:#c9a400}
+#sunbar{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);z-index:4;display:none;gap:8px;align-items:center;flex-wrap:wrap;background:light-dark(#ffffffeb,#141b23eb);padding:6px 10px;border-radius:10px;box-shadow:0 2px 10px #0003;max-width:calc(100% - 20px);font-size:13px}
+#sunbar input[type=range]{width:200px}
 
 .dz{border:2px dashed var(--bp);border-radius:10px;padding:16px;text-align:center;background:var(--bg);display:grid;gap:8px;justify-items:center}
 .dz b{font-size:16px}
@@ -171,7 +179,9 @@ dialog .lb{width:100%;max-height:60vh;object-fit:contain;background:#000;border-
     <button class="chip" id="tLabels" aria-pressed="true">Beschriftungen</button>
     <button class="chip" id="tFlow" aria-pressed="false" title="Strom, Kalt- und Warmwasser fließen sichtbar durch die Leitungen">Fluss</button>
     <button class="chip" id="tSoil" aria-pressed="false">Erdreich transparent</button>
+    <button class="chip" id="tSun" aria-pressed="false" title="Sonnenstand nach Datum und Uhrzeit mit Schatten">Sonne</button>
   </div>
+  <div id="sunbar"><input type="date" id="sunDate" aria-label="Datum"><input type="range" id="sunHour" min="4" max="22" step="0.25" aria-label="Uhrzeit"><span id="sunVal"></span><button class="chip" id="sunPlay" aria-pressed="false">▶ Tag ablaufen</button><button class="chip" id="sunHrs">Sonnenstunden</button></div>
   <div class="ov bl" id="layers"></div>
   <div id="hint"></div>
   <div id="walk"><span></span><button data-k="f">↑</button><span></span><button data-k="l">←</button><button data-k="b">↓</button><button data-k="r">→</button></div>
@@ -209,7 +219,11 @@ dialog .lb{width:100%;max-height:60vh;object-fit:contain;background:#000;border-
   <details open><summary>Grundstück und Haus</summary><div class="pb" id="pHaus"></div></details>
   <details open id="dSite"><summary>Außenanlagen und Nebengebäude</summary><div class="pb" id="pSite"></div></details>
   <details open id="dRooms"><summary>Räume</summary><div class="pb" id="pRooms"></div></details>
-  <details><summary>Anschlüsse und Technik</summary><div class="pb" id="pConn"></div></details>
+  <details id="dAus"><summary>Einrichtung, Elektro, Fenster</summary><div class="pb" id="pAus"></div></details>
+  <details><summary>Anschlüsse, Technik, Regenwasser</summary><div class="pb" id="pConn"></div></details>
+  <details id="dCost"><summary>Kosten (Schätzung)</summary><div class="pb" id="pCost"></div></details>
+  <details id="dAsb"><summary>Bestand (wie gebaut)</summary><div class="pb" id="pAsb"></div></details>
+  <details id="dVar"><summary>Varianten</summary><div class="pb" id="pVar"></div></details>
   <details><summary>Projekt und Export</summary><div class="pb" id="pData"></div></details>
 </aside>
 </div>

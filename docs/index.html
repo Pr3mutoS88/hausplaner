@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Hausplaner 3D – Haus, Grundstück und Hausanschlüsse in 3D planen</title>
-<meta name="description" content="Haus, Grundstück und Räume in 3D planen – mit Schnitten durch alle Hausanschlüsse: Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser und Heizung. Garage, Gästehaus, Zaun und Teich planen, Planmappe als PDF und DXF für den Architekten. Lokal und offline unter Linux.">
+<meta name="description" content="Haus, Grundstück und Räume in 3D planen – mit Schnitten durch alle Hausanschlüsse: Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser und Heizung. Garage, Gästehaus, Zaun und Teich, Einrichtung, Elektro, Sonne, PV und Kosten planen; Planmappe als PDF, DXF und IFC für den Architekten. Lokal und offline unter Linux.">
 <meta property="og:title" content="Hausplaner 3D">
 <meta property="og:description" content="Haus planen bis in die Leitung: 3D-Modell, Schnitte durch alle Hausanschlüsse, PDF-Pläne als Unterlage – lokal unter Linux.">
 <meta property="og:image" content="https://pr3mutos88.github.io/hausplaner/bilder/og.jpg">
@@ -127,15 +127,15 @@
 
 <header class="hero">
   <div class="wrap">
-    <p class="eyebrow">Version 1.1.0 · Linux · komplett offline</p>
+    <p class="eyebrow">Version 1.2.0 · Linux · komplett offline</p>
     <h1>Haus planen.<br><span>Bis in die Leitung.</span></h1>
     <p class="lead">Grundstück, Haus und Räume als 3D-Modell, dazu Schnitte durch alle Hausanschlüsse, von der Versorgungsleitung in der Straße bis in jeden Raum. Grundrisse als PDF einlegen, Räume nachzeichnen, Fotos der Baustelle zuordnen. Lokal auf dem eigenen Rechner.</p>
     <div class="buttons">
       <a class="btn primary" href="#herunterladen">Herunterladen</a>
       <a class="btn ghost" href="https://github.com/Pr3mutoS88/hausplaner">Quellcode auf GitHub</a>
     </div>
-    <img class="shot" src="bilder/hero.webp" width="1920" height="1080" alt="Hausplaner 3D mit Beispielhaus, Garage, Gartenteich und Zaun in der Außenansicht">
-    <p class="caption">Direkt aus dem Programm: Beispielhaus mit Garage, Gartenteich, Bäumen und Doppelstabzaun auf dem Grundstück.</p>
+    <img class="shot" src="bilder/hero.webp" width="1920" height="1080" alt="Hausplaner 3D mit Beispielhaus, PV-Anlage auf dem Dach, Garage, Gartenteich und Zaun in der Außenansicht">
+    <p class="caption">Direkt aus dem Programm: Beispielhaus mit Photovoltaik, Garage, Gartenteich, Bäumen und Doppelstabzaun auf dem Grundstück.</p>
     <div class="stats">
       <div class="stat"><b>8</b><span>Leitungsarten vom Strom bis zur Heizung</span></div>
       <div class="stat"><b>5</b><span>Ansichten auf dasselbe Modell</span></div>
@@ -165,6 +165,13 @@
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21V10l5-3 5 3v11"/><path d="M13 21v-7h8v7"/><path d="M2 21h20"/></svg></div><h3>Garage, Gästehaus, Garten</h3><p>Garagen, Carports, Gerätehäuser, Gartenhäuser und Gästehäuser mit eigenen Räumen, dazu Teich, Pool, Terrasse, Wege, Beete und Bäume.</p></div>
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V6M10 20V6M16 20V6M22 20V6M2 10h22M2 16h22"/></svg></div><h3>Zäune und Tore</h3><p>Zäune frei zeichnen oder entlang der Grenze, sechs Arten von Doppelstab bis Gabione, mit Gartentüren und Einfahrtstoren.</p></div>
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12c3-4 5-4 8 0s5 4 8 0 3-3 4-2"/><circle cx="6" cy="12" r="1"/><circle cx="14" cy="12" r="1"/></svg></div><h3>Fluss sichtbar</h3><p>Strom gelb, Kaltwasser blau, Warmwasser rot: auf Knopfdruck fließen alle Leitungen sichtbar in ihrer Richtung.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6h18v6"/><path d="M5 12V8h14v4"/><path d="M3 18v2M21 18v2"/></svg></div><h3>Einrichtung</h3><p>Möbel, Küche und Sanitär frei setzen. Die Prüfung meldet versperrte Türen und zu wenig Platz, etwa vor der Küchenzeile.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></div><h3>Elektroplanung</h3><p>Steckdosen, Schalter, Leuchten, Netzwerk und Rauchmelder als Vorschlag nach DIN 18015-2, mit Belegungsplan der Verteilung.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V9l8-6 8 6v12"/><path d="M9 21v-6h6v6"/><path d="M3 9h18"/></svg></div><h3>Fenster, Türen, Treppen</h3><p>Fenster und Außentüren selbst setzen, Innentüren in die Wände, Treppen mit Deckenöffnung und Prüfung der Lauflänge.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg></div><h3>Sonne und Photovoltaik</h3><p>Schatten für jedes Datum und jede Uhrzeit, Sonnenstunden für Terrasse und Garten, PV-Module mit Jahresertrag.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></div><h3>Kosten und Varianten</h3><p>Kostenschätzung aus den Mengen des Modells mit eigenen Preisen. Varianten sichern und nebeneinander vergleichen.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20l6-8 4 4 4-6 6 10z"/></svg></div><h3>Gelände und Regenwasser</h3><p>Hanglage mit Aushub der Baugrube, Zisterne nach DIN 1989 und Rigole als Überschlag.</p></div>
+      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="10" r="2.5"/></svg></div><h3>Bestand wie gebaut</h3><p>Verlegte Leitungen vor dem Verfüllen einmessen: Tiefe, Datum, Foto und Maße ab Hausecke. Jahre später noch auffindbar.</p></div>
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></div><h3>Automatische Prüfung</h3><p>Warnt bei Wasserleitung über der Frosttiefe, zu wenig Gefälle zum Kanal, fehlendem Rückstauschutz, Grenzabständen und überlappenden Räumen.</p></div>
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l2-2h4l2 2"/></svg></div><h3>Fotos und Notizen</h3><p>Baustellenfotos einem Raum oder Anschluss zuordnen, mit Datum und Notiz, etwa die Lage der Hauseinführung vor dem Verfüllen.</p></div>
       <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2"/><path d="M12 7v6l-3 7M12 13l3 7M8 10h8"/></svg></div><h3>Rundgang</h3><p>Mit W A S D oder den Pfeiltasten durch jedes Geschoss gehen und die Räume aus Augenhöhe ansehen.</p></div>
@@ -242,6 +249,32 @@
     </div>
     <div class="split">
       <div>
+        <span class="tag">Innenausbau</span>
+        <h2>Einrichten, Elektro planen, Platz prüfen</h2>
+        <p class="sub">Möbel aus der Bibliothek in den Grundriss klicken, Steckdosen und Schalter rasten an der Wand ein. Ein Klick schlägt die Elektroausstattung für alle Räume vor.</p>
+        <ul>
+          <li><b>Bibliothek:</b> Sofa bis Doppelbett, Küchenzeile, Bad, Waschmaschine, Innentüren, Treppen</li>
+          <li><b>Elektro:</b> Vorschlag angelehnt an DIN 18015-2, Stromkreise mit Sicherungen und FI-Gruppen</li>
+          <li><b>Prüfung:</b> Überschneidungen, versperrte Türen, Bewegungsflächen, Treppenlänge, Rauchmelder</li>
+        </ul>
+      </div>
+      <div><img class="shot" src="bilder/einrichtung.webp" width="1220" height="680" alt="Grundriss Erdgeschoss von oben mit Möbeln, Steckdosen, Schaltern, Leuchten, Treppe und Fußbodenheizung" loading="lazy"></div>
+    </div>
+    <div class="split rev">
+      <div>
+        <span class="tag">Sonne</span>
+        <h2>Wo ist um 18 Uhr noch Sonne?</h2>
+        <p class="sub">Ort und Himmelsrichtung eingeben, dann Datum und Uhrzeit verschieben. Haus, Garage, Bäume und Zäune werfen echte Schatten.</p>
+        <ul>
+          <li><b>Tag ablaufen</b> lassen oder Uhrzeit direkt wählen</li>
+          <li><b>Sonnenstunden</b> für Terrasse, Teich und Garten an jedem Tag des Jahres</li>
+          <li><b>Photovoltaik:</b> Module je Dachfläche mit kWp und Ertrag im Jahr</li>
+        </ul>
+      </div>
+      <div><img class="shot" src="bilder/sonne.webp" width="1220" height="680" alt="Haus mit PV-Modulen auf dem Dach im Abendlicht, lange Schatten über dem Garten, unten die Leiste für Datum und Uhrzeit" loading="lazy"></div>
+    </div>
+    <div class="split">
+      <div>
         <span class="tag">Außenanlagen</span>
         <h2>Garage, Gästehaus, Zaun und Teich</h2>
         <p class="sub">Alles auf dem Grundstück wird mitgeplant: frei verschieben, in der Größe ändern und drehen. Nebengebäude bekommen ihre eigenen Leitungen.</p>
@@ -258,14 +291,15 @@
       <div>
         <span class="tag">Export</span>
         <h2>Fertig für den Architekten</h2>
-        <p class="sub">Ein Klick auf Exportieren erzeugt die komplette Planmappe als PDF im Format A3 oder eine Zeichnung als DXF für das CAD-Programm.</p>
+        <p class="sub">Ein Klick auf Exportieren erzeugt die komplette Planmappe als PDF im Format A3, eine Zeichnung als DXF oder das Gebäudemodell als IFC.</p>
         <ul>
-          <li><b>PDF:</b> Deckblatt, Lageplan, Grundrisse, Schnitte, Leitungsliste, Prüfung, Räume, Mengen</li>
+          <li><b>PDF:</b> Lageplan, Grundrisse mit Einrichtung und Elektro, Schnitte, Bestandsplan, Elektro-Belegung, Kosten, Kennwerte</li>
           <li><b>DXF:</b> eine Ebene je Bauteil und Leitungsart, Einheit Meter, in CAD als DWG speicherbar</li>
+          <li><b>IFC4 (BIM):</b> Wände mit Öffnungen, Decken, Dach, Räume, Treppen, Einrichtung, Elektro und Leitungen als Bauteile</li>
           <li>Jedes Blatt mit Maßstab, Maßstabsleiste und Plankopf</li>
         </ul>
       </div>
-      <div><img class="shot" src="bilder/export.webp" width="1220" height="589" alt="Seiten der PDF-Planmappe: Deckblatt, Lageplan, Grundriss, Schnitte, Leitungsliste und Mengen" loading="lazy"></div>
+      <div><img class="shot" src="bilder/export.webp" width="1220" height="589" alt="Seiten der PDF-Planmappe: Deckblatt, Grundriss mit Einrichtung, Schnitt, Bestandsplan, Elektro-Belegung und Kostenschätzung" loading="lazy"></div>
     </div>
     <div class="split">
       <div>
@@ -290,6 +324,8 @@
     <p class="sub">Alle Ausgaben entstehen aus demselben Modell und sind damit immer auf dem aktuellen Stand.</p>
     <div class="grid">
       <div class="card"><h3>Planmappe als PDF</h3><p>A3-Mappe für den Architekten: Deckblatt, Lageplan, Grundrisse, Schnitte, Leitungsliste, Prüfung, Räume und Mengen, mit Maßstab und Plankopf.</p></div>
+      <div class="card"><h3>Gebäudemodell als IFC</h3><p>Offenes BIM-Format für ArchiCAD, Revit, Allplan, Vectorworks und kostenlose IFC-Viewer, mit Eigenschaften je Bauteil.</p></div>
+      <div class="card"><h3>Kosten und Bestand</h3><p>Kostenschätzung nach Gewerken und Bestandsliste der verlegten Leitungen als CSV für die Tabellenkalkulation.</p></div>
       <div class="card"><h3>Zeichnung als DXF</h3><p>Für AutoCAD, ArchiCAD, Allplan, Vectorworks und LibreCAD, mit Ebenen je Leitungsart. Im CAD-Programm als DWG speicherbar.</p></div>
       <div class="card"><h3>Schnitt als SVG</h3><p>Maßstäblicher Schnitt mit Legende, verlustfrei skalierbar, zum Drucken oder Weiterbearbeiten.</p></div>
       <div class="card"><h3>3D-Ansicht als PNG</h3><p>Jede Ansicht als Bild, etwa für das Gespräch mit dem Versorger oder die Baudokumentation.</p></div>
@@ -303,7 +339,7 @@
 <section class="alt" id="herunterladen">
   <div class="wrap">
     <h2>Herunterladen</h2>
-    <p class="sub">Version 1.1.0 vom 28.12.2026 für 64-Bit-Linux. Die Pakete bringen ihre Laufzeitumgebung mit, das Programm braucht danach keine Internetverbindung. Die Links führen immer zur neuesten Version.</p>
+    <p class="sub">Version 1.2.0 vom 28.12.2026 für 64-Bit-Linux. Die Pakete bringen ihre Laufzeitumgebung mit, das Programm braucht danach keine Internetverbindung. Die Links führen immer zur neuesten Version.</p>
     <div class="dl">
       <div class="card">
         <h3>Ubuntu, Linux Mint, Debian</h3>
@@ -369,7 +405,7 @@ chmod +x ~/hausplaner.AppImage && ~/hausplaner.AppImage</code></pre><button clas
     <p><b>© 2026 Maximilian Baumbach · Alle Rechte vorbehalten.</b></p>
     <p>Eigentümer und Ersteller von Programm, Skripten, Produktseite, Grafiken und Beispieldateien ist Maximilian Baumbach. Der Quellcode ist zur Ansicht veröffentlicht; es wird keine Lizenz erteilt. Vervielfältigung, Weitergabe oder Veränderung – auch auszugsweise – nur mit schriftlicher Zustimmung des Eigentümers.</p>
     <p>Für enthaltene Bausteine Dritter gelten deren eigene Lizenzen, siehe <a href="https://github.com/Pr3mutoS88/hausplaner/blob/main/THIRD-PARTY-NOTICES.md">THIRD-PARTY-NOTICES.md</a>.</p>
-    <p style="margin-top:14px">Hausplaner 3D · Version 1.1.0 (28.12.2026) · <a href="https://github.com/Pr3mutoS88/hausplaner">GitHub</a> · <a href="https://github.com/Pr3mutoS88/hausplaner/releases">Releases</a> · <a href="https://github.com/Pr3mutoS88/hausplaner/blob/main/CHANGELOG.md">Versionsverlauf</a></p>
+    <p style="margin-top:14px">Hausplaner 3D · Version 1.2.0 (28.12.2026) · <a href="https://github.com/Pr3mutoS88/hausplaner">GitHub</a> · <a href="https://github.com/Pr3mutoS88/hausplaner/releases">Releases</a> · <a href="https://github.com/Pr3mutoS88/hausplaner/blob/main/CHANGELOG.md">Versionsverlauf</a></p>
     <p>Diese Seite lädt keine externen Schriften oder Skripte und setzt keine Cookies.</p>
   </div>
 </footer>

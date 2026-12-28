@@ -68,6 +68,8 @@ function buildMenu() {
       { label: 'Exportieren', submenu: [
         { label: 'Planmappe als PDF (A3)…', accelerator: 'CmdOrCtrl+E', click: () => send('exportPdf') },
         { label: 'Zeichnung als DXF (CAD)…', click: () => send('exportDxf') },
+        { label: 'Gebäudemodell als IFC (BIM)…', click: () => send('exportIfc') },
+        { label: 'Kostenschätzung als CSV…', click: () => send('exportCosts') },
         { type: 'separator' },
         { label: 'Schnitt als SVG…', click: () => send('exportSvg') },
         { label: '3D-Ansicht als PNG…', accelerator: 'CmdOrCtrl+P', click: () => send('exportPng') },

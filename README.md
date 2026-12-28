@@ -70,6 +70,24 @@ Projekte, die du nicht ausdrücklich speicherst, sichert die App automatisch in 
 - **Anschlüsse**: Nebengebäude an Strom (mit Wallbox in der Garage), Wasser, Telekom und Abwasser anschließen. Die Leitungen laufen im Graben ums Haus, das Gefälle zum Revisionsschacht wird geprüft.
 - **Prüfung und Mengen**: Grenzbebauung, Abstände, Überschneidungen; überbaute und versiegelte Fläche mit Grundflächenzahl
 
+### Innenausbau
+
+- **Einrichtung**: 21 Möbel und Sanitärobjekte, frei verschieben und drehen. Die Prüfung meldet Überschneidungen, versperrte Türen und zu wenig freie Fläche, etwa vor der Küchenzeile.
+- **Türen, Fenster, Treppen**: Innentüren schneiden die Öffnung in die Wand. Fenster und Außentüren setzt du selbst oder lässt sie automatisch verteilen. Gerade Treppen sparen die Decke aus, ihre Lauflänge wird nach der Schrittmaßregel geprüft.
+- **Elektro**: Vorschlag pro Raum angelehnt an DIN 18015-2 mit Steckdosen, Schaltern, Leuchten, Netzwerk, TV, Herd, Gerätesteckdosen und Rauchwarnmeldern. Dazu ein Belegungsplan der Verteilungen mit Sicherungen, Leitungen und FI-Gruppen.
+
+### Planen und rechnen
+
+- **Kostenschätzung** aus den Mengen des Modells, rund 60 Positionen mit anpassbaren Richtpreisen
+- **Varianten** sichern, laden und nebeneinander vergleichen (Fläche, Leitungen, GRZ, Kosten, PV-Ertrag, Warnungen)
+- **Regenwasser**: Zisternengröße nach DIN 1989 und Rigole als Überschlag
+- **Sonne**: Sonnenstand nach Ort, Datum und Uhrzeit mit echten Schatten, Tagesablauf und Sonnenstunden für Terrasse und Garten
+- **Photovoltaik**: Module auf dem Dach mit Leistung und Jahresertrag je Dachfläche
+- **Gelände**: Höhen an den Grundstücksecken, Hang in 3D und im Schnitt, Aushub der Baugrube
+- **Bestand (wie gebaut)**: verlegte Leitungen vor dem Verfüllen einmessen, mit Tiefe, Datum, Notiz, Fotos und Bezugsmaßen zu Hausecke und Grenze
+
+Alle Berechnungen sind Richtwerte für die Vorplanung und ersetzen keine Fachplanung.
+
 ### Schnitt und Prüfung
 
 Der 2D-Schnitt zeigt:
@@ -110,9 +128,10 @@ So kommst du am schnellsten von einem Papierplan zum 3D-Modell:
 
 - **Projektdatei `.hausplan`**: enthält alle Pläne und Fotos. Bilder werden dafür auf höchstens 2600 Pixel verkleinert.
 - **Automatische Sicherung** bei jeder Änderung
-- **Planmappe als PDF (A3)** für Architekten und Planer: Deckblatt mit 3D-Ansicht, Lageplan, Grundrisse aller Geschosse und Nebengebäude, zwei Schnitte, Leitungsliste, Prüfung, Räume und Mengen, jeweils mit Maßstab und Plankopf
+- **Planmappe als PDF (A3)** für Architekten und Planer: Deckblatt mit 3D-Ansicht, Lageplan, Grundrisse mit Einrichtung und Elektro, zwei Schnitte, Bestandsplan, Leitungsliste, Prüfung, Elektro-Belegung, Kostenschätzung und Kennwerte, jeweils mit Maßstab und Plankopf
 - **Zeichnung als DXF** für CAD-Programme wie AutoCAD, ArchiCAD, Allplan, Vectorworks oder LibreCAD, mit einer Ebene je Bauteil und Leitungsart, Einheit Meter. DWG ist ein geschlossenes Format; die DXF-Datei lässt sich im CAD-Programm als DWG speichern.
-- **Weitere Exporte**: Schnitt als SVG mit Legende, 3D-Ansicht als PNG, Leitungs-, Raum- und Außenanlagenliste als CSV
+- **Gebäudemodell als IFC4 (BIM)** für ArchiCAD, Revit, Allplan, Vectorworks und BIM-Viewer: Wände mit Fenstern und Türen, Decken, Dach, Räume, Treppen, Einrichtung, Elektro, Leitungen und Bestand als Bauteile
+- **Weitere Exporte**: Schnitt als SVG mit Legende, 3D-Ansicht als PNG, Leitungs-, Raum-, Außenanlagen-, Kosten- und Bestandsliste als CSV
 
 Die App arbeitet vollständig offline. Sie sendet keine Daten und lädt keine Inhalte aus dem Internet.
 
