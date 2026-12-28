@@ -1,11 +1,16 @@
 name: Release
-# Neues Release: Version in package.json und app/app.js erhöhen, CHANGELOG.md ergänzen, dann
-#   git tag v1.0.1 && git push --tags
+# Neues Release: Version in package.json und app/app.js erhöhen, CHANGELOG.md ergänzen, committen. Dann
+#   entweder  git tag v1.0.1 && git push --tags
+#   oder      unter Actions → Release → „Run workflow“ starten (legt das Tag selbst an).
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
 jobs:
   linux:
     runs-on: ubuntu-latest
@@ -15,11 +20,14 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Tag passt zur Version
+      - name: Version und Tag bestimmen
         run: |
           V=$(node -p "require('./package.json').version")
-          [ "v$V" = "${GITHUB_REF_NAME}" ] || { echo "::error::Tag ${GITHUB_REF_NAME} passt nicht zu package.json ($V)"; exit 1; }
           echo "VERSION=$V" >> "$GITHUB_ENV"
+          echo "TAG=v$V" >> "$GITHUB_ENV"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$V" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} passt nicht zu package.json ($V)"; exit 1
+          fi
       - run: npm ci
       - name: Pakete bauen (AppImage, .deb, SHA256SUMS.txt)
         run: npm run dist
@@ -28,11 +36,15 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb > /dev/null
           xvfb-run -a timeout 25s dist/linux-unpacked/hausplaner --no-sandbox --disable-gpu || [ $? -eq 124 ]
       - name: Release-Text aus CHANGELOG.md
-        run: awk -v v="## ${VERSION}" '$0 ~ "^"v {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md
+        run: awk -v v="## ${VERSION}" 'index($0, v)==1 {f=1; next} /^## / && f {exit} f' CHANGELOG.md > notes.md && test -s notes.md
       - name: GitHub-Release veröffentlichen
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" \
-            dist/hausplaner-x86_64.AppImage dist/hausplaner-amd64.deb dist/SHA256SUMS.txt dist/THIRD-PARTY-NOTICES.md \
-            --title "Hausplaner 3D ${VERSION}" --notes-file notes.md --latest
+          FILES="dist/hausplaner-x86_64.AppImage dist/hausplaner-amd64.deb dist/SHA256SUMS.txt dist/THIRD-PARTY-NOTICES.md"
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" $FILES --clobber
+            gh release edit "$TAG" --title "Hausplaner 3D ${VERSION}" --notes-file notes.md --latest
+          else
+            gh release create "$TAG" $FILES --target "$GITHUB_SHA" --title "Hausplaner 3D ${VERSION}" --notes-file notes.md --latest
+          fi

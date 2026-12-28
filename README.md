@@ -133,7 +133,7 @@ npm run dist       # baut AppImage und .deb in dist/ und schreibt SHA256SUMS.txt
 
 Ein neues Release erstellst du so:
 1. Version in `package.json` und `app/app.js` (`APP_VERSION`) erhöhen und einen Abschnitt in `CHANGELOG.md` ergänzen.
-2. `git tag v1.0.1 && git push --tags` ausführen.
+2. `git tag v1.0.1 && git push --tags` ausführen oder unter *Actions → Release → Run workflow* starten.
 
 Der Workflow *Release* baut dann die Pakete, prüft sie und veröffentlicht sie mit Prüfsummen als neues GitHub-Release.
 
