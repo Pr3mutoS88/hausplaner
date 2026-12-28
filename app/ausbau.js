@@ -229,7 +229,7 @@ export const PRICES = [
   ['l_gas', 'Leitungen', 'Gasleitungen', 'm', 60], ['l_abwasser', 'Leitungen', 'Abwasserleitungen', 'm', 45],
   ['l_regen', 'Leitungen', 'Regenwasserleitungen', 'm', 35], ['l_heizung', 'Leitungen', 'Heizungsverteilung', 'm', 30],
   ['fbh', 'Heizung', 'Fußbodenheizung', 'm²', 55], ['hk', 'Heizung', 'Heizkörper mit Anbindung', 'Stk', 650], ['wp', 'Heizung', 'Luft-Wasser-Wärmepumpe mit Speicher', 'Stk', 18000],
-  ['sole', 'Heizung', 'Sole-Wasser-Wärmepumpe mit Speicher', 'Stk', 20000], ['sonde', 'Heizung', 'Erdsondenbohrung', 'm', 75], ['therme', 'Heizung', 'Gas-Brennwertkessel mit Speicher', 'Stk', 9000],
+  ['sole', 'Heizung', 'Sole-Wasser-Wärmepumpe mit Speicher', 'Stk', 20000], ['sonde', 'Heizung', 'Erdsondenbohrung', 'm', 75], ['therme', 'Heizung', 'Gas-Brennwertkessel mit Speicher', 'Stk', 9000], ['oel', 'Heizung', 'Öl-Brennwertkessel mit Tankanlage', 'Stk', 14000],
   ['pellet', 'Heizung', 'Pelletkessel mit Puffer und Lager', 'Stk', 24000], ['fern', 'Heizung', 'Fernwärme-Übergabestation und Anschluss', 'Stk', 9000],
   ['kamin', 'Heizung', 'Kaminofen mit Anschluss', 'Stk', 3500], ['schornstein', 'Heizung', 'Schornstein (Systemschornstein)', 'm', 450],
   ['bad', 'Sanitär', 'Bad komplett (Objekte und Installation)', 'Stk', 9000], ['wc', 'Sanitär', 'Gäste-WC komplett', 'Stk', 2800], ['nass', 'Sanitär', 'Küchen- und HWR-Anschlüsse', 'Stk', 900],

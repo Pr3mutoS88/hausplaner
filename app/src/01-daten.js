@@ -5,6 +5,7 @@ const MED = {
   wasser: { n: 'Kaltwasser', c: '#1f6fd1', r: .04, mat: 'PE-HD da 32 (Anschluss), innen Verbundrohr' },
   warmwasser: { n: 'Warmwasser', c: '#e0302a', r: .032, mat: 'Verbundrohr 20 mm, gedämmt' },
   gas: { n: 'Gas', c: '#8e5bd0', r: .035, mat: 'PE 100 da 32, innen Stahl/Kupfer' },
+  oel: { n: 'Heizöl', c: '#6b5a3a', r: .03, mat: 'Füllleitung DN 50 Stahl, Entlüftung DN 50, Saugleitung Cu 8 mm' },
   abwasser: { n: 'Schmutzwasser', c: '#8a5a2b', r: .08, mat: 'KG-PVC DN 150, innen HT DN 100' },
   regen: { n: 'Regenwasser', c: '#5f8fa8', r: .065, mat: 'KG-PVC DN 125, Fallrohr DN 100' },
   heizung: { n: 'Heizung', c: '#ee7d22', r: .028, mat: 'Verbundrohr 26 mm, FBH PE-Xa 16 mm' }

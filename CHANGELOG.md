@@ -1,5 +1,11 @@
 # Änderungen
 
+## 1.3.1 – 2026-12-28
+
+- Öl-Brennwertkessel als Wärmeerzeuger: Heizöltank im Keller (bzw. Erdtank ohne Keller) mit Größe aus dem Jahresbedarf, Füll-, Entlüftungs- und Saugleitung, Schornstein, Kosten und Energiebilanz
+- Hinweise zur Biotreppe für neue Öl- und Gasheizungen nach dem Gebäudemodernisierungsgesetz
+- Heizöl als eigene Leitungsart (auch in DXF, IFC und im Gewerke-Modus Heizung)
+
 ## 1.3.0 – 2026-12-28
 
 - Heizkonzept: Luft- oder Sole-Wärmepumpe (mit Erdsonden), Gas-Brennwert, Pellets (mit Lager und Schornstein) oder Fernwärme; Fußbodenheizung oder Heizkörper je Raum, Heizkörper mit Größe aus der Heizlast

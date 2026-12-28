@@ -115,7 +115,7 @@ const isCut = () => ui.mode === 'innen' || (ui.mode === 'grundriss' && !ui.site)
 // v: Geschwindigkeit in m/s (nur zur Anschauung), gap: Abstand der Teilchen in m
 const FLOW = {
   strom: { c: '#ffe14d', v: 3.2, gap: .7 }, telekom: { c: '#7cf29a', v: 3.2, gap: 1.1 }, wasser: { c: '#4fb2ff', v: 1.1, gap: .55 }, warmwasser: { c: '#ff4a3d', v: 1.1, gap: .55 },
-  heizung: { c: '#ffa24a', v: .55, gap: .8 }, gas: { c: '#c79bff', v: .9, gap: .9 }, abwasser: { c: '#c48a52', v: .5, gap: .9 }, regen: { c: '#9fd0ea', v: .7, gap: .9 }
+  heizung: { c: '#ffa24a', v: .55, gap: .8 }, gas: { c: '#c79bff', v: .9, gap: .9 }, oel: { c: '#a8875a', v: .3, gap: .9 }, abwasser: { c: '#c48a52', v: .5, gap: .9 }, regen: { c: '#9fd0ea', v: .7, gap: .9 }
 };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let flowPaths = {}, flowMeshes = {};

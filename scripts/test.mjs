@@ -20,7 +20,7 @@ const browser = await chromium.launch({ executablePath: exe, args: ['--use-gl=sw
 const pg = await browser.newPage({ viewport: { width: 1500, height: 950 } });
 const errors = []; pg.on('pageerror', e => errors.push(String(e)));
 let fails = 0; const ok = (c, m) => { console.log((c ? 'ok    ' : 'FEHLER') + '  ' + m); if (!c) fails++; };
-const ev = f => pg.evaluate(f);
+const ev = (f, a) => pg.evaluate(f, a);
 const change = () => ev(() => document.querySelector('[data-k="plot.w"]').dispatchEvent(new Event('change')));
 
 await pg.goto(`http://localhost:${port}/index.html?selftest`); await ev(() => localStorage.clear()); await pg.reload(); await pg.waitForTimeout(3000);
@@ -32,6 +32,8 @@ ok(!errors.length, 'alle Ansichten ohne Fehler');
 await ev(() => { const S = window.__hp.S; S.house.floors = 1; S.house.dg = true; S.roofOps.push({ id: 't1', k: 'gaube', face: 0, u: 5, v: .6, w: 2.2, h: 1.4 }); S.wings.push({ id: 'tw', name: 'Flügel', side: 'back', off: 0, w: 4, d: 5, floors: 1, roof: 'flach', pitch: 5, ridge: 'x' }); S.terrain = { on: true, vl: -2.4, vr: -2.4, hl: .3, hr: .3 }; S.house.y0 = .5; S.pv.on = true; S.conn.heat = 'sole'; S.conn.emit = 'hk'; });
 await change(); await pg.waitForTimeout(800);
 ok(!errors.length, 'Dachgeschoss, Gaube, Flügel, Hanglage, PV, Sole-Wärmepumpe mit Heizkörpern');
+for (const g of ['wp', 'gas', 'oel', 'pellet', 'fern', 'sole']) { await ev(g2 => { window.__hp.S.conn.heat = g2; }, g); await change(); await pg.waitForTimeout(300); }
+ok(!errors.length && await ev(() => document.querySelector('#pEnergy').textContent.includes('Heizlast')), 'alle Wärmeerzeuger (Wärmepumpe, Gas, Öl, Pellets, Fernwärme, Sole)');
 for (const t of ['sanitaer', 'heizung', 'elektro', 'rohbau', 'dach', 'tiefbau', 'galabau', 'innenausbau', 'alle']) { await pg.selectOption('#trade', t); await pg.waitForTimeout(250); }
 ok(!errors.length, 'alle Gewerke umschalten');
 const ifc = await ev(() => window.__hp.buildIfc());

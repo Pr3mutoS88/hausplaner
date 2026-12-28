@@ -15,11 +15,12 @@ export const GENS = {
   wp: { n: 'Luft-Wasser-Wärmepumpe', src: 'strom', jaz: { fbh: 3.6, hk: 2.9 } },
   sole: { n: 'Sole-Wasser-Wärmepumpe (Erdsonden)', src: 'strom', jaz: { fbh: 4.4, hk: 3.6 } },
   gas: { n: 'Gas-Brennwertkessel', src: 'gas', eff: .95, flue: 1 },
+  oel: { n: 'Öl-Brennwertkessel mit Tank', src: 'oel', eff: .95, flue: 1 },
   pellet: { n: 'Pelletkessel mit Pufferspeicher', src: 'pellet', eff: .9, flue: 1 },
   fern: { n: 'Fernwärme-Übergabestation', src: 'fern', eff: .98 }
 };
 export const EMIT = { fbh: ['Fußbodenheizung', 35], hk: ['Heizkörper', 55], none: ['keine Heizfläche', 0] };
-export const PRICE_E = { strom: .32, wpstrom: .27, gas: .11, pellet: .07, fern: .14, feed: .08 };
+export const PRICE_E = { strom: .32, wpstrom: .27, gas: .11, oel: .10, pellet: .07, fern: .14, feed: .08 };
 
 // Heizlast eines Raums. ext: [{ len, h, win }] Außenwandstücke mit Fensterfläche, top/bottom: oberste Decke bzw. Boden gegen außen/unbeheizt
 export function roomLoad({ type, area, height, ext, top, bottom, std, te, roofFactor = 1 }) {
@@ -49,7 +50,8 @@ export function energyBalance({ H, load, persons, gen, emit, pvKwh = 0, bat = 0,
   const cost = (jaz ? heatEl * PRICE_E.wpstrom + house * PRICE_E.strom - ev * PRICE_E.strom : house * PRICE_E.strom - ev * PRICE_E.strom + fuel * PRICE_E[G.src]) - feed * PRICE_E.feed;
   const sonde = gen === 'sole' ? Math.ceil(size * 1000 * (1 - 1 / 4.4) / 50) : 0; // Entzug 50 W/m
   const pellets = gen === 'pellet' ? fuel / 4.8 / 1000 : 0; // t/Jahr (4,8 kWh/kg)
-  return { heat, dhw, need, size, jaz, heatEl, fuel, house, elec, ev, feed, aut, evShare, cost, sonde, sondes: sonde ? Math.ceil(sonde / 100) : 0, pellets, lager: pellets ? Math.ceil(pellets / .65 * 1.3 * 10) / 10 : 0, spec: area ? need / area : 0 };
+  const oelL = gen === 'oel' ? fuel / 10 : 0; // ca. 10 kWh je Liter
+  return { oelL, tank: oelL ? Math.ceil(oelL * 1.2 / 500) * 500 : 0, heat, dhw, need, size, jaz, heatEl, fuel, house, elec, ev, feed, aut, evShare, cost, sonde, sondes: sonde ? Math.ceil(sonde / 100) : 0, pellets, lager: pellets ? Math.ceil(pellets / .65 * 1.3 * 10) / 10 : 0, spec: area ? need / area : 0 };
 }
 // Schornstein-Mündung: Richtwert nach 1. BImSchV (firstnah, mind. 0,40 m über First)
 export function chimneyTop(ridgeY, roofAt, distRidge) { return Math.max(ridgeY + .4, roofAt + 1.0) + (distRidge > 1.5 ? 0 : 0); }

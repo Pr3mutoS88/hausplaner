@@ -10,7 +10,7 @@ import { IfcFile, str as ifcStr, real } from './ifc.js';
 import { stairSteps, LIB, LIBGROUPS, isWallEl, newItem, itemBox, frontDir, roomAt, OPKINDS, newOp, dinSuggest, DIN_NOTE, circuits, itemChecks, stairCalc, PRICES, priceOf, costs, RUNOFF, rainCalc, sunPos, deTime, sunVec, compass, pvRoof, MODULE, terrainY, excavation, refMeasure, polyLen } from './ausbau.js';
 
 const NATIVE = window.native || null;
-const APP_VERSION = '1.3.0';
+const APP_VERSION = '1.3.1';
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n, d = 2) => Number(n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -26,6 +26,7 @@ const MED = {
   wasser: { n: 'Kaltwasser', c: '#1f6fd1', r: .04, mat: 'PE-HD da 32 (Anschluss), innen Verbundrohr' },
   warmwasser: { n: 'Warmwasser', c: '#e0302a', r: .032, mat: 'Verbundrohr 20 mm, gedämmt' },
   gas: { n: 'Gas', c: '#8e5bd0', r: .035, mat: 'PE 100 da 32, innen Stahl/Kupfer' },
+  oel: { n: 'Heizöl', c: '#6b5a3a', r: .03, mat: 'Füllleitung DN 50 Stahl, Entlüftung DN 50, Saugleitung Cu 8 mm' },
   abwasser: { n: 'Schmutzwasser', c: '#8a5a2b', r: .08, mat: 'KG-PVC DN 150, innen HT DN 100' },
   regen: { n: 'Regenwasser', c: '#5f8fa8', r: .065, mat: 'KG-PVC DN 125, Fallrohr DN 100' },
   heizung: { n: 'Heizung', c: '#ee7d22', r: .028, mat: 'Verbundrohr 26 mm, FBH PE-Xa 16 mm' }
@@ -402,9 +403,16 @@ function compute() {
   const har = rooms(fHar).find(r => r.type === 'technik') || rooms(fHar).find(r => r.type === 'hwr') || rooms(fHar)[0];
   const hX = har ? h.x + har.x + har.w / 2 : sx, hZ = har ? h.z + har.z + har.d - .4 : sz;
   const loads = roomLoads(), loadSum = Object.values(loads).reduce((a, q) => a + q.W, 0), genKw = energyBalance({ H: 1, load: loadSum, persons: S.energy.persons, gen: c.heat, emit: c.emit }).size;
-  const GEN = { wp: ['Wärmepumpe Innenmodul + Speicher', [.65, 1.8, .65], .9], sole: ['Sole-Wärmepumpe + Speicher', [.65, 1.8, .7], .9], gas: ['Gas-Brennwertkessel', [.45, .7, .35], 1.4], pellet: ['Pelletkessel + Pufferspeicher', [.8, 1.6, .8], .8], fern: ['Fernwärme-Übergabestation', [.6, 1, .35], 1.2] }[c.heat];
+  const GEN = { wp: ['Wärmepumpe Innenmodul + Speicher', [.65, 1.8, .65], .9], sole: ['Sole-Wärmepumpe + Speicher', [.65, 1.8, .7], .9], gas: ['Gas-Brennwertkessel', [.45, .7, .35], 1.4], oel: ['Öl-Brennwertkessel', [.6, 1.0, .65], .5], pellet: ['Pelletkessel + Pufferspeicher', [.8, 1.6, .8], .8], fern: ['Fernwärme-Übergabestation', [.6, 1, .35], 1.2] }[c.heat];
   items.push({ m: 'heizung', f: fHar, t: 'box', lab: `${GEN[0]} · ${genKw} kW`, pos: [hX, yF + GEN[2], hZ], size: GEN[1], col: '#ee7d22' });
   if (c.heat === 'pellet') items.push({ m: 'heizung', f: fHar, t: 'box', lab: 'Pelletlager (Gewebetank)', pos: [clamp(hX - 1.6, h.x + .9, h.x + h.w - .9), yF + .9, hZ - .4], size: [1.5, 1.8, 1.5], col: '#b8a27a' });
+  if (c.heat === 'oel') {
+    const eb = energyBalance({ H: 1, load: loadSum, persons: S.energy.persons, gen: 'oel', emit: c.emit }), L0 = Math.max(3000, eb.tank || 3000), n = Math.ceil(L0 / 1500);
+    if (cel) { const tx = clamp(hX - 1.8, h.x + 1.3, h.x + h.w - 1.3), tz = h.z + T + .5; items.push({ m: 'oel', f: -1, t: 'box', lab: `Heizöltank ${n} × 1.500 l (doppelwandig)`, pos: [tx, yF + .8, tz], size: [Math.min(3.2, n * .75), 1.6, .8], col: '#cfc7b2' });
+      rts.push({ m: 'oel', scope: 'int', name: 'Füll- und Entlüftungsleitung', pts: [[tx, yF + 2.0, h.z], [tx, yF + 2.0, tz]] }); rts.push({ m: 'oel', scope: 'int', name: 'Ölsaugleitung zum Kessel', pts: [[tx, yF + 1.6, tz], [tx, yF + 2.1, tz], [hX, yF + 2.1, tz], [hX, yF + 2.1, hZ], [hX, yF + 1.0, hZ]], r: .015 }); }
+    else { const ox = h.x + h.w + 2.2, oz = h.z + h.d / 2; items.push({ m: 'oel', t: 'cyl', lab: `Erdtank ca. ${fmt(L0 / 1000, 1)} m³`, pos: [ox, 0, oz], r: .9, y0: -2.2, y1: -.6, col: '#cfc7b2', dome: 1 });
+      rts.push({ m: 'oel', scope: 'ext', name: 'Ölsaugleitung vom Erdtank', pts: [[ox, -.8, oz], [hX, -.8, oz], [hX, -.8, hZ], [hX, yF + .5, hZ]], r: .015 }); }
+  }
   if (c.heat === 'fern') { const yy = -1.0; rts.push({ m: 'heizung', scope: 'ext', name: 'Fernwärme-Hausanschluss (Vor- und Rücklauf)', pts: [[ex + .9, yy, -2.3], [ex + .9, yy, zIn], ...(cel ? [[ex + .9, yF + 2.05, zIn]] : [[ex + .9, yF + .3, zIn]]), [hX, cel ? yF + 2.05 : yF + .3, zIn], [hX, cel ? yF + 2.05 : yF + .3, hZ]], r: .06 }); rts.push({ m: 'heizung', scope: 'main', name: 'Fernwärmeleitung', pts: [[-14, -1.1, -2.3], [W + 14, -1.1, -2.3]], r: .09, lab: 'Fernwärmeleitung · 1,10 m' }); }
   if (c.heat === 'sole') {
     const e2 = energyBalance({ H: 1, load: loadSum, persons: S.energy.persons, gen: 'sole', emit: c.emit }), n = Math.max(1, e2.sondes), P0 = S.plot, gz = Math.min(P0.d - 3, h.z + h.d + 4);
@@ -553,6 +561,8 @@ function compute() {
       else checks.push(['info', `Garage „${r.name}“ im Untergeschoss: Entwässerungsrinne vor dem Tor, Lüftung nach Garagenverordnung, Tür zum Haus feuerhemmend und rauchdicht (T30-RS).`]);
     }
   }
+  if (c.heat === 'oel') checks.push(['info', 'Heizöl: Tank doppelwandig oder mit Auffangwanne, Anzeige- und Prüfpflichten nach AwSV (je nach Größe und Bundesland), Füllstutzen gut erreichbar für das Tankfahrzeug. Neue Öl- und Gasheizungen brauchen nach dem Gebäudemodernisierungsgesetz ab 2029 einen steigenden Anteil Bio-Brennstoff.']);
+  if (c.heat === 'gas') checks.push(['info', 'Neue Gasheizungen brauchen nach dem Gebäudemodernisierungsgesetz ab 2029 einen steigenden Anteil Biogas bzw. klimaneutralen Gases (Biotreppe) – Gastarif und Kosten entsprechend einplanen.']);
   if (c.heat === 'pellet') checks.push(['info', 'Pellets: Lagerraum oder Gewebetank für etwa einen Jahresbedarf, Befüllung per Schlauch von der Straße (max. ca. 30 m).']);
   if (c.heat === 'sole') checks.push(['info', 'Erdsonden brauchen eine wasserrechtliche Erlaubnis; Abstand zwischen Sonden mind. 6 m, zur Grenze meist mind. 3 m.']);
   if (c.heat === 'wp' && HR().some(r => heatedRoom(r) && emitOf(r) === 'hk')) checks.push(['info', 'Wärmepumpe mit Heizkörpern: Vorlauf 55 °C senkt die Effizienz; größere Heizkörper oder Fußbodenheizung bevorzugen.']);
@@ -740,7 +750,7 @@ const isCut = () => ui.mode === 'innen' || (ui.mode === 'grundriss' && !ui.site)
 // v: Geschwindigkeit in m/s (nur zur Anschauung), gap: Abstand der Teilchen in m
 const FLOW = {
   strom: { c: '#ffe14d', v: 3.2, gap: .7 }, telekom: { c: '#7cf29a', v: 3.2, gap: 1.1 }, wasser: { c: '#4fb2ff', v: 1.1, gap: .55 }, warmwasser: { c: '#ff4a3d', v: 1.1, gap: .55 },
-  heizung: { c: '#ffa24a', v: .55, gap: .8 }, gas: { c: '#c79bff', v: .9, gap: .9 }, abwasser: { c: '#c48a52', v: .5, gap: .9 }, regen: { c: '#9fd0ea', v: .7, gap: .9 }
+  heizung: { c: '#ffa24a', v: .55, gap: .8 }, gas: { c: '#c79bff', v: .9, gap: .9 }, oel: { c: '#a8875a', v: .3, gap: .9 }, abwasser: { c: '#c48a52', v: .5, gap: .9 }, regen: { c: '#9fd0ea', v: .7, gap: .9 }
 };
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let flowPaths = {}, flowMeshes = {};
@@ -1876,7 +1886,7 @@ function costMeasures() {
   const rc = rainNow(); if (c.regen === 'zisterne') { add('zisterne', 1); add('rigole', rc.rig); } else if (c.regen === 'versickerung') add('rigole', rc.rig);
   for (const rt of m.rts) { if (rt.scope === 'main' || rt.fbh) continue; let L = 0; for (let i = 1; i < rt.pts.length; i++) L += Math.hypot(rt.pts[i][0] - rt.pts[i - 1][0], rt.pts[i][1] - rt.pts[i - 1][1], rt.pts[i][2] - rt.pts[i - 1][2]); add('l_' + rt.m, L); }
   const allR = HR().filter(r => FL().includes(r.f)).concat(S.rooms.filter(r => r.b));
-  add('fbh', allR.filter(r => HEAT.has(r.type)).reduce((a, r) => a + r.w * r.d, 0)); add({ wp: 'wp', sole: 'sole', gas: 'therme', pellet: 'pellet', fern: 'fern' }[c.heat], 1); if (c.heat === 'sole') add('sonde', energyNow().sonde);
+  add('fbh', allR.filter(r => HEAT.has(r.type)).reduce((a, r) => a + r.w * r.d, 0)); add({ wp: 'wp', sole: 'sole', gas: 'therme', oel: 'oel', pellet: 'pellet', fern: 'fern' }[c.heat], 1); if (c.heat === 'sole') add('sonde', energyNow().sonde);
   const hk = HR().filter(r => FL().includes(r.f) && heatedRoom(r) && emitOf(r) === 'hk').length; add('hk', hk); if (hk) M.fbh = Math.max(0, (M.fbh || 0) - HR().filter(r => FL().includes(r.f) && heatedRoom(r) && emitOf(r) === 'hk').reduce((a, r) => a + r.w * r.d, 0));
   add('kamin', S.items.filter(i => i.k === 'kamin').length); add('schornstein', (model?.chs || []).reduce((a, ch) => a + (ch.top - ch.y0), 0));
   add('bad', allR.filter(r => r.type === 'bad').length); add('wc', allR.filter(r => r.type === 'wc').length); add('nass', allR.filter(r => r.type === 'kueche' || r.type === 'hwr').length);
@@ -1964,9 +1974,9 @@ function energyNow() {
 function renderEnergy() {
   const el = $('#pEnergy'); if (!el) return; const E = S.energy, en = energyNow(), L = model?.loads || {}, G = GENS[C().heat], kwh = v => fmt(v, 0) + ' kWh';
   const rows = [['Heizlast Gebäude', `${fmt(en.load / 1000, 1)} kW (${fmt(en.area ? en.load / en.area : 0, 0)} W/m²)`], ['Wärmeerzeuger', `${G.n}, ca. <b>${en.size} kW</b>`],
-    ['Heizwärme im Jahr', kwh(en.heat)], ['Warmwasser im Jahr', kwh(en.dhw)], ...(en.jaz ? [['Jahresarbeitszahl (Richtwert)', fmt(en.jaz, 1)], ['Strom für die Wärmepumpe', kwh(en.heatEl)]] : [[G.src === 'fern' ? 'Fernwärme' : G.src === 'gas' ? 'Gas' : 'Pellets', kwh(en.fuel) + (en.pellets ? ` (ca. ${fmt(en.pellets, 1)} t)` : '')]]),
+    ['Heizwärme im Jahr', kwh(en.heat)], ['Warmwasser im Jahr', kwh(en.dhw)], ...(en.jaz ? [['Jahresarbeitszahl (Richtwert)', fmt(en.jaz, 1)], ['Strom für die Wärmepumpe', kwh(en.heatEl)]] : [[{ fern: 'Fernwärme', gas: 'Gas', oel: 'Heizöl', pellet: 'Pellets' }[G.src], kwh(en.fuel) + (en.pellets ? ` (ca. ${fmt(en.pellets, 1)} t)` : '') + (en.oelL ? ` (ca. ${fmt(en.oelL, 0)} l)` : '')]]),
     ['Haushaltsstrom', kwh(en.house)], ...(S.pv.on ? [['PV-Ertrag', kwh(pvNow().kwh)], ['Eigenverbrauch', `${kwh(en.ev)} (${fmt(en.evShare * 100, 0)} % des Ertrags)`], ['Autarkie', fmt(en.aut * 100, 0) + ' %'], ['Einspeisung', kwh(en.feed)]] : []),
-    ['Energiekosten im Jahr (Richtwert)', '<b>' + eur(en.cost) + '</b>'], ...(en.sonde ? [['Erdsonden', `${en.sondes} × ca. ${fmt(en.sonde / en.sondes, 0)} m (${fmt(en.sonde, 0)} m gesamt)`]] : []), ...(en.lager ? [['Pelletlager', `ca. ${fmt(en.lager, 1)} m³`]] : [])];
+    ['Energiekosten im Jahr (Richtwert)', '<b>' + eur(en.cost) + '</b>'], ...(en.sonde ? [['Erdsonden', `${en.sondes} × ca. ${fmt(en.sonde / en.sondes, 0)} m (${fmt(en.sonde, 0)} m gesamt)`]] : []), ...(en.lager ? [['Pelletlager', `ca. ${fmt(en.lager, 1)} m³`]] : []), ...(en.tank ? [['Öltank (1,2 Jahresmengen)', `ca. ${fmt(Math.max(3000, en.tank), 0)} l`]] : [])];
   const rr = HR().filter(r => L[r.id]).concat(S.rooms.filter(r => r.b && L[r.id]));
   el.innerHTML = `<div class="g2">${sel('energy.std', 'Gebäudestandard', E.std, Object.entries(STANDARDS).map(([k, v]) => [k, v.n]))}${num('energy.te', 'Norm-Außentemperatur °C', E.te, 1, -30, 5)}${num('energy.persons', 'Personen im Haushalt', E.persons, 1, 1, 20)}${num('energy.bat', 'Batteriespeicher kWh', E.bat, 1, 0, 100)}</div>
   <p class="kpi"><b>${fmt(en.load / 1000, 1)} kW</b><span>Heizlast · ${en.size} kW Wärmeerzeuger · ${eur(en.cost)} Energiekosten im Jahr</span></p>
@@ -2003,7 +2013,7 @@ function exportAsbuilt() {
 const TRADES = {
   alle: { n: 'Alle Gewerke' },
   sanitaer: { n: 'Sanitär', med: ['wasser', 'warmwasser', 'abwasser', 'regen'], it: k => !!LIB[k].wet, cost: (k, g) => g === 'Sanitär' || ['l_wasser', 'l_warmwasser', 'l_abwasser', 'l_regen', 'schacht', 'zisterne', 'rigole', 'ha_wasser', 'ha_kanal'].includes(k) },
-  heizung: { n: 'Heizung', med: ['heizung', 'gas'], it: k => LIB[k].g === 'heiz', cost: (k, g) => g === 'Heizung' || ['l_heizung', 'l_gas', 'ha_gas'].includes(k) },
+  heizung: { n: 'Heizung', med: ['heizung', 'gas', 'oel'], it: k => LIB[k].g === 'heiz', cost: (k, g) => g === 'Heizung' || ['l_heizung', 'l_gas', 'ha_gas'].includes(k) },
   elektro: { n: 'Elektro', med: ['strom', 'telekom'], it: k => LIB[k].g === 'elektro', cost: (k, g) => g === 'Elektro' || g === 'Photovoltaik' || ['l_strom', 'l_telekom', 'ha_strom', 'ha_telekom'].includes(k) },
   rohbau: { n: 'Rohbau / Maurer', med: [], it: k => !!LIB[k].stair || k === 'innentuer' || k === 'schornstein', cost: (k, g) => ['gebaeude', 'keller', 'schornstein'].includes(k) },
   dach: { n: 'Dachdecker / Zimmerer', med: ['regen'], it: () => false, cost: (k, g) => g === 'Photovoltaik' },

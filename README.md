@@ -79,7 +79,7 @@ Projekte, die du nicht ausdrücklich speicherst, sichert die App automatisch in 
 
 ### Heizung und Energie
 
-- **Wärmeerzeuger**: Luft- oder Sole-Wärmepumpe (mit Erdsonden), Gas-Brennwert, Pellets (mit Lager und Schornstein) oder Fernwärme
+- **Wärmeerzeuger**: Luft- oder Sole-Wärmepumpe (mit Erdsonden), Gas- oder Öl-Brennwert (mit Tank), Pellets (mit Lager und Schornstein) oder Fernwärme
 - **Heizflächen** je Raum: Fußbodenheizung oder Heizkörper, deren Größe aus der Heizlast bei 55 °C Vorlauf folgt
 - **Heizlast je Raum** und **Energiebilanz** als Überschlag nach Gebäudestandard: Größe des Wärmeerzeugers, Jahresbedarf, Strom der Wärmepumpe, PV-Eigenverbrauch mit Batterie, Energiekosten
 - **Kaminofen und Schornstein** mit Mündung über First; geprüft werden Abstand zu Möbeln, Zuluft und der Verlauf durch die Geschosse
