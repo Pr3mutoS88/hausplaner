@@ -100,7 +100,10 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: windows
-          path: dist/hausplaner-setup-x64.exe
+          path: |
+            dist/hausplaner-setup-x64.exe
+            dist/hausplaner-setup-x64.exe.blockmap
+            dist/latest.yml
 
   flatpak:
     needs: plan
@@ -140,6 +143,18 @@ jobs:
         with:
           path: out
           merge-multiple: true
+      - name: Paketquelle (APT) erzeugen und signieren
+        env:
+          APT_SIGNING_KEY: ${{ secrets.APT_SIGNING_KEY }}
+        run: |
+          if [ -z "$APT_SIGNING_KEY" ]; then echo "::warning::Secret APT_SIGNING_KEY fehlt – Paketquelle wird übersprungen"; exit 0; fi
+          command -v dpkg-scanpackages > /dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq dpkg-dev > /dev/null; }
+          export GNUPGHOME=$(mktemp -d)
+          printf '%s\n' "$APT_SIGNING_KEY" | gpg --batch --quiet --import
+          bash scripts/apt-repo.sh out
+          # Signatur muss zum Schlüssel passen, den das .deb einträgt
+          gpgv --keyring "$PWD/build/linux/hausplaner-archive-keyring.gpg" out/InRelease
+          rm -rf "$GNUPGHOME"
       - name: Prüfsummen und Release-Text
         run: |
           V=$(node -p "require('./package.json').version")

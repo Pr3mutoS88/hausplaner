@@ -12,7 +12,7 @@ import { WALLMAT, FLOORMAT, STYLES, SHADES, RAL, NCS, FURN_CATS, finishQty } fro
 import { stairSteps, LIB, LIBGROUPS, isWallEl, isWallMount, newItem, itemBox, frontDir, roomAt, OPKINDS, newOp, dinSuggest, DIN_NOTE, circuits, itemChecks, stairCalc, PRICES, priceOf, costs, RUNOFF, rainCalc, sunPos, deTime, sunVec, compass, pvRoof, MODULE, terrainY, excavation, refMeasure, polyLen } from './ausbau.js';
 
 const NATIVE = window.native || null;
-const APP_VERSION = '2.0.0';
+const APP_VERSION = '2.1.0';
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n, d = 2) => Number(n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -4012,7 +4012,18 @@ async function checkUpdate(manual) {
   if (!NATIVE?.checkUpdate) return;
   try {
     const r = await NATIVE.checkUpdate(manual); if (r.off) return;
-    if (r.newer) { const a = await ask('Neue Version verfügbar', `<p style="margin:0">Hausplaner 3D <b>${esc(r.latest)}</b> ist erschienen (installiert: ${esc(r.current)}). Deine Projekte bleiben beim Update erhalten.</p>`, [['Später', ''], ['Zur Download-Seite', 'ok', 1]]); if (a) NATIVE.openDownload(); }
+    if (r.newer) {
+      const head = `<p style="margin:0">Hausplaner 3D <b>${esc(r.latest)}</b> ist erschienen (installiert: ${esc(r.current)}). Deine Projekte bleiben beim Update erhalten.</p>`;
+      if (r.kind === 'apt') return void await ask('Neue Version verfügbar', head + '<p class="note">Die Paketquelle ist eingerichtet: Das Update erscheint in der Aktualisierungsverwaltung. Alternativ im Terminal: <code>sudo apt update && sudo apt upgrade</code></p>', [['OK', 'ok', 1]]);
+      if (r.kind === 'win') {
+        if (!await ask('Neue Version verfügbar', head + '<p class="note">Das Update wird heruntergeladen und beim Beenden installiert.</p>', [['Später', ''], ['Herunterladen', 'ok', 1]])) return;
+        NATIVE.onUpdateProgress?.(p => toast(`Update wird geladen … ${p} %`));
+        const d = await NATIVE.downloadUpdate(); if (!d?.ok) return toast('Kein Update gefunden.');
+        if (await ask('Update bereit', `<p style="margin:0">Hausplaner 3D ${esc(d.version)} ist heruntergeladen. Jetzt neu starten und installieren? Sonst wird es beim Beenden installiert.</p>`, [['Später', ''], ['Jetzt neu starten', 'ok', 1]])) NATIVE.restartUpdate();
+        return;
+      }
+      const a = await ask('Neue Version verfügbar', head + (r.kind === 'flatpak' ? '<p class="note">Das Flatpak bitte über die Download-Seite neu herunterladen und installieren.</p>' : ''), [['Später', ''], ['Zur Download-Seite', 'ok', 1]]); if (a) NATIVE.openDownload();
+    }
     else if (manual) toast(`Hausplaner 3D ${r.current} ist aktuell.`);
   } catch (e) { if (manual) toast('Update-Prüfung nicht möglich: ' + (e.message || e)); }
 }

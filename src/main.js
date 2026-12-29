@@ -181,8 +181,32 @@ ipcMain.handle('update:check', async (_e, manual) => {
   if (!r.ok) throw new Error('GitHub antwortet nicht (' + r.status + ')');
   const j = await r.json(), latest = String(j.tag_name || '').replace(/^v/, '');
   if (!/^\d+\.\d+\.\d+$/.test(latest)) throw new Error('Unbekannte Antwort');
-  return { latest, current: app.getVersion(), newer: verCmp(latest, app.getVersion()) > 0 };
+  return { latest, current: app.getVersion(), newer: verCmp(latest, app.getVersion()) > 0, kind: updateKind() };
 });
+// Wie kommt das Update? Windows: selbst herunterladen und beim Beenden installieren.
+// Linux-.deb mit Paketquelle: über die Aktualisierungsverwaltung. Sonst: Download-Seite.
+function updateKind() {
+  if (!app.isPackaged) return 'manual';
+  if (process.platform === 'win32') return 'win';
+  if (process.env.FLATPAK_ID) return 'flatpak';
+  if (process.platform === 'linux' && fsSync.existsSync('/etc/apt/sources.list.d/hausplaner.list')) return 'apt';
+  return 'manual';
+}
+let updater = null;
+function getUpdater() {
+  if (updater) return updater;
+  updater = require('electron-updater').autoUpdater; // eigene Sitzung „electron-updater“, nur GitHub-Releases
+  updater.autoDownload = false; updater.autoInstallOnAppQuit = true; updater.allowPrerelease = false; updater.logger = null;
+  updater.on('download-progress', p => win?.webContents.send('update:progress', Math.round(p.percent || 0)));
+  return updater;
+}
+// Herunterladen (nur Windows); prüft die Datei über die SHA-512-Prüfsumme aus latest.yml
+ipcMain.handle('update:download', async () => {
+  if (updateKind() !== 'win') throw new Error('Nur unter Windows');
+  const u = getUpdater(), r = await u.checkForUpdates(); if (!r?.isUpdateAvailable) return { none: true };
+  await u.downloadUpdate(); return { ok: true, version: r.updateInfo.version };
+});
+ipcMain.handle('update:restart', () => { if (updater) setImmediate(() => updater.quitAndInstall(false, true)); });
 ipcMain.handle('update:auto', async (_e, on) => { const st = await readSettings(); if (typeof on === 'boolean') { st.updateCheck = on; await fs.mkdir(app.getPath('userData'), { recursive: true }); await fs.writeFile(settingsFile(), JSON.stringify(st)); } return st.updateCheck !== false; });
 ipcMain.handle('update:open', () => shell.openExternal(pkg.homepage + '#herunterladen'));
 ipcMain.handle('autosave:read', async () => { try { return await fs.readFile(autosaveFile(), 'utf8'); } catch { return null; } });

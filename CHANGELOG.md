@@ -1,5 +1,11 @@
 # Änderungen
 
+## 2.1.0 – 2026-12-29
+
+- Automatische Updates für Linux: Das .deb trägt eine signierte Paketquelle ein, neue Versionen kommen über die Aktualisierungsverwaltung bzw. `apt upgrade`. Abschaltbar mit `HAUSPLANER_REPO=nein` in `/etc/default/hausplaner`; beim Entfernen wird die Quelle ausgetragen.
+- Automatische Updates für Windows: Die App lädt neue Versionen nach Rückfrage herunter, prüft sie über die Prüfsumme und installiert sie beim Beenden oder sofort mit Neustart.
+- Der Update-Hinweis sagt je nach Paket, wie das Update kommt (Paketquelle, Windows-Updater oder Download-Seite).
+
 ## 2.0.0 – 2026-12-28
 
 Große Erweiterung: freie Grundrisse, neue Dachformen, Innengestaltung sowie Garten, Teich und Außenbeleuchtung.

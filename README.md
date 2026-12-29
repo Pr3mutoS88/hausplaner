@@ -2,7 +2,7 @@
 
 Hausplaner 3D ist ein Programm für Linux und Windows, mit dem du Haus, Grundstück, Räume, Einrichtung und Garten in 3D planst. Schnitte zeigen dabei alle Hausanschlüsse und Leitungen: Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser und Heizung.
 
-**Produktseite:** https://pr3mutos88.github.io/hausplaner/ · aktuelle Version **2.0.0**
+**Produktseite:** https://pr3mutos88.github.io/hausplaner/ · aktuelle Version **2.1.0**
 
 ![Hausplaner 3D – Haus mit Garage, Teich und Zaun auf dem Grundstück](docs/bilder/hero.webp)
 
@@ -27,7 +27,13 @@ wget https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplane
 sudo apt install ./hausplaner-amd64.deb
 ```
 
-Für ein Update lädst du die neue Datei herunter und installierst sie mit demselben Befehl. Projekte und die automatische Sicherung bleiben dabei erhalten.
+Ab Version 2.1.0 trägt das .deb bei der Installation eine signierte Paketquelle ein (`/etc/apt/sources.list.d/hausplaner.list`, Schlüssel in `/usr/share/keyrings/hausplaner-archive-keyring.gpg`). Neue Versionen kommen dann wie andere Programme über die Aktualisierungsverwaltung oder mit `sudo apt update && sudo apt upgrade`. Wer das nicht möchte, trägt vor der Installation in `/etc/default/hausplaner` die Zeile `HAUSPLANER_REPO=nein` ein und löscht gegebenenfalls die Datei `hausplaner.list`. Beim Entfernen des Programms wird die Paketquelle wieder ausgetragen. Projekte und die automatische Sicherung bleiben bei jedem Update erhalten.
+
+Fingerabdruck des Signierschlüssels: `A8F8 FE64 7C7D 9CB7 502D  F16D B894 490B 3A47 84C4` (öffentlicher Schlüssel: [hausplaner-archive-keyring.asc](docs/hausplaner-archive-keyring.asc)).
+
+**Windows:** Das Programm lädt neue Versionen nach Rückfrage selbst herunter und installiert sie beim Beenden. Die Datei wird dabei über ihre SHA-512-Prüfsumme kontrolliert.
+
+**Flatpak:** Die App meldet neue Versionen; das neue Flatpak lädst du von der Download-Seite.
 
 **Downloads prüfen (optional)**
 
@@ -205,6 +211,8 @@ Ein neues Release erstellst du so:
 2. Nach `main` zusammenführen. Ein Tag von Hand ist nicht nötig. Vorabversionen (z. B. `2.0.0-beta.1`) startest du unter *Actions → Release → Run workflow* mit dem Zweig, z. B. `v2`.
 
 Der Workflow *Release* erkennt die neue Version, baut und prüft die Pakete und veröffentlicht sie mit Tag und Prüfsummen als neues GitHub-Release.
+
+Für die signierte Paketquelle (`InRelease`, `Packages` im Release) braucht der Workflow das Repository-Secret `APT_SIGNING_KEY` mit dem privaten Signierschlüssel (ASCII-Format). Den Schlüssel sicher aufbewahren (z. B. externe Festplatte oder Passwort-Manager); er gehört nicht ins Repository. Fehlt das Secret, wird das Release ohne Paketquelle veröffentlicht. Für Windows-Updates legt der Workflow `latest.yml` und die Blockmap neben den Installer.
 
 Die Tiefen, Materialien und Abstände in der App sind übliche Richtwerte (u. a. DIN 1998, DIN 18012, DIN 1986-100). Sie ersetzen keine Fachplanung. Trassen, Tiefen und Hauseinführung immer mit Versorger und Kommune abstimmen.
 
