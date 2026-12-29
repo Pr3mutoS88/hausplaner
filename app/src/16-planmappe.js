@@ -15,7 +15,7 @@ function tableHtml(head, rows, raw) { return `<table><thead><tr>${head.map(x => 
 async function buildReport() {
   const sheets = allSheets(), h = H(), P = S.plot, q = quants(), d = new Date(), date = d.toLocaleDateString('de-DE');
   const AREA = [400, 236];
-  const fills = { HAUS: '#ece7df', NEBENGEBAEUDE: '#e4ded3', WASSER: '#cfe5f3', FLAECHEN: '#ecebe6', BAEUME: '#e3eedc', RAEUME: '#fbfaf7', WAENDE: '#d9d4cc', FENSTER: '#e7f3fa', TECHNIK: '#fff1e6' };
+  const fills = { UMBAU_NEU: '#e85a5a', UMBAU_ABBRUCH: '#f6d64a', HAUS: '#ece7df', NEBENGEBAEUDE: '#e4ded3', WASSER: '#cfe5f3', FLAECHEN: '#ecebe6', BAEUME: '#e3eedc', RAEUME: '#fbfaf7', WAENDE: '#d9d4cc', FENSTER: '#e7f3fa', TECHNIK: '#fff1e6' };
   const head = (title, scale) => `<div class="sf"><b>${esc(S.name)}${tradeOn() ? ' · Gewerk ' + esc(TR().n) : ''}</b><span>${esc(title)}</span><span>${scale ? `Maßstab 1:${scale} (A3)` : 'ohne Maßstab'} · ${date}</span><span>Erstellt mit Hausplaner 3D ${APP_VERSION} · Planungsentwurf, keine Ausführungsplanung</span></div>`;
   const pages = [];
   const img = render3D();

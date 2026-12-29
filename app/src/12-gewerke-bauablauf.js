@@ -4,7 +4,7 @@ const TRADES = {
   sanitaer: { n: 'Sanitär', med: ['wasser', 'warmwasser', 'abwasser', 'regen'], it: k => !!LIB[k].wet, cost: (k, g) => g === 'Sanitär' || ['l_wasser', 'l_warmwasser', 'l_abwasser', 'l_regen', 'schacht', 'zisterne', 'rigole', 'ha_wasser', 'ha_kanal'].includes(k) },
   heizung: { n: 'Heizung', med: ['heizung', 'gas', 'oel'], it: k => LIB[k].g === 'heiz', cost: (k, g) => g === 'Heizung' || ['l_heizung', 'l_gas', 'ha_gas'].includes(k) },
   elektro: { n: 'Elektro', med: ['strom', 'telekom'], it: k => LIB[k].g === 'elektro', cost: (k, g) => g === 'Elektro' || g === 'Photovoltaik' || ['l_strom', 'l_telekom', 'ha_strom', 'ha_telekom'].includes(k) },
-  rohbau: { n: 'Rohbau / Maurer', med: [], it: k => !!LIB[k].stair || k === 'innentuer' || k === 'schornstein', cost: (k, g) => ['gebaeude', 'keller', 'schornstein'].includes(k) },
+  rohbau: { n: 'Rohbau / Maurer', med: [], it: k => !!LIB[k].stair || k === 'innentuer' || k === 'schornstein', cost: (k, g) => g === 'Umbau' || ['gebaeude', 'keller', 'schornstein'].includes(k) },
   dach: { n: 'Dachdecker / Zimmerer', med: ['regen'], it: () => false, cost: (k, g) => g === 'Photovoltaik' },
   tiefbau: { n: 'Tiefbau / Erdarbeiten', med: ['strom', 'telekom', 'wasser', 'gas', 'abwasser', 'regen'], scopes: ['main', 'ext', 'site'], it: () => false, cost: (k, g) => ['Erdarbeiten', 'Hausanschlüsse', 'Entwässerung'].includes(g) || k === 'sonde' },
   galabau: { n: 'Garten- und Landschaftsbau', med: [], it: () => false, cost: (k, g) => g === 'Außenanlagen' || g === 'Zäune' },

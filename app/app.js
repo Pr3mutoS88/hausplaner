@@ -12,7 +12,7 @@ import { WALLMAT, FLOORMAT, STYLES, SHADES, RAL, NCS, FURN_CATS, finishQty, FACA
 import { stairSteps, LIB, LIBGROUPS, isWallEl, isWallMount, newItem, itemBox, frontDir, roomAt, OPKINDS, newOp, dinSuggest, DIN_NOTE, circuits, itemChecks, stairCalc, PRICES, priceOf, costs, RUNOFF, rainCalc, sunPos, deTime, sunVec, compass, pvRoof, MODULE, terrainY, excavation, refMeasure, polyLen } from './ausbau.js';
 
 const NATIVE = window.native || null;
-const APP_VERSION = '2.2.0';
+const APP_VERSION = '2.3.0';
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n, d = 2) => Number(n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -111,8 +111,21 @@ const COL = (v, d) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d
 const ONE = (v, list, d) => list.includes(v) ? v : d;
 const ID = v => typeof v === 'string' && /^[\w-]{1,40}$/.test(v) ? v : null;
 const IMG = v => typeof v === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(v) ? v : null;
+// Umbau: abgebrochene Bauteile werden mit den übrigen geprüft und danach wieder getrennt abgelegt
+const AB_KEYS = ['walls', 'ops', 'objects', 'wings', 'fences', 'rooms', 'items'];
+const PHX = q => ({ ...(q.ph === 'b' ? { ph: 'b' } : {}), ...(q._ab ? { _ab: 1 } : {}), ...(typeof q.nm0 === 'string' && q.nm0 ? { nm0: q.nm0.slice(0, 60) } : {}) });
+function umbauMerge(s) {
+  const A = s.umbau?.on && s.umbau.ab; if (!A || typeof A !== 'object') return s; const m = { ...s };
+  for (const k of AB_KEYS) if (Array.isArray(A[k]) && A[k].length) m[k] = [...(Array.isArray(s[k]) ? s[k] : k === 'ops' ? [] : []), ...A[k].filter(Boolean).map(q => ({ ...q, _ab: 1 }))];
+  return m;
+}
+function umbauSplit(o, s) {
+  if (!s.umbau?.on) { for (const k of AB_KEYS) if (Array.isArray(o[k])) o[k] = o[k].filter(q => !q._ab).map(q => { delete q.ph; return q; }); return; }
+  const ab = {}; for (const k of AB_KEYS) { const L = Array.isArray(o[k]) ? o[k] : []; ab[k] = L.filter(q => q._ab).map(q => { delete q._ab; q.ph = 'b'; return q; }); if (Array.isArray(o[k])) o[k] = L.filter(q => !q._ab); }
+  o.umbau = { on: true, ab, ...(s.umbau.date && /^\d{4}-\d{2}-\d{2}$/.test(s.umbau.date) ? { date: s.umbau.date } : {}) };
+}
 function migrate(src) {
-  const b = baseProject(), s = src && typeof src === 'object' ? src : {}, o = {};
+  const b = baseProject(), s = umbauMerge(src && typeof src === 'object' ? src : {}), o = {};
   const P = s.plot || {}, h = s.house || {}, c = s.conn || {}, cd = c.depth || {}, bh = b.house, bc = b.conn;
   o.v = 1; o.name = STR(s.name, b.name, 80) || b.name;
   o.plot = { w: N(P.w, b.plot.w, 8, 200), d: N(P.d, b.plot.d, 10, 300), ...(PTS(P.poly, 3) ? { poly: PTS(P.poly, 3).map(([x, z]) => [Math.max(0, x), Math.max(0, z)]) } : {}), ...(P.bf ? { bf: { on: !!P.bf.on, front: N(P.bf.front, 3, 0, 50), side: N(P.bf.side, 3, 0, 50) } } : {}) };
@@ -135,21 +148,21 @@ function migrate(src) {
     if (q.k === 'teich') { if (q.zones === false) v.zones = false; v.tech = Object.fromEntries(['pumpe', 'filter', 'skimmer', 'uv', 'bachlauf', 'licht'].map(k => [k, !!q.tech?.[k]])); }
     if (K.g === 'flaeche' && PTS(q.poly, 3)) v.poly = PTS(q.poly, 3);
     if (K.can) v.conn = Object.fromEntries(K.can.map(m => [m, q.conn ? !!q.conn[m] : b.conn[m]]));
-    return v;
+    return Object.assign(v, PHX(q));
   });
   const PT = p => Array.isArray(p) && p.length === 2 ? [N(p[0], 0, -50, 400), N(p[1], 0, -50, 400)] : null;
-  o.fences = (Array.isArray(s.fences) ? s.fences : []).slice(0, 100).map(f => f && ({ id: ID(f.id) || uid('z'), t: FENCES[f.t] ? f.t : 'doppelstab', h: N(f.h, 1.4, .3, 4), closed: !!f.closed,
+  o.fences = (Array.isArray(s.fences) ? s.fences : []).slice(0, 100).map(f => f && ({ ...PHX(f), id: ID(f.id) || uid('z'), t: FENCES[f.t] ? f.t : 'doppelstab', h: N(f.h, 1.4, .3, 4), closed: !!f.closed,
     pts: (Array.isArray(f.pts) ? f.pts : []).slice(0, 200).map(PT).filter(Boolean),
     gates: (Array.isArray(f.gates) ? f.gates : []).slice(0, 50).map(g => g && ({ s: Math.round(N(g.s, 0, 0, 199)), pos: N(g.pos, 0, 0, 500), w: N(g.w, 1, .5, 8), k: GATES[g.k] ? g.k : 'tuer' })).filter(Boolean) })).filter(f => f && f.pts.length >= 2);
   const bIds = new Set(o.objects.filter(q => KINDS[q.k].rooms).map(q => q.id));
-  o.rooms = (Array.isArray(s.rooms) ? s.rooms : []).slice(0, 400).map(r => r && ({ id: ID(r.id) || uid('r'), f: Math.round(N(r.f, 0, -1, 2)), ...(bIds.has(r.b) ? { b: r.b, f: 0 } : {}), name: STR(r.name, 'Raum', 60) || 'Raum', type: TYPES[r.type] ? r.type : 'wohnen', ...(EMIT[r.heat] ? { heat: r.heat } : {}), ...(PTS(r.poly, 3) ? { poly: PTS(r.poly, 3) } : {}), ...(FIN(r.fin) ? { fin: FIN(r.fin) } : {}), x: N(r.x, 0, -40, 80), z: N(r.z, 0, -40, 80), w: N(r.w, 3, .25, 60), d: N(r.d, 3, .25, 60) })).filter(Boolean);
+  o.rooms = (Array.isArray(s.rooms) ? s.rooms : []).slice(0, 400).map(r => r && ({ ...PHX(r), id: ID(r.id) || uid('r'), f: Math.round(N(r.f, 0, -1, 2)), ...(bIds.has(r.b) ? { b: r.b, f: 0 } : {}), name: STR(r.name, 'Raum', 60) || 'Raum', type: TYPES[r.type] ? r.type : 'wohnen', ...(EMIT[r.heat] ? { heat: r.heat } : {}), ...(PTS(r.poly, 3) ? { poly: PTS(r.poly, 3) } : {}), ...(FIN(r.fin) ? { fin: FIN(r.fin) } : {}), x: N(r.x, 0, -40, 80), z: N(r.z, 0, -40, 80), w: N(r.w, 3, .25, 60), d: N(r.d, 3, .25, 60) })).filter(Boolean);
   const IT = q => { const L = LIB[q.k], v = { id: ID(q.id) || uid('i'), k: q.k, f: Math.round(N(q.f, 0, -1, 2)), name: STR(q.name, L.n, 60) || L.n, x: N(q.x, 0, -5, 80), z: N(q.z, 0, -5, 80), w: N(q.w, L.w || .16, .05, 12), d: N(q.d, L.d || .16, .05, 12), rot: N(q.rot, 0, -360, 360) };
-    if (bIds.has(q.b)) { v.b = q.b; v.f = 0; } if (q.auto) v.auto = true; if (COL(q.c, null)) v.c = q.c; return v; };
+    if (bIds.has(q.b)) { v.b = q.b; v.f = 0; } if (q.auto) v.auto = true; if (COL(q.c, null)) v.c = q.c; return Object.assign(v, PHX(q)); };
   o.items = (Array.isArray(s.items) ? s.items : []).slice(0, 3000).filter(q => q && LIB[q.k] && (!q.b || bIds.has(q.b))).map(IT);
   const P2 = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? [N(p[0], 0, -60, 120), N(p[1], 0, -60, 120)] : null;
-  o.walls = (Array.isArray(s.walls) ? s.walls : []).slice(0, 1500).filter(q => q && P2(q.a) && P2(q.b) && WALLK[q.k]).map(q => ({ id: ID(q.id) || uid('w'), f: Math.round(N(q.f, 0, -1, 2)), a: P2(q.a), b: P2(q.b), ...(P2(q.m) ? { m: P2(q.m) } : {}), k: q.k, t: N(q.t, WALLK[q.k].t, .05, 1) }));
+  o.walls = (Array.isArray(s.walls) ? s.walls : []).slice(0, 1500).filter(q => q && P2(q.a) && P2(q.b) && WALLK[q.k]).map(q => ({ ...PHX(q), id: ID(q.id) || uid('w'), f: Math.round(N(q.f, 0, -1, 2)), a: P2(q.a), b: P2(q.b), ...(P2(q.m) ? { m: P2(q.m) } : {}), k: q.k, t: N(q.t, WALLK[q.k].t, .05, 1) }));
   const wIds = new Set(o.walls.map(q => q.id));
-  o.ops = Array.isArray(s.ops) ? s.ops.slice(0, 600).filter(q => q && OPKINDS[q.k] && (['front', 'back', 'left', 'right'].includes(q.side) || wIds.has(q.wall))).map(q => ({ id: ID(q.id) || uid('w'), f: Math.round(N(q.f, 0, -1, 2)), side: q.wall && wIds.has(q.wall) ? null : q.side, ...(wIds.has(q.wall) ? { wall: q.wall } : {}), k: q.k, pos: N(q.pos, 1, 0, 60), w: N(q.w, 1.2, .4, 8), h: N(q.h, 1.4, .3, 3), sill: N(q.sill, .9, 0, 2) })) : null;
+  o.ops = Array.isArray(s.ops) ? s.ops.slice(0, 600).filter(q => q && OPKINDS[q.k] && (['front', 'back', 'left', 'right'].includes(q.side) || wIds.has(q.wall))).map(q => ({ ...PHX(q), id: ID(q.id) || uid('w'), f: Math.round(N(q.f, 0, -1, 2)), side: q.wall && wIds.has(q.wall) ? null : q.side, ...(wIds.has(q.wall) ? { wall: q.wall } : {}), k: q.k, pos: N(q.pos, 1, 0, 60), w: N(q.w, 1.2, .4, 8), h: N(q.h, 1.4, .3, 3), sill: N(q.sill, .9, 0, 2) })) : null;
   if (STYLES[s.style]) o.style = s.style;
   if (s.permit && typeof s.permit === 'object') { const P = s.permit; o.permit = { we: Math.round(N(P.we, 1, 1, 20)), perWE: N(P.perWE, 2, 0, 4), extra: Math.round(N(P.extra, 0, 0, 20)), abstF: N(P.abstF, .4, .2, 1), abstMin: N(P.abstMin, 3, 0, 10) }; }
   if (s.facade && typeof s.facade === 'object') { const f = s.facade; o.facade = { mat: FACADE[f.mat] ? f.mat : 'putz', col: COL(f.col, FACADE[f.mat]?.col || '#efe9df'), sockel: SOCKEL[f.sockel] ? f.sockel : 'putz_dunkel', sockelH: N(f.sockelH, .5, 0, 1.5), win: COL(f.win, '#f4f4f2'), roll: !!f.roll, sill: !!f.sill, roofMat: ROOFMAT[f.roofMat] ? f.roofMat : null, upper: f.upper && FACADE[f.upper.mat] ? { mat: f.upper.mat, col: COL(f.upper.col, FACADE[f.upper.mat].col) } : null }; }
@@ -157,7 +170,7 @@ function migrate(src) {
   const L0 = s.loc || {}; o.loc = { lat: N(L0.lat, 51.2, -66, 66), lon: N(L0.lon, 10.4, -180, 180), north: N(L0.north, 0, -360, 360), place: STR(L0.place, '', 80) };
   o.pv = { on: !!s.pv?.on, faces: [s.pv?.faces?.[0] !== false, s.pv?.faces?.[1] !== false] };
   const T0 = s.terrain || {}; o.terrain = { on: !!T0.on, vl: N(T0.vl, 0, -20, 20), vr: N(T0.vr, 0, -20, 20), hl: N(T0.hl, 0, -20, 20), hr: N(T0.hr, 0, -20, 20) };
-  o.wings = (Array.isArray(s.wings) ? s.wings : []).slice(0, 8).filter(q => q && ['front', 'back', 'left', 'right'].includes(q.side)).map(q => ({ id: ID(q.id) || uid('f'), name: STR(q.name, 'Anbau', 40) || 'Anbau', side: q.side, off: N(q.off, 0, -30, 60), w: N(q.w, 5, 2, 40), d: N(q.d, 4, 2, 30), floors: Math.round(N(q.floors, 1, 1, 3)), roof: ONE(q.roof, ['sattel', 'pult', 'flach'], 'flach'), pitch: N(q.pitch, 30, 3, 55), ridge: ONE(q.ridge, ['x', 'z'], 'x') }));
+  o.wings = (Array.isArray(s.wings) ? s.wings : []).slice(0, 8).filter(q => q && ['front', 'back', 'left', 'right'].includes(q.side)).map(q => ({ ...PHX(q), id: ID(q.id) || uid('f'), name: STR(q.name, 'Anbau', 40) || 'Anbau', side: q.side, off: N(q.off, 0, -30, 60), w: N(q.w, 5, 2, 40), d: N(q.d, 4, 2, 30), floors: Math.round(N(q.floors, 1, 1, 3)), roof: ONE(q.roof, ['sattel', 'pult', 'flach'], 'flach'), pitch: N(q.pitch, 30, 3, 55), ridge: ONE(q.ridge, ['x', 'z'], 'x') }));
   const DATE = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
   o.phases = (Array.isArray(s.phases) ? s.phases : []).slice(0, 60).filter(Boolean).map(q => ({ id: ID(q.id) || uid('ph'), name: STR(q.name, 'Bauabschnitt', 60) || 'Bauabschnitt', start: DATE(q.start), days: Math.round(N(q.days, 7, 1, 730)), done: !!q.done }));
   o.diary = (Array.isArray(s.diary) ? s.diary : []).slice(0, 2000).filter(Boolean).map(q => ({ id: ID(q.id) || uid('tb'), date: DATE(q.date), title: STR(q.title, '', 120), note: STR(q.note, '', 4000), phase: ID(q.phase) }));
@@ -179,6 +192,7 @@ function migrate(src) {
     x: N(u.x, 0), z: N(u.z, 0), w: N(u.w, 10, .1, 2000), rot: N(u.rot, 0, -180, 180), op: N(u.op, .65, .05, 1), on: u.on !== false }));
   o.photos = (Array.isArray(s.photos) ? s.photos : []).filter(p => p && o.assets[p.asset]).map(p => ({ id: ID(p.id) || uid('p'), asset: p.asset, room: ID(p.room), obj: ID(p.obj), asb: ID(p.asb), dia: ID(p.dia), m: MED[p.m] ? p.m : null,
     note: STR(p.note, '', 2000), date: typeof p.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : '' }));
+  umbauSplit(o, s);
   return o;
 }
 
@@ -1260,6 +1274,7 @@ function buildNorth() {
 }
 let model;
 function build() {
+  if (umView() === 'vor' && !umSwapping) { umSwap('vor', build); model = compute(); return; }
   clearWorld(); fitSun(); const h = H(), P = S.plot, fl = FL(), cut = isCut();
   model = compute();
   const X0 = -14, X1 = P.w + 14, Z0 = STREET0, Z1 = P.d + 8, yb = -4.5, yh = h.cellar ? fy(-1) - .3 : yb + 1;
@@ -1309,7 +1324,7 @@ function build() {
       label([r.name, fmt(roomArea(r), 1) + ' m²' + (n ? ` · ${n} Foto${n > 1 ? 's' : ''}` : '')], [h.x + r.x + r.w / 2, fy(f) + .1, h.z + r.z + r.d / 2], 'room', { kind: 'room', f });
     });
   });
-  if (!isFree()) { buildRoof(); buildWings(cut); } buildRoofOps(); buildPv(); buildItems(cut); buildFinishes(cut); buildFacade(); buildAbst(); if (FAC().roofMat) applyRoofCover(world);
+  if (!isFree()) { buildRoof(); buildWings(cut); } buildRoofOps(); buildPv(); buildItems(cut); buildFinishes(cut); buildFacade(); buildAbst(); if (FAC().roofMat) applyRoofCover(world); buildUmbau();
   for (const ch of model.chs || []) { const w2 = ch.thin ? .2 : .45; box(w2, ch.top - ch.y0, w2, ch.thin ? '#b7bcc2' : '#9b8f84', ch.x, (ch.y0 + ch.top) / 2, ch.z, { chim: 1, f: ch.f }); if (!ch.thin) box(w2 + .1, .08, w2 + .1, '#6d655d', ch.x, ch.top + .04, ch.z, { chim: 1, roof: 1 }); label(ch.name, [ch.x, ch.top + .3, ch.z], '', { kind: 'dev', out: 1, m: 'heizung' }, '#8a6d55'); }
   const segs = {}, joints = {};
   model.rts.forEach(rt => {
@@ -1453,7 +1468,7 @@ function normalizeFree() {
   for (const w of S.walls) for (const p of wallPath(w)) b = [Math.min(b[0], p[0] - w.t / 2), Math.min(b[1], p[1] - w.t / 2), Math.max(b[2], p[0] + w.t / 2), Math.max(b[3], p[1] + w.t / 2)];
   const dx = Math.round(-b[0] * 1e4) / 1e4, dz = Math.round(-b[1] * 1e4) / 1e4; if (Math.abs(dx) > 1e-6 || Math.abs(dz) > 1e-6) {
     const mv = p => p && [p[0] + dx, p[1] + dz];
-    for (const w of S.walls) { w.a = mv(w.a); w.b = mv(w.b); if (w.m) w.m = mv(w.m); }
+    for (const w of [...S.walls, ...(S.umbau?.ab?.walls || [])]) { w.a = mv(w.a); w.b = mv(w.b); if (w.m) w.m = mv(w.m); }
     for (const r of HR()) { r.x += dx; r.z += dz; if (r.poly) r.poly = r.poly.map(mv); }
     for (const it of S.items.filter(i => !i.b)) { it.x += dx; it.z += dz; }
     for (const a of S.underlays.filter(u => u.f !== 'site')) { a.x -= dx; a.z -= dz; }
@@ -1465,7 +1480,7 @@ function normalizeFree() {
 function toFree() {
   const h = H(); if (isFree()) return; S.walls = [];
   const OPS = Object.fromEntries(FL().map(f => [f, Object.fromEntries(['front', 'back', 'left', 'right'].map(sd => [sd, openings(sd, f)]))])); S.ops = [];
-  const W = (f, a, b, k, t) => S.walls.push({ id: uid('w'), f, a, b, k, t: t ?? WALLK[k].t });
+  const W = (f, a, b, k, t) => S.walls.push({ id: uid('w'), f, a, b, k, t: t ?? WALLK[k].t, ...(umbauOn() ? { ph: 'b' } : {}) });
   for (const f of FL().filter(q => !isDG(q))) {
     const o = T / 2, pts = [[o, o], [h.w - o, o], [h.w - o, h.d - o], [o, h.d - o]];
     pts.forEach((p, i) => W(f, p, pts[(i + 1) % 4], 'aussen', T));
@@ -1578,7 +1593,7 @@ function renderWallCard() {
     <label class="f">Art<select data-w="k">${Object.entries(WALLK).map(([k, q]) => `<option value="${k}" ${w.k === k ? 'selected' : ''}>${q.n}</option>`).join('')}</select></label>
     <label class="f">Dicke m<input type="number" step=".005" data-w="t" value="${w.t}"></label><label class="f">Länge m<input type="number" step=".05" data-w="len" value="${Math.round(L * 100) / 100}" ${w.m ? 'disabled' : ''}></label><span></span></div>
     <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" id="wCopy">Auf alle Geschosse kopieren</button>${w.m ? '<button class="sm" id="wStraight">Gerade machen</button>' : ''}<button class="sm" id="wDel">Löschen</button></div>
-    <p class="note" style="margin:0">Enden ziehen verschiebt sie samt angeschlossener Wände, Mitte ziehen verschiebt die Wand. Entf löscht.</p></div>`;
+    ${phaseBtns('walls', w)}<p class="note" style="margin:0">Enden ziehen verschiebt sie samt angeschlossener Wände, Mitte ziehen verschiebt die Wand. Entf löscht.</p></div>`;
 }
 function bindWallCard() {
   const w = S.walls.find(q => q.id === ui.selWall), el = $('#wallCard'); if (!w || !el) return;
@@ -1586,7 +1601,7 @@ function bindWallCard() {
     if (k === 'k') { w.k = inp.value; w.t = WALLK[w.k].t; } else if (k === 't') w.t = clamp(+inp.value || .1, .05, 1);
     else { const L = Math.max(.1, +inp.value || .1), d = V2.sub(w.b, w.a), l0 = V2.len(d) || 1, nb = V2.add(w.a, V2.mul(d, L / l0)); for (const q of S.walls.filter(q => q.f === w.f && q !== w)) { if (V2.dist(q.a, w.b) < .03) q.a = [...nb]; if (V2.dist(q.b, w.b) < .03) q.b = [...nb]; } w.b = nb; }
     normalizeFree(); commit(); });
-  $('#wCopy').onclick = () => { push(); for (const f of FL().filter(q => q !== w.f && q >= 0 && !isDG(q))) if (!S.walls.some(q => q.f === f && V2.dist(q.a, w.a) < .03 && V2.dist(q.b, w.b) < .03)) S.walls.push({ ...w, id: uid('w'), f }); commit(); toast('Wand in alle Vollgeschosse kopiert.'); };
+  $('#wCopy').onclick = () => { push(); for (const f of FL().filter(q => q !== w.f && q >= 0 && !isDG(q))) if (!S.walls.some(q => q.f === f && V2.dist(q.a, w.a) < .03 && V2.dist(q.b, w.b) < .03)) S.walls.push({ ...w, id: uid('w'), f, ph: undefined }); commit(); toast('Wand in alle Vollgeschosse kopiert.'); };
   $('#wStraight')?.addEventListener('click', () => { push(); delete w.m; commit(); });
   $('#wDel').onclick = () => { push(); S.walls = S.walls.filter(q => q !== w); S.ops = (S.ops || []).filter(o => o.wall !== w.id); ui.selWall = null; normalizeFree(); commit(); };
 }
@@ -2124,6 +2139,200 @@ function bindFacadeCard() {
     commit();
   }));
 }
+/* ---------- Umbau: Bestand, Neu und Abbruch ---------- */
+// Bauteile mit ph: 'b' sind Bestand, ohne ph neu. Abgebrochene Bauteile liegen in S.umbau.ab und fehlen im geplanten Zustand.
+const UM_KINDS = ['walls', 'ops', 'objects', 'wings', 'fences'];
+const UM_N = { walls: 'Wand', ops: 'Öffnung', objects: 'Objekt', wings: 'Anbau', fences: 'Zaun' };
+const UM_COL = { bestand: '#8a8f96', neu: '#d62828', abbruch: '#e6b800' };
+const UM_VIEWS = [['nach', 'Geplant'], ['beide', 'Bestand · Neu · Abbruch'], ['vor', 'Vorher']];
+const umbauOn = () => !!S.umbau?.on;
+const umAb = () => { const a = S.umbau.ab ||= {}; for (const k of AB_KEYS) a[k] ||= []; return a; };
+const umView = () => umbauOn() ? (ui.umv || 'beide') : 'nach';
+const isBest = q => q?.ph === 'b';
+const umState = q => !umbauOn() ? 'neu' : isBest(q) ? 'bestand' : 'neu';
+let umSwapping = false;
+
+// Zustand vorübergehend umstellen: 'vor' = Bestand samt Abbruch, ohne Neues; 'bestand' = nur Bestand, der bleibt
+function umSwap(kind, fn) {
+  const keys = [...AB_KEYS], keep = Object.fromEntries(keys.map(k => [k, S[k]])), A = umAb();
+  for (const k of keys) if (Array.isArray(S[k])) S[k] = S[k].filter(isBest).concat(kind === 'vor' ? A[k] : []);
+  umSwapping = true;
+  try { return fn(); } finally { umSwapping = false; Object.assign(S, keep); }
+}
+
+function startUmbau() {
+  ask('Umbau planen', `<p>Alles, was jetzt im Projekt steht, wird als <b>Bestand</b> festgehalten. Was du danach zeichnest oder setzt, gilt als <b>neu</b>.</p>
+    <p>Bestehende Wände, Fenster, Anbauten und Objekte kannst du einzeln als <b>Abbruch</b> markieren. Pläne zeigen den Bestand grau, Neues rot und Abbruch gelb. Die Kosten zählen nur Neues, Abbrüche und Durchbrüche.</p>`,
+  [['Abbrechen', ''], ['Bestand festhalten', 'ok', 1]]).then(r => {
+    if (r?.v !== 'ok') return; push(); ensureOps();
+    for (const k of AB_KEYS) for (const q of S[k] || []) q.ph = 'b';
+    S.umbau = { on: true, date: new Date().toISOString().slice(0, 10), ab: Object.fromEntries(AB_KEYS.map(k => [k, []])) };
+    ui.umv = 'beide'; commit(); toast('Bestand festgehalten – alles Neue wird rot markiert.');
+  });
+}
+function endUmbau() {
+  const A = umAb(), n = UM_KINDS.reduce((a, k) => a + A[k].length, 0);
+  ask('Umbau abschließen', `<p>Der geplante Zustand wird zum neuen Bestand. ${n ? `<b>${n} Abbruch-Bauteile</b> werden endgültig entfernt.` : ''} Die Kennzeichnung verschwindet aus Plänen und Kosten.</p>`,
+  [['Abbrechen', ''], ['Abschließen', 'ok', 1]]).then(r => {
+    if (r?.v !== 'ok') return; push();
+    for (const k of AB_KEYS) for (const q of S[k] || []) delete q.ph;
+    delete S.umbau; ui.umv = 'nach'; commit(); toast('Umbau abgeschlossen.');
+  });
+}
+
+// Bauteil umstufen: 'bestand', 'neu' oder 'abbruch'
+function setPhase(kind, id, st) {
+  if (!umbauOn() || !UM_KINDS.includes(kind)) return; const A = umAb(), L = S[kind] || [], q = L.find(x => x.id === id);
+  if (st === 'zurueck') { const i = A[kind].findIndex(x => x.id === id); if (i < 0) return; push(); const [x] = A[kind].splice(i, 1); (S[kind] ||= []).push(x); umCarry(A, S, kind, id);
+    if (kind === 'walls') { if (A.rooms.length) { S.rooms.push(...A.rooms.filter(r => !r.b)); A.rooms = A.rooms.filter(r => r.b); } for (const r of S.rooms) if (r.nm0) { r.name = r.nm0; delete r.nm0; } normalizeFree(); umMergeRooms(A); } commit(); return; }
+  if (!q) return; push();
+  if (st === 'bestand') q.ph = 'b'; else if (st === 'neu') delete q.ph;
+  else if (st === 'abbruch') {
+    if (!isBest(q)) { S[kind] = L.filter(x => x !== q); umCarryDrop(kind, id); toast('Neues Bauteil gelöscht – Abbruch gibt es nur für Bestand.'); }
+    else { S[kind] = L.filter(x => x !== q); A[kind].push(q); umCarry(S, A, kind, id); }
+    ui.selWall = ui.selWall === id ? null : ui.selWall; ui.selOp = ui.selOp === id ? null : ui.selOp; ui.selObj = ui.selObj === id ? null : ui.selObj;
+    if (kind === 'walls') { normalizeFree(); umMergeRooms(A); }
+  }
+  commit();
+}
+// nach Wandabbruch fallen Räume zusammen: einen behalten (Namen zusammengefasst), die anderen bis zur Wiederherstellung beiseitelegen
+function umMergeRooms(A) {
+  if (!isFree()) return; const seen = new Map();
+  for (const r of HR().filter(q => q.poly)) {
+    const k = r.f + '|' + polyArea(r.poly).toFixed(2) + '|' + polyCentroid(r.poly).map(v => v.toFixed(2)).join(); const keep = seen.get(k);
+    if (!keep) { seen.set(k, r); continue; }
+    keep.nm0 ??= keep.name; keep.name = (keep.name + ' + ' + r.name).slice(0, 60); S.rooms = S.rooms.filter(q => q !== r); A.rooms.push(r);
+  }
+}
+// abhängige Teile mitnehmen: Öffnungen einer Wand, Räume und Einrichtung eines Nebengebäudes
+function umCarry(from, to, kind, id) {
+  const mv = (k, pred) => { const src = kind === k ? null : from[k]; if (!src) return; const sel = src.filter(pred); if (!sel.length) return; if (from === S) S[k] = S[k].filter(x => !pred(x)); else from[k] = from[k].filter(x => !pred(x)); (to[k] ||= []).push(...sel); };
+  if (kind === 'walls') mv('ops', o => o.wall === id);
+  if (kind === 'objects') { mv('rooms', r => r.b === id); mv('items', i => i.b === id); }
+}
+function umCarryDrop(kind, id) {
+  if (kind === 'walls' && S.ops) S.ops = S.ops.filter(o => o.wall !== id);
+  if (kind === 'objects') { S.rooms = S.rooms.filter(r => r.b !== id); S.items = S.items.filter(i => i.b !== id); }
+}
+
+// Knöpfe für die Karten der Bauteile
+function phaseBtns(kind, q) {
+  if (!umbauOn() || !q) return '';
+  const st = umState(q), B = (v, l) => `<button class="sm ph ${st === v ? 'on' : ''}" data-ph="${kind}|${esc(q.id)}|${v}" style="--phc:${UM_COL[v]}">${l}</button>`;
+  return `<div class="phrow"><span>Umbau</span>${B('bestand', 'Bestand')}${B('neu', 'Neu')}${B('abbruch', 'Abbruch')}</div>`;
+}
+document.addEventListener('click', e => { const b = e.target.closest?.('[data-ph]'); if (!b) return; e.preventDefault(); e.stopPropagation(); const [k, id, st] = b.dataset.ph.split('|'); setPhase(k, id, st); }, true);
+
+/* --- Geometrie für Pläne und 3D --- */
+const umWallOf = id => S.walls.find(w => w.id === id) || S.umbau?.ab?.walls?.find(w => w.id === id);
+// Öffnung als Rechteck im Grundriss (Weltkoordinaten) und Mittelpunkt mit Richtung
+function umOpGeo(o) {
+  const h = H();
+  if (o.wall) { const w = umWallOf(o.wall); if (!w) return null; const P = wallPath(w), m = pathAt(P, o.pos), n = [-m.d[1], m.d[0]], t = w.t / 2 + .03;
+    const c = [h.x + m.p[0], h.z + m.p[1]], d = m.d, a = V2.sub(c, V2.mul(d, o.w / 2)), b = V2.add(c, V2.mul(d, o.w / 2));
+    return { c, d, t: w.t, poly: [V2.add(a, V2.mul(n, t)), V2.add(b, V2.mul(n, t)), V2.sub(b, V2.mul(n, t)), V2.sub(a, V2.mul(n, t))], wall: w }; }
+  const s = o.side, X = h.x, Z = h.z, p0 = o.pos - o.w / 2, p1 = o.pos + o.w / 2, e = .03;
+  const r = s === 'front' ? [X + p0, Z - e, X + p1, Z + T + e] : s === 'back' ? [X + p0, Z + h.d - T - e, X + p1, Z + h.d + e] : s === 'left' ? [X - e, Z + p0, X + T + e, Z + p1] : [X + h.w - T - e, Z + p0, X + h.w + e, Z + p1];
+  return { c: [(r[0] + r[2]) / 2, (r[1] + r[3]) / 2], d: s === 'front' || s === 'back' ? [1, 0] : [0, 1], t: T, poly: [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]] };
+}
+const umWallQuads = w => { const h = H(), P = wallPath(w), t = w.t / 2, out = [];
+  for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], L = V2.dist(a, b); if (L < .01) continue; const d = V2.mul(V2.sub(b, a), 1 / L), n = [-d[1], d[0]];
+    out.push([V2.add(a, V2.mul(n, t)), V2.add(b, V2.mul(n, t)), V2.sub(b, V2.mul(n, t)), V2.sub(a, V2.mul(n, t))].map(p => [h.x + p[0], h.z + p[1]])); }
+  return out; };
+const umWingPoly = q => { const h = H(), [a, b, c, d] = wingRect(q); return [[h.x + a, h.z + b], [h.x + c, h.z + b], [h.x + c, h.z + d], [h.x + a, h.z + d]]; };
+const umObjPoly = o => o.poly ? o.poly : o.shape === 'oval' ? ovalP(o, 28) : corners(o);
+// ist eine neue Öffnung ein Durchbruch in eine bestehende Wand?
+const umDurch = o => !isBest(o) && (o.wall ? isBest(S.walls.find(w => w.id === o.wall)) : true);
+
+// Planzeichen: f = Geschoss oder 'site' für den Lageplan
+function umbauPrims(f) {
+  if (!umbauOn()) return []; const out = [], A = umAb(), pl = (L, p) => out.push({ L, t: 'pl', p, c: 1 });
+  const showAb = true;
+  if (f === 'site') {
+    for (const o of S.objects) if (!isBest(o) && !KINDS[o.k].plant && KINDS[o.k].g !== 'pflanze') pl('UMBAU_NEU_K', umObjPoly(o));
+    if (!isFree()) for (const q of S.wings) if (!isBest(q)) pl('UMBAU_NEU_K', umWingPoly(q));
+    if (showAb) { for (const o of A.objects) pl('UMBAU_ABBRUCH_K', umObjPoly(o)); if (!isFree()) for (const q of A.wings) pl('UMBAU_ABBRUCH_K', umWingPoly(q));
+      for (const z of A.fences) if (z.pts.length > 1) out.push({ L: 'UMBAU_ABBRUCH_K', t: 'pl', p: z.closed ? [...z.pts, z.pts[0]] : z.pts }); }
+    for (const z of S.fences) if (!isBest(z) && z.pts.length > 1) out.push({ L: 'UMBAU_NEU_K', t: 'pl', p: z.closed ? [...z.pts, z.pts[0]] : z.pts });
+  } else {
+    for (const w of S.walls) if (w.f === f && !isBest(w)) umWallQuads(w).forEach(p => pl('UMBAU_NEU', p));
+    if (!isFree()) for (const q of S.wings) if (!isBest(q) && wingOnFloor(q, f)) pl('UMBAU_NEU_K', umWingPoly(q));
+    for (const o of S.ops || []) if (o.f === f && umDurch(o)) { const g = umOpGeo(o); if (g) pl('UMBAU_NEU', g.poly); }
+    if (showAb) {
+      for (const w of A.walls) if (w.f === f) umWallQuads(w).forEach(p => pl('UMBAU_ABBRUCH', p));
+      if (!isFree()) for (const q of A.wings) if (wingOnFloor(q, f)) pl('UMBAU_ABBRUCH_K', umWingPoly(q));
+      for (const o of A.ops) if (o.f === f && !A.walls.some(w => w.id === o.wall)) { const g = umOpGeo(o); if (g) pl('UMBAU_ABBRUCH', g.poly); }
+    }
+  }
+  if (out.length || f === 'site') out.push({ L: 'TEXT', t: 'tx', x: H().x, y: H().z - 2.6, s: 'Umbau: Bestand schwarz · Neu rot · Abbruch gelb', h: .3, a: 'l' });
+  return out;
+}
+
+// 3D: durchscheinende Körper über neuen (rot) und abzubrechenden (gelb) Bauteilen
+function buildUmbau() {
+  if (!umbauOn() || umView() !== 'beide') return; const A = umAb(), h = H();
+  const ghost = (col, op, L, Hh, D, x, y, z, ang, f) => { const m = new THREE.Mesh(boxG, mat(col, { transparent: true, opacity: op, depthWrite: false })); m.scale.set(L, Hh, D); m.position.set(x, y, z); m.rotation.y = ang || 0; m.renderOrder = 3; add(m, { deco: 1, umbau: 1, ...(f !== undefined ? { f } : {}) }); };
+  const wallG = (w, col, op, grow) => { const P = wallPath(w), y0 = fy(w.f), Hh = fH(w.f);
+    for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], L = V2.dist(a, b); if (L < .01) continue; ghost(col, op, L + grow, Hh + grow, w.t + grow, h.x + (a[0] + b[0]) / 2, y0 + Hh / 2, h.z + (a[1] + b[1]) / 2, -Math.atan2(b[1] - a[1], b[0] - a[0]), w.f); } };
+  const opG = (o, col, op) => { const g = umOpGeo(o); if (!g) return; ghost(col, op, o.w, o.h, g.t + .08, g.c[0], fy(o.f) + (o.sill || 0) + o.h / 2, g.c[1], -Math.atan2(g.d[1], g.d[0]), o.f); };
+  const objG = (o, col, op, grow) => { const K = KINDS[o.k], Hh = K.g === 'flaeche' ? .06 : Math.max(.1, o.h || (K.g === 'bau' ? 2.6 : .4)), y = tY(o.x, o.z);
+    if (o.poly) { const b = polyBox(o.poly); ghost(col, op, b[2] - b[0] + grow, Hh + grow, b[3] - b[1] + grow, (b[0] + b[2]) / 2, y + Hh / 2, (b[1] + b[3]) / 2); return; }
+    ghost(col, op, o.w + grow, Hh + (K.g === 'bau' ? .8 : 0) + grow, o.d + grow, o.x, y + (Hh + (K.g === 'bau' ? .8 : 0)) / 2, o.z, -o.rot * RAD); };
+  const wingG = (q, col, op, grow) => { const [a, b, c, d] = wingRect(q), Hh = q.floors * h.fh; ghost(col, op, c - a + grow, Hh + grow, d - b + grow, h.x + (a + c) / 2, fy(0) + Hh / 2, h.z + (b + d) / 2, 0, 0); };
+  const wings = isFree() ? [] : S.wings, abW = isFree() ? [] : A.wings;
+  for (const w of S.walls) if (!isBest(w)) wallG(w, UM_COL.neu, .32, .03);
+  for (const q of wings) if (!isBest(q)) wingG(q, UM_COL.neu, .22, .05);
+  for (const o of S.ops || []) if (umDurch(o)) opG(o, UM_COL.neu, .45);
+  for (const o of S.objects) if (!isBest(o) && ['bau', 'anbau', 'wasser', 'flaeche', 'garten'].includes(KINDS[o.k].g)) objG(o, UM_COL.neu, .28, .05);
+  for (const w of A.walls) wallG(w, UM_COL.abbruch, .65, 0);
+  for (const q of abW) wingG(q, UM_COL.abbruch, .4, 0);
+  for (const o of A.ops) if (!A.walls.some(w => w.id === o.wall)) opG(o, UM_COL.abbruch, .6);
+  for (const o of A.objects) objG(o, UM_COL.abbruch, .45, 0);
+}
+
+/* --- Mengen und Kosten --- */
+function umbauMeasures() {
+  const A = umAb(), M = {}, add = (k, v) => { if (v > 0) M[k] = (M[k] || 0) + v; };
+  add('abbruch_wand', A.walls.reduce((a, w) => a + pathLen(wallPath(w)) * fH(w.f), 0));
+  add('zumauern', A.ops.filter(o => !A.walls.some(w => w.id === o.wall)).length);
+  add('durchbruch', (S.ops || []).filter(umDurch).length);
+  add('abbruch_bau', A.objects.filter(o => ['bau', 'anbau'].includes(KINDS[o.k].g)).reduce((a, o) => a + (o.poly ? objArea(o) : o.w * o.d), 0) + A.wings.reduce((a, q) => a + q.w * q.d * q.floors, 0));
+  add('abbruch_teil', A.objects.filter(o => !['bau', 'anbau'].includes(KINDS[o.k].g)).length + A.fences.length);
+  return M;
+}
+// Neues = geplanter Zustand minus Bestand, der bleibt; dazu Abbruch und Durchbrüche
+function costMeasuresU() {
+  const M1 = costMeasures(); if (!umbauOn()) return M1;
+  const keepM = model; let M0;
+  try { M0 = umSwap('bestand', () => { model = compute(); return costMeasures(); }); } finally { model = keepM; }
+  const M = {}; for (const [k, v] of Object.entries(M1)) { const d = v - (M0[k] || 0); if (d > 1e-6) M[k] = d; }
+  return Object.assign(M, umbauMeasures());
+}
+
+/* --- Seitenleiste --- */
+function renderUmbau() {
+  const el = $('#pUmbau'); if (!el) return;
+  if (!umbauOn()) {
+    el.innerHTML = `<p class="note" style="margin-top:0">Für Anbau, Aufstockung oder Umbau an einem bestehenden Haus: den heutigen Stand als Bestand festhalten und dann planen, was neu kommt und was wegfällt.</p>
+      <button class="sm" id="umStart">Umbau planen – heutigen Stand als Bestand festhalten</button>`;
+    $('#umStart').onclick = startUmbau; return;
+  }
+  const A = umAb(), v = umView(), cnt = k => [(S[k] || []).filter(isBest).length, (S[k] || []).filter(q => !isBest(q)).length, A[k].length];
+  const rows = UM_KINDS.map(k => [k, ...cnt(k)]).filter(r => r[1] + r[2] + r[3]);
+  const nm = (k, q) => k === 'walls' ? `${WALLK[q.k]?.n || 'Wand'} ${fname(q.f)}, ${fmt(pathLen(wallPath(q)))} m` : k === 'ops' ? `${OPKINDS[q.k]?.n || 'Öffnung'} ${fname(q.f)}, ${fmt(q.w)} m` : k === 'objects' ? q.name : k === 'wings' ? q.name : FENCES[q.t]?.n || 'Zaun';
+  const abl = UM_KINDS.flatMap(k => A[k].filter(q => k !== 'ops' || !A.walls.some(w => w.id === q.wall)).map(q => `<div class="umab"><span style="flex:1">${esc(nm(k, q))}</span><button class="sm" data-ph="${k}|${esc(q.id)}|zurueck">Wiederherstellen</button></div>`)).join('');
+  const um = umbauMeasures(), M = costMeasuresU(), cs = costs(S, M), umRows = cs.rows.filter(r => r.g === 'Umbau');
+  el.innerHTML = `<div class="umleg"><span style="--c:${UM_COL.bestand}">Bestand</span><span style="--c:${UM_COL.neu}">Neu</span><span style="--c:${UM_COL.abbruch}">Abbruch</span></div>
+    <div class="seg" role="group" aria-label="Ansicht">${UM_VIEWS.map(([k, l]) => `<button class="sm ${v === k ? 'on' : ''}" data-umv="${k}">${l}</button>`).join('')}</div>
+    <p class="note">Bestand seit ${S.umbau.date ? new Date(S.umbau.date).toLocaleDateString('de-DE') : '–'}. Bauteil anklicken und in seiner Karte als Bestand, Neu oder Abbruch einstufen. Neu Gezeichnetes ist automatisch neu.${ui.umv === 'vor' ? ' <b>In „Vorher“ nur ansehen, nicht zeichnen.</b>' : ''}</p>
+    ${rows.length ? `<table class="qty"><tr><th></th><th style="text-align:right">Bestand</th><th style="text-align:right">Neu</th><th style="text-align:right">Abbruch</th></tr>${rows.map(([k, b, n, a]) => `<tr><td>${UM_N[k]}</td><td style="text-align:right">${b}</td><td style="text-align:right">${n}</td><td style="text-align:right">${a}</td></tr>`).join('')}</table>` : ''}
+    ${abl ? `<div class="h3">Abbruch</div>${abl}` : ''}
+    ${umRows.length ? `<div class="h3">Umbauarbeiten</div><table class="qty">${umRows.map(r => `<tr><td>${esc(r.n)}</td><td style="text-align:right">${fmt(r.q, r.u === 'Stück' ? 0 : 1)} ${r.u}</td><td style="text-align:right">${eur(r.sum)}</td></tr>`).join('')}</table>` : ''}
+    <p class="note">Geschätzte Kosten nur für Neues und Umbauarbeiten: <b>${eur(cs.total)}</b> (Details unter „Kosten“). ${um.durchbruch ? 'Wanddurchbrüche in tragenden Wänden brauchen eine Statik.' : ''}</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" id="umEnd">Umbau abschließen</button></div>`;
+  el.querySelectorAll('[data-umv]').forEach(b => b.onclick = () => { ui.umv = b.dataset.umv; saveUi(); renderUmbau(); build(); });
+  $('#umEnd').onclick = endUmbau;
+}
 /* ---------- Kamera / Modi ---------- */
 const walk = { yaw: 0, pitch: 0, pos: new THREE.Vector3(), keys: {} };
 const HINTS = {
@@ -2594,7 +2803,7 @@ function renderHaus() {
     ${[['off', 'Versatz m'], ['w', 'Breite m'], ['d', 'Tiefe m']].map(([k, l]) => `<label class="f">${l}<input type="number" step=".25" data-q="${k}" value="${q[k]}"></label>`).join('')}
     <label class="f">Geschosse<select data-q="floors">${[1, 2, 3].filter(n => n <= h.floors).map(n => `<option ${q.floors === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label class="f">Dach<select data-q="roof">${[['flach', 'Flach'], ['pult', 'Pult'], ['sattel', 'Sattel']].map(([k, l]) => `<option value="${k}" ${q.roof === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <label class="f">Neigung °<input type="number" step="1" data-q="pitch" value="${q.pitch}"></label><label class="f">First<select data-q="ridge"><option value="x">quer</option><option value="z" ${q.ridge === 'z' ? 'selected' : ''}>längs</option></select></label></div></div>`).join('')}
+    <label class="f">Neigung °<input type="number" step="1" data-q="pitch" value="${q.pitch}"></label><label class="f">First<select data-q="ridge"><option value="x">quer</option><option value="z" ${q.ridge === 'z' ? 'selected' : ''}>längs</option></select></label></div>${phaseBtns('wings', q)}</div>`).join('')}
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="wgL">+ L-Form</button><button class="btn" id="wgU">+ U-Form</button><button class="btn" id="wgT">+ T-Form</button><button class="btn" id="wgAdd">+ Flügel</button></div>
   <p class="note" style="margin:0">Versatz = Lage entlang der Hausseite ab linker bzw. vorderer Ecke. Räume im Flügel zeichnest du im selben Geschoss wie im Haus; eine Innentür auf der Hauswand wird zum Durchgang.</p>${isFree() ? '-->' : ''}
   ${facadeCard()}
@@ -2726,8 +2935,8 @@ function removeSel() {
   ui.selObj = null; commit();
 }
 function dupObj(o) {
-  push(); const c = { ...structuredClone(o), id: uid('o'), name: o.name + ' (Kopie)', x: o.x + 1, z: o.z + 1 };
-  S.objects.push(c); S.rooms.filter(r => r.b === o.id).forEach(r => S.rooms.push({ ...r, id: uid('r'), b: c.id })); ui.selObj = c.id; commit();
+  push(); const c = { ...structuredClone(o), id: uid('o'), name: o.name + ' (Kopie)', x: o.x + 1, z: o.z + 1, ph: undefined };
+  S.objects.push(c); S.rooms.filter(r => r.b === o.id).forEach(r => S.rooms.push({ ...r, id: uid('r'), b: c.id, ph: undefined })); ui.selObj = c.id; commit();
 }
 function focusSite(id) { ui.selObj = id; ui.site = true; ui.bld = null; ui.tool = 'select'; setMode('grundriss'); renderSite(); view.scrollIntoView({ block: 'nearest' }); }
 function renderSite() {
@@ -2749,7 +2958,7 @@ function renderSite() {
       if (K.g === 'flaeche') body += `<label class="f">Belag<select data-o="mat">${optsOf(Object.entries(SURFACES).map(([k, v]) => [k, v[0]]), o.mat)}</select></label>`;
       if (K.can) body += `<div class="h3">Anschlüsse vom Haupthaus</div><div style="display:flex;flex-wrap:wrap;gap:4px 14px">${K.can.map(m => `<label class="ck"><input type="checkbox" data-c="${m}" ${o.conn?.[m] ? 'checked' : ''}> ${CONN_N[m]}</label>`).join('')}</div>`;
       if (K.rooms) body += `<p class="note" style="margin:0">Räume: im Grundriss oben links „${esc(o.name)}“ wählen und mit „Raum zeichnen“ aufteilen, oder unter „Räume“.</p>`;
-      body += `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" data-a="site">Im Lageplan</button><button class="sm" data-a="dup">Kopieren</button>${K.rooms ? '<button class="sm" data-a="rooms">Räume</button>' : ''}</div>`;
+      body += phaseBtns('objects', o) + `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" data-a="site">Im Lageplan</button><button class="sm" data-a="dup">Kopieren</button>${K.rooms ? '<button class="sm" data-a="rooms">Räume</button>' : ''}</div>`;
     }
     return `<div class="obj ${on ? 'on' : ''}" data-oid="${esc(o.id)}"><div class="top"><input type="text" data-o="name" value="${esc(o.name)}" aria-label="Name"><small>${K.n}</small><button class="x" data-a="del" aria-label="Löschen">×</button></div>${body}</div>`;
   };
@@ -2759,7 +2968,7 @@ function renderSite() {
     if (on) body = `<div class="g2"><label class="f">Art<select data-f="t">${optsOf(Object.entries(FENCES).map(([k, v]) => [k, v.n]), f.t)}</select></label><label class="f">Höhe m<input type="number" step=".1" data-f="h" value="${f.h}"></label></div>
       <label class="ck"><input type="checkbox" data-f="closed" ${f.closed ? 'checked' : ''}> geschlossen (rundherum)</label>
       ${(f.gates || []).map((g, j) => `<div class="top" style="display:flex;gap:6px;align-items:center"><select data-g="${j}" data-gk="k" aria-label="Torart">${optsOf(Object.entries(GATES).map(([k, v]) => [k, v[0]]), g.k)}</select><input type="number" step=".1" data-g="${j}" data-gk="w" value="${g.w}" aria-label="Torbreite" style="width:80px"><small>m</small><button class="x" data-gdel="${j}" aria-label="Tor entfernen">×</button></div>`).join('')}
-      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" data-a="gate">Tor setzen</button><button class="sm" data-a="site">Im Lageplan</button></div>`;
+      ${phaseBtns('fences', f)}<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" data-a="gate">Tor setzen</button><button class="sm" data-a="site">Im Lageplan</button></div>`;
     return `<div class="obj ${on ? 'on' : ''}" data-oid="${esc(f.id)}" data-fence="1"><div class="top"><b style="flex:1;font-size:14px">${FENCES[f.t].n} ${i + 1}</b><small>${fmt(L, 1)} m · ${f.gates?.length || 0} Tor(e)</small><button class="x" data-a="del" aria-label="Löschen">×</button></div>${body}</div>`;
   };
   const q = quants();
@@ -2881,7 +3090,7 @@ function renderAus() {
   } else if (so) {
     card = `<div class="obj on selcard"><div class="top"><b>${OPKINDS[so.k].n}</b><small>${so.wall ? 'freie Wand' : { front: 'Straßenseite', back: 'Rückseite', left: 'links', right: 'rechts' }[so.side]} · ${fname(so.f)}</small></div>
     <div class="g4"><label class="f">Art<select data-op="k">${Object.entries(OPKINDS).map(([k, o]) => `<option value="${k}" ${k === so.k ? 'selected' : ''}>${o.n}</option>`).join('')}</select></label>${['pos', 'w', 'h', 'sill'].map(k => `<label class="f">${{ pos: 'Lage', w: 'Breite', h: 'Höhe', sill: 'Brüstung' }[k]}<input type="number" step=".05" data-op="${k}" value="${so[k]}"></label>`).join('')}</div>
-    <div style="display:flex;gap:6px"><button class="sm" id="opDel">Löschen</button></div><p class="note" style="margin:0">${so.wall ? 'Lage = Mitte ab Wandanfang.' : 'Lage = Mitte ab linker bzw. vorderer Hausecke.'}</p></div>`;
+    ${phaseBtns('ops', so)}<div style="display:flex;gap:6px"><button class="sm" id="opDel">Löschen</button></div><p class="note" style="margin:0">${so.wall ? 'Lage = Mitte ab Wandanfang.' : 'Lage = Mitte ab linker bzw. vorderer Hausecke.'}</p></div>`;
   }
   const chk = allItemChecks().filter(c => c[1].startsWith(spName(sp) + ':'));
   el.innerHTML = `<p class="note" style="margin:0">Für <b>${esc(spName(sp))}</b> (Geschoss oder Gebäude oben links wählen). Element anklicken, dann im Grundriss auf die Stelle klicken. Ziehen verschiebt, R dreht um 90°, Entf löscht.</p>
@@ -2917,7 +3126,7 @@ function renderAus() {
     el.querySelector('#itcReset')?.addEventListener('click', e => { e.preventDefault(); push(); delete si.c; commit(); });
     el.querySelectorAll('[data-it]').forEach(inp => inp.onchange = () => { push(); const k = inp.dataset.it; if (k === 'name') si.name = inp.value.slice(0, 60) || LIB[si.k].n; else si[k] = clamp(+inp.value || 0, k === 'w' || k === 'd' ? .1 : -5, 80); si.auto = false; commit(); });
     el.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => { push(); si.rot = ((si.rot + +b.dataset.rot) + 540) % 360 - 180; si.auto = false; commit(); });
-    $('#itDup').onclick = () => { push(); const c = { ...si, id: uid('i'), x: si.x + .3, z: si.z + .3, auto: false }; S.items.push(c); ui.selItem = c.id; commit(); };
+    $('#itDup').onclick = () => { push(); const c = { ...si, id: uid('i'), x: si.x + .3, z: si.z + .3, auto: false, ph: undefined }; S.items.push(c); ui.selItem = c.id; commit(); };
     $('#itDel').onclick = () => { push(); S.items = S.items.filter(i => i !== si); ui.selItem = null; commit(); };
   }
   if (so) {
@@ -2961,7 +3170,7 @@ function costMeasures() {
   return M;
 }
 const eur = v => Math.round(v).toLocaleString('de-DE') + ' €';
-function tradeCosts() { const cs = costs(S, costMeasures()); if (!tradeOn()) return cs; const rows0 = cs.rows.filter(r => r.u !== '%' && tradeCost(r)), net = rows0.reduce((a, r) => a + r.sum, 0), rows = [...rows0, ...cs.rows.filter(r => r.u === '%').map(r => ({ ...r, p: net, sum: net * r.q / 100 }))], byG = {}; for (const q of rows) byG[q.g] = (byG[q.g] || 0) + q.sum; return { rows, net, total: rows.reduce((a, q) => a + q.sum, 0), byG }; }
+function tradeCosts() { const cs = costs(S, costMeasuresU()); if (!tradeOn()) return cs; const rows0 = cs.rows.filter(r => r.u !== '%' && tradeCost(r)), net = rows0.reduce((a, r) => a + r.sum, 0), rows = [...rows0, ...cs.rows.filter(r => r.u === '%').map(r => ({ ...r, p: net, sum: net * r.q / 100 }))], byG = {}; for (const q of rows) byG[q.g] = (byG[q.g] || 0) + q.sum; return { rows, net, total: rows.reduce((a, q) => a + q.sum, 0), byG }; }
 function costTable(cs, compact) {
   const groups = [...new Set(cs.rows.map(r => r.g))];
   return `<table class="qty kv">${groups.map(g => `<tr class="grp"><th colspan="${compact ? 2 : 4}">${esc(g)}</th><th style="text-align:right">${eur(cs.byG[g])}</th></tr>${compact ? '' : cs.rows.filter(r => r.g === g).map(r => `<tr><td>${esc(r.n)}</td><td style="text-align:right">${r.u === '%' ? '' : fmt(r.q, r.u === 'Stk' ? 0 : 1)}</td><td>${r.u === '%' ? fmt(r.q, 0) + ' %' : r.u}</td><td style="text-align:right">${r.u === '%' ? '' : eur(r.p)}</td><td style="text-align:right">${eur(r.sum)}</td></tr>`).join('')}`).join('')}
@@ -3150,7 +3359,7 @@ const TRADES = {
   sanitaer: { n: 'Sanitär', med: ['wasser', 'warmwasser', 'abwasser', 'regen'], it: k => !!LIB[k].wet, cost: (k, g) => g === 'Sanitär' || ['l_wasser', 'l_warmwasser', 'l_abwasser', 'l_regen', 'schacht', 'zisterne', 'rigole', 'ha_wasser', 'ha_kanal'].includes(k) },
   heizung: { n: 'Heizung', med: ['heizung', 'gas', 'oel'], it: k => LIB[k].g === 'heiz', cost: (k, g) => g === 'Heizung' || ['l_heizung', 'l_gas', 'ha_gas'].includes(k) },
   elektro: { n: 'Elektro', med: ['strom', 'telekom'], it: k => LIB[k].g === 'elektro', cost: (k, g) => g === 'Elektro' || g === 'Photovoltaik' || ['l_strom', 'l_telekom', 'ha_strom', 'ha_telekom'].includes(k) },
-  rohbau: { n: 'Rohbau / Maurer', med: [], it: k => !!LIB[k].stair || k === 'innentuer' || k === 'schornstein', cost: (k, g) => ['gebaeude', 'keller', 'schornstein'].includes(k) },
+  rohbau: { n: 'Rohbau / Maurer', med: [], it: k => !!LIB[k].stair || k === 'innentuer' || k === 'schornstein', cost: (k, g) => g === 'Umbau' || ['gebaeude', 'keller', 'schornstein'].includes(k) },
   dach: { n: 'Dachdecker / Zimmerer', med: ['regen'], it: () => false, cost: (k, g) => g === 'Photovoltaik' },
   tiefbau: { n: 'Tiefbau / Erdarbeiten', med: ['strom', 'telekom', 'wasser', 'gas', 'abwasser', 'regen'], scopes: ['main', 'ext', 'site'], it: () => false, cost: (k, g) => ['Erdarbeiten', 'Hausanschlüsse', 'Entwässerung'].includes(g) || k === 'sonde' },
   galabau: { n: 'Garten- und Landschaftsbau', med: [], it: () => false, cost: (k, g) => g === 'Außenanlagen' || g === 'Zäune' },
@@ -3885,8 +4094,8 @@ function allSheets() {
   const sheets0 = allSheets0(); for (const sh of sheets0) if (!sh.sec) sh.prims = sh.prims.filter(keep); return sheets0;
 }
 function allSheets0() {
-  const fl = FL(), sheets = [{ title: 'Lageplan', prims: sitePrims() }];
-  fl.forEach(f => sheets.push({ title: 'Grundriss ' + fname(f), prims: floorPrims(f) }));
+  const fl = FL(), sheets = [{ title: 'Lageplan', prims: [...sitePrims(), ...umbauPrims('site')] }];
+  fl.forEach(f => sheets.push({ title: 'Grundriss ' + fname(f), prims: [...floorPrims(f), ...umbauPrims(f)] }));
   S.objects.filter(o => KINDS[o.k].rooms || KINDS[o.k].g === 'bau' && o.k !== 'carport').forEach(o => sheets.push({ title: 'Grundriss ' + o.name, prims: floorPrims(0, o) }));
   const h = H(), sA = sectionFor('x', null, true), sB = sectionFor('z', h.z + h.d / 2, false);
   sheets.push({ title: sA.title, prims: sectionPrims(sA), sec: sA }, { title: sB.title, prims: sectionPrims(sB), sec: sB });
@@ -4073,7 +4282,7 @@ function tableHtml(head, rows, raw) { return `<table><thead><tr>${head.map(x => 
 async function buildReport() {
   const sheets = allSheets(), h = H(), P = S.plot, q = quants(), d = new Date(), date = d.toLocaleDateString('de-DE');
   const AREA = [400, 236];
-  const fills = { HAUS: '#ece7df', NEBENGEBAEUDE: '#e4ded3', WASSER: '#cfe5f3', FLAECHEN: '#ecebe6', BAEUME: '#e3eedc', RAEUME: '#fbfaf7', WAENDE: '#d9d4cc', FENSTER: '#e7f3fa', TECHNIK: '#fff1e6' };
+  const fills = { UMBAU_NEU: '#e85a5a', UMBAU_ABBRUCH: '#f6d64a', HAUS: '#ece7df', NEBENGEBAEUDE: '#e4ded3', WASSER: '#cfe5f3', FLAECHEN: '#ecebe6', BAEUME: '#e3eedc', RAEUME: '#fbfaf7', WAENDE: '#d9d4cc', FENSTER: '#e7f3fa', TECHNIK: '#fff1e6' };
   const head = (title, scale) => `<div class="sf"><b>${esc(S.name)}${tradeOn() ? ' · Gewerk ' + esc(TR().n) : ''}</b><span>${esc(title)}</span><span>${scale ? `Maßstab 1:${scale} (A3)` : 'ohne Maßstab'} · ${date}</span><span>Erstellt mit Hausplaner 3D ${APP_VERSION} · Planungsentwurf, keine Ausführungsplanung</span></div>`;
   const pages = [];
   const img = render3D();
@@ -4350,7 +4559,7 @@ function renderList() {
 }
 function refresh2D() { syncSecCtl(); drawSection(); renderList(); }
 
-function commit(keepRooms) { save(); if (!keepRooms) renderRooms(); renderSite(); renderAus(); renderCost(); renderNach(); renderAsb(); renderVariants(); renderEnergy(); renderBau(); renderHaus(); renderConn(); renderFloors(); renderTools(); renderUnder(); renderPhotos(); renderData(); build(); resize(); refresh2D(); setTitle(); }
+function commit(keepRooms) { save(); if (!keepRooms) renderRooms(); renderSite(); renderAus(); renderCost(); renderNach(); renderUmbau(); renderAsb(); renderVariants(); renderEnergy(); renderBau(); renderHaus(); renderConn(); renderFloors(); renderTools(); renderUnder(); renderPhotos(); renderData(); build(); resize(); refresh2D(); setTitle(); }
 
 /* ---------- Dateien: Drag & Drop, Einfügen, Auswahl ---------- */
 let dragDepth = 0;
@@ -4403,7 +4612,7 @@ async function checkUpdate(manual) {
 // Beispielhaus mit Elektro-Vorschlag in allen Räumen
 function sampleFull() { S = sample(); suggestElec(allSpaces()); return S; }
 // Testzugang für automatische Prüfungen (nur mit ?selftest in der Adresse)
-if (new URLSearchParams(location.search).has('selftest')) window.__hp = { world, get ui() { return ui; }, get draft() { return draft; }, buildReport, sitePrims, floorPrims, allSheets, toDxf, buildIfc, costs: () => costs(S, costMeasures()), get S() { return S; }, scr(x, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, fy(ui.f), z).applyMatrix4(world.matrixWorld).project(ocam); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, wallFaces, footprint, houseRoof, plotCheck, wallPath, LIB, finishTable, roomSurfaces, KINDS, PLANTS, importDxf, importIfc, ifcModel, parseDxf, floorPrimsF: f => floorPrims(f), din277, abstandsflaechen, barrierefrei, facadeQty, TEMPLATES };
+if (new URLSearchParams(location.search).has('selftest')) window.__hp = { world, get ui() { return ui; }, get draft() { return draft; }, buildReport, sitePrims, floorPrims, allSheets, toDxf, buildIfc, costs: () => costs(S, costMeasures()), costsU: () => costs(S, costMeasuresU()), setPhase, umbauMeasures, umbauPrims, migrate, pack: () => JSON.parse(JSON.stringify(S)), set S(v) { S = v; }, get S() { return S; }, scr(x, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, fy(ui.f), z).applyMatrix4(world.matrixWorld).project(ocam); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, wallFaces, footprint, houseRoof, plotCheck, wallPath, LIB, finishTable, roomSurfaces, KINDS, PLANTS, importDxf, importIfc, ifcModel, parseDxf, floorPrimsF: f => floorPrims(f), din277, abstandsflaechen, barrierefrei, facadeQty, TEMPLATES };
 
 /* ---------- Start ---------- */
 async function boot() {

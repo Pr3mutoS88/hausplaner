@@ -157,6 +157,27 @@ for (const k of ['stadtvilla', 'bungalow', 'dhh', 'hanghaus', 'lhaus']) {
   const r = await ev(() => ({ n: window.__hp.S.name, rooms: window.__hp.S.rooms.filter(q => !q.b).length, items: window.__hp.S.items.length }));
   ok(r.rooms >= 5 && r.items > 5 && !errors.length, `Vorlage ${r.n}: ${r.rooms} Räume, ${r.items} Elemente`);
 }
+// 2.3: Umbau – Bestand festhalten, Neues, Abbruch, Ansichten, Pläne, Kosten, Speichern
+await ev(() => document.querySelector('#dNew').click()); await pg.waitForTimeout(300); await ev(() => document.querySelector('#dlg input[value="sample"]').click()); await pg.click('#dlg button[value=ok]'); await pg.waitForTimeout(1500);
+{ const full = await ev(() => window.__hp.costs().total);
+  await ev(() => { document.querySelector('#dUmbau').open = true; document.querySelector('#umStart').click(); }); await pg.waitForTimeout(300); await pg.click('#dlg button[value=ok]'); await pg.waitForTimeout(800);
+  const r0 = await ev(() => { const S = window.__hp.S; return { on: !!S.umbau?.on, allB: [...S.walls, ...(S.ops || []), ...S.objects, ...S.wings].every(q => q.ph === 'b'), n: (S.ops || []).length }; });
+  ok(r0.on && r0.allB && r0.n > 3, 'Umbau: heutiger Stand als Bestand festgehalten');
+  const r1 = await ev(() => { const hp = window.__hp, S = hp.S, op = S.ops.find(o => o.f === 0 && o.k === 'fenster'), obj = S.objects.find(o => o.k !== 'weg');
+    hp.setPhase('ops', op.id, 'abbruch'); hp.setPhase('objects', obj.id, 'abbruch');
+    S.ops.push({ id: 'neuop', f: 0, ...(op.wall ? { wall: op.wall } : { side: op.side }), k: 'terrasse', pos: op.pos, w: 2.01, h: 2.135, sill: 0 });
+    S.objects.push({ ...structuredClone(S.objects.find(o => o.k !== 'weg')), id: 'neuobj', x: 3, z: 3, ph: undefined });
+    const M = hp.umbauMeasures(), cs = hp.costsU(); return { zu: M.zumauern, durch: M.durchbruch, ab: M.abbruch_teil || M.abbruch_bau, total: cs.total, um: cs.rows.filter(q => q.g === 'Umbau').length, ab2: S.umbau.ab.ops.length + S.umbau.ab.objects.length, still: S.ops.some(o => o.id === op.id) }; });
+  ok(r1.zu === 1 && r1.durch === 1 && r1.ab > 0 && r1.ab2 === 2 && !r1.still, `Umbau: Fenster und Objekt abgebrochen, Durchbruch neu (zumauern ${r1.zu}, Durchbruch ${r1.durch})`);
+  ok(r1.um >= 3 && r1.total > 0 && r1.total < full * .5, `Umbau-Kosten nur für Neues und Umbauarbeiten: ${Math.round(r1.total)} € statt ${Math.round(full)} €`);
+  await change(); for (const v of ['vor', 'beide', 'nach', 'beide']) { await ev(v2 => document.querySelector(`[data-umv="${v2}"]`).click(), v); await pg.waitForTimeout(500); }
+  const r2 = await ev(() => { let g = 0; window.__hp.world.traverse(o => { if (o.userData.umbau) g++; }); const L = window.__hp.allSheets().flatMap(s => s.prims).map(p => p.L); return { g, neu: L.includes('UMBAU_NEU'), ab: L.includes('UMBAU_ABBRUCH') && L.includes('UMBAU_ABBRUCH_K') }; });
+  ok(r2.g >= 3 && r2.neu && r2.ab && !errors.length, `Umbau: Ansichten Vorher/Beides/Geplant, ${r2.g} Markierungen in 3D, Pläne mit Neu und Abbruch`);
+  const r3 = await ev(() => { const hp = window.__hp, m = hp.migrate(hp.pack()); return { on: m.umbau?.on, ab: m.umbau.ab.ops.length + m.umbau.ab.objects.length, inOps: m.ops.some(o => o.id === 'neuop' && !o.ph), b: m.walls.every(w => w.ph === 'b') }; });
+  ok(r3.on && r3.ab === 2 && r3.inOps && r3.b, 'Umbau: Speichern und Laden behält Bestand, Neu und Abbruch');
+  await ev(() => document.querySelector('#umEnd').click()); await pg.waitForTimeout(300); await pg.click('#dlg button[value=ok]'); await pg.waitForTimeout(600);
+  ok(await ev(() => !window.__hp.S.umbau && window.__hp.S.walls.every(w => !w.ph)) && !errors.length, 'Umbau abschließen: Planung wird zum Bestand');
+}
 await pg.keyboard.press('Escape'); await ev(() => document.body.focus()); await pg.keyboard.press('?'); await pg.waitForTimeout(300);
 ok(await ev(() => document.querySelector('#dlg').open && /Tastenkürzel/.test(document.querySelector('#dlg').textContent)), 'Übersicht der Tastenkürzel mit ?'); await pg.click('#dlg button[value=ok]');
 ok(!errors.length, 'keine Fehler im Browser' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));

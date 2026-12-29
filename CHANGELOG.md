@@ -1,5 +1,15 @@
 # Änderungen
 
+## 2.3.0 – 2026-12-29
+
+- Umbau und Anbau am Bestand: den heutigen Stand mit einem Klick als Bestand festhalten; alles, was danach gezeichnet oder gesetzt wird, gilt als neu
+- Wände, Fenster und Türen, Flügel, Außenanlagen, Nebengebäude und Zäune einzeln als Bestand, Neu oder Abbruch einstufen; Abbrüche lassen sich wiederherstellen
+- Ansichten „Geplant“, „Bestand · Neu · Abbruch“ (Neues rot, Abbruch gelb in 3D) und „Vorher“
+- Pläne, Planmappe und DXF in den Farben des Bauantrags: Neubau rot gefüllt, Abbruch gelb, eigene DXF-Ebenen UMBAU_NEU und UMBAU_ABBRUCH
+- Kosten beim Umbau nur für Neues, dazu Abbruch von Wänden, Wanddurchbrüche, geschlossene Öffnungen und Rückbau von Anbauten (Richtpreise, im Gewerk Rohbau)
+- Wird eine Wand abgebrochen, werden die angrenzenden Räume zusammengefasst
+- „Umbau abschließen“ macht die Planung zum neuen Bestand
+
 ## 2.2.0 – 2026-12-29
 
 - Fassade: neun Materialien (Putz, Edelputz, Klinker, Holz, Faserzement, Naturstein, Sichtbeton), Obergeschosse auf Wunsch anders, Sockel mit Höhe, Fenster- und Türfarbe, Rollladenkästen und Fensterbänke; Mengen und Richtpreise
