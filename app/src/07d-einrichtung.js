@@ -102,6 +102,7 @@ function finishTable() {
 }
 // Formen für Möbel, Deko und Leuchten aus der 2.0-Bibliothek (lokal: Rückseite bei +z an der Wand, vorn −z)
 function furnShape(it, g, fh) {
+  if (LIB[it.k].shape === 'einbau') return einbauShape(it, g); if (it.k === 'eigen') return eigenShape(it, g);
   const L = LIB[it.k], w = it.w, d = it.d, hgt = L.h, c = it.c || L.col, B = (bw, bh, bd, x, y, z, col = c, m) => gbox(g, bw, bh, bd, col, x, y, z, m);
   const glow = mat(L.g === 'licht' ? '#fff3c4' : c, L.g === 'licht' ? { emissive: '#ffd98a', emissiveIntensity: ui.night ? 2.2 : .6 } : {});
   const cyl = (rt, rb, hh, x, y, z, col = c, seg = 16, m) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, hh, seg), m || mat(col)); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };

@@ -1,5 +1,15 @@
 # Änderungen
 
+## 2.4.0 – 2026-12-29
+
+- 3D-Ansicht zum Teilen: eine einzelne HTML-Datei, die das Haus drehbar im Browser zeigt (auch am Handy, ohne Installation und Internet)
+- 3D-Export als glTF (.glb, mit Texturen) und OBJ mit MTL für Blender, SketchUp, Twinmotion und andere Programme
+- Leistungsverzeichnis je Gewerk mit Ordnungszahlen, Kurz- und Langtexten und Mengen aus der Planung: PDF (A4) zum Verschicken, Excel mit Preisspalten und Formeln, GAEB DA XML 3.3 (X83); Richtpreise auf Wunsch
+- Plankopf: Bauherr, Baustelle, Gemarkung, Flur, Flurstück, Planstand und Entwurfsverfasser im Schriftfeld jeder Planseite und im Leistungsverzeichnis
+- PV-Belegung auf Walm- und Zeltdächern, auch bei freiem Grundriss: Modulreihen je Dachfläche innerhalb der Grate
+- Einbauschrank nach Maß, Schrank unter der Dachschräge und Nischenregal mit Höhe, Türen bzw. Feldern und „An Decke/Dachschräge anpassen“; Richtpreis nach Frontfläche
+- Eigene 3D-Möbel: glTF/GLB- und OBJ-Dateien ins Fenster ziehen, Einheit wählen, das Modell wird im Projekt gespeichert
+
 ## 2.3.0 – 2026-12-29
 
 - Umbau und Anbau am Bestand: den heutigen Stand mit einem Klick als Bestand festhalten; alles, was danach gezeichnet oder gesetzt wird, gilt als neu

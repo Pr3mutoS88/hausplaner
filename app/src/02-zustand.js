@@ -10,7 +10,8 @@ for (const k of Object.keys(MED)) if (typeof ui.layers[k] !== 'boolean') ui.laye
 const pack = () => {
   const used = new Set([...S.underlays.map(u => u.asset), ...S.photos.map(p => p.asset)]);
   const assets = Object.fromEntries(Object.entries(S.assets).filter(([k]) => used.has(k)));
-  return { format: 'hausplaner', version: 1, app: APP_VERSION, saved: new Date().toISOString(), project: { ...S, assets } };
+  const mu = new Set(S.items.map(i => i.mdl).filter(Boolean)), models = Object.fromEntries(Object.entries(S.models || {}).filter(([k]) => mu.has(k)));
+  return { format: 'hausplaner', version: 1, app: APP_VERSION, saved: new Date().toISOString(), project: { ...S, assets, models } };
 };
 const unpack = txt => {
   const d = typeof txt === 'string' ? JSON.parse(txt) : txt;
@@ -35,9 +36,9 @@ function setTitle() {
   $('#pname').textContent = (S.name || 'Unbenannt') + (filePath ? ' · ' + filePath.split(/[\\/]/).pop() : ' · nicht gespeichert');
 }
 let hist = [];
-const snapState = () => JSON.stringify(S, (k, v) => k === 'assets' ? undefined : v);
+const snapState = () => JSON.stringify(S, (k, v) => k === 'assets' || k === 'models' ? undefined : v);
 const push = () => { hist.push(snapState()); if (hist.length > 60) hist.shift(); };
-function undo() { if (!hist.length) return toast('Nichts zum Rückgängigmachen'); const a = S.assets; S = JSON.parse(hist.pop()); S.assets = a; commit(); }
+function undo() { if (!hist.length) return toast('Nichts zum Rückgängigmachen'); const a = S.assets, md = S.models; S = JSON.parse(hist.pop()); S.assets = a; S.models = md; commit(); }
 
 let tT = 0;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(tT); tT = setTimeout(() => el.style.display = 'none', 3800); }

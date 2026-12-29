@@ -53,13 +53,14 @@ function renderAus() {
   const cnt = k => its.filter(i => i.k === k).length, elN = its.filter(i => LIB[i.k].g === 'elektro').length;
   const libBtns = g => Object.entries(LIB).filter(([, L]) => L.g === g).map(([k, L]) => `<button data-place="${k}" data-q="${esc((L.n + ' ' + (L.cat || '')).toLowerCase())}" aria-pressed="${ui.tool === 'place' && ui.placeK === k}">${L.n}</button>`).join('');
   const cats = ['moebel', 'deko', 'licht'], catOf = (k, L) => L.cat || BASE_CAT[k] || 'Wohnen';
-  const libCats = () => FURN_CATS.map(c => { const items = Object.entries(LIB).filter(([k, L]) => cats.includes(L.g) && catOf(k, L) === c); return items.length ? `<details class="libcat" ${ui.libOpen === c ? 'open' : ''} data-cat="${esc(c)}"><summary>${esc(c)} <small>${items.length}</small></summary><div class="lib">${items.map(([k, L]) => `<button data-place="${k}" data-q="${esc((L.n + ' ' + c).toLowerCase())}" aria-pressed="${ui.tool === 'place' && ui.placeK === k}">${L.n}${L.price ? ` <small>${eur(L.price)}</small>` : ''}</button>`).join('')}</div></details>` : ''; }).join('');
+  const libCats = () => FURN_CATS.map(c => { const items = Object.entries(LIB).filter(([k, L]) => cats.includes(L.g) && !L.hide && catOf(k, L) === c); return items.length ? `<details class="libcat" ${ui.libOpen === c ? 'open' : ''} data-cat="${esc(c)}"><summary>${esc(c)} <small>${items.length}</small></summary><div class="lib">${items.map(([k, L]) => `<button data-place="${k}" data-q="${esc((L.n + ' ' + c).toLowerCase())}" aria-pressed="${ui.tool === 'place' && ui.placeK === k}">${L.n}${L.price ? ` <small>${eur(L.price)}</small>` : ''}</button>`).join('')}</div></details>` : ''; }).join('');
   let card = '';
   if (si) {
     const L = LIB[si.k], stS = L.stair ? stairSteps(si, sp.b ? 2.5 : fH(si.f)) : null, st = stS ? { ...stS, len: stS.g * (stS.n - 1), fits: stS.gAct >= stS.g - .01 } : null;
     card = `<div class="obj on selcard"><div class="top"><input type="text" data-it="name" value="${esc(si.name)}" aria-label="Name"><small>${L.n}</small></div>
     <div class="g4">${['x', 'z', ...(L.g === 'elektro' ? [] : ['w', 'd'])].map(k => `<label class="f">${{ x: 'x', z: 'z', w: 'Breite', d: 'Tiefe' }[k]}<input type="number" step=".05" data-it="${k}" value="${Math.round(si[k] * 100) / 100}"></label>`).join('')}</div>
-    ${['moebel', 'deko', 'licht'].includes(L.g) ? `<div class="g2"><label class="f">Farbe<input type="color" data-itc value="${si.c || L.col}"></label><p class="note" style="margin:0;align-self:end">${L.price ? `Richtpreis ${eur(L.price)}` : ''}${L.lm ? ` · ${L.lm} lm` : ''}${L.wall ? ` · an der Wand in ${fmt(L.y)} m` : ''}${L.hang ? ' · an der Decke' : ''}${si.c ? ' · <a href="#" id="itcReset">Farbe zurücksetzen</a>' : ''}</p></div>` : ''}
+    ${['moebel', 'deko', 'licht'].includes(L.g) ? `<div class="g2"><label class="f">Farbe<input type="color" data-itc value="${si.c || L.col}"></label><p class="note" style="margin:0;align-self:end">${itemPrice(si) ? `Richtpreis ${eur(itemPrice(si))}` : ''}${L.lm ? ` · ${L.lm} lm` : ''}${L.wall ? ` · an der Wand in ${fmt(L.y)} m` : ''}${L.hang ? ' · an der Decke' : ''}${si.c ? ' · <a href="#" id="itcReset">Farbe zurücksetzen</a>' : ''}</p></div>` : ''}
+    ${L.adj ? adjCard(si, L) : ''}
     ${L.g === 'elektro' ? `<p class="note" style="margin:0">${L.y === 'decke' ? 'An der Decke' : `Montagehöhe ${fmt(L.y)} m`}${si.auto ? ' · aus dem Vorschlag' : ''}</p>` : ''}
     ${st ? `<p class="note" style="margin:0">${st.n} Steigungen à ${fmt(st.h * 100, 1)} cm, Auftritt nötig ${fmt(st.g * 100, 1)} cm, geplant ${fmt(st.gAct * 100, 1)} cm auf der Lauflinie ${st.fits ? '✓' : '<b>– zu knapp</b>'}. Die Decke darüber wird ausgespart.</p>` : ''}
     <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" data-rot="-90">↺ 90°</button><button class="sm" data-rot="90">↻ 90°</button><button class="sm" id="itDup">Kopieren</button><button class="sm" id="itDel">Löschen</button></div></div>`;
@@ -102,6 +103,7 @@ function renderAus() {
     el.querySelector('#itcReset')?.addEventListener('click', e => { e.preventDefault(); push(); delete si.c; commit(); });
     el.querySelectorAll('[data-it]').forEach(inp => inp.onchange = () => { push(); const k = inp.dataset.it; if (k === 'name') si.name = inp.value.slice(0, 60) || LIB[si.k].n; else si[k] = clamp(+inp.value || 0, k === 'w' || k === 'd' ? .1 : -5, 80); si.auto = false; commit(); });
     el.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => { push(); si.rot = ((si.rot + +b.dataset.rot) + 540) % 360 - 180; si.auto = false; commit(); });
+    bindAdj(el, si);
     $('#itDup').onclick = () => { push(); const c = { ...si, id: uid('i'), x: si.x + .3, z: si.z + .3, auto: false, ph: undefined }; S.items.push(c); ui.selItem = c.id; commit(); };
     $('#itDel').onclick = () => { push(); S.items = S.items.filter(i => i !== si); ui.selItem = null; commit(); };
   }

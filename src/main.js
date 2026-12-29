@@ -145,15 +145,15 @@ ipcMain.handle('file:export', async (_e, { name, data, base64, ext }) => {
 
 // PDF-Planmappe: Bericht in einem unsichtbaren Fenster ohne JavaScript laden und drucken
 let reportHtml = '';
-ipcMain.handle('pdf:export', async (_e, { html, name }) => {
+ipcMain.handle('pdf:export', async (_e, { html, name, a4 }) => {
   if (typeof html !== 'string' || html.length > 200e6) throw new Error('Ungültiger Bericht');
-  const r = await dialog.showSaveDialog(win, { title: 'Planmappe speichern', defaultPath: name || 'Planmappe.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  const r = await dialog.showSaveDialog(win, { title: a4 ? 'PDF speichern' : 'Planmappe speichern', defaultPath: name || 'Planmappe.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
   if (r.canceled || !r.filePath) return null;
   reportHtml = html;
   const pw = new BrowserWindow({ show: false, width: 1600, height: 1130, webPreferences: { javascript: false, sandbox: true, contextIsolation: true } });
   try {
     await pw.loadURL('app://hausplaner/__planmappe.html');
-    const pdf = await pw.webContents.printToPDF({ pageSize: 'A3', landscape: true, printBackground: true, margins: { marginType: 'none' }, preferCSSPageSize: true });
+    const pdf = await pw.webContents.printToPDF(a4 ? { pageSize: 'A4', landscape: false, printBackground: true, margins: { top: .63, bottom: .71, left: .55, right: .55 } } : { pageSize: 'A3', landscape: true, printBackground: true, margins: { marginType: 'none' }, preferCSSPageSize: true });
     const file = r.filePath.toLowerCase().endsWith('.pdf') ? r.filePath : r.filePath + '.pdf';
     await fs.writeFile(file, pdf);
     return file;

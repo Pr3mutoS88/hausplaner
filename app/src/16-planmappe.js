@@ -16,7 +16,9 @@ async function buildReport() {
   const sheets = allSheets(), h = H(), P = S.plot, q = quants(), d = new Date(), date = d.toLocaleDateString('de-DE');
   const AREA = [400, 236];
   const fills = { UMBAU_NEU: '#e85a5a', UMBAU_ABBRUCH: '#f6d64a', HAUS: '#ece7df', NEBENGEBAEUDE: '#e4ded3', WASSER: '#cfe5f3', FLAECHEN: '#ecebe6', BAEUME: '#e3eedc', RAEUME: '#fbfaf7', WAENDE: '#d9d4cc', FENSTER: '#e7f3fa', TECHNIK: '#fff1e6' };
-  const head = (title, scale) => `<div class="sf"><b>${esc(S.name)}${tradeOn() ? ' · Gewerk ' + esc(TR().n) : ''}</b><span>${esc(title)}</span><span>${scale ? `Maßstab 1:${scale} (A3)` : 'ohne Maßstab'} · ${date}</span><span>Erstellt mit Hausplaner 3D ${APP_VERSION} · Planungsentwurf, keine Ausführungsplanung</span></div>`;
+  const PK = S.pk || {}, pkFl = [PK.gemarkung && 'Gemarkung ' + PK.gemarkung, PK.flur && 'Flur ' + PK.flur, PK.flst && 'Flurstück ' + PK.flst].filter(Boolean).join(' · ');
+  const pkRows = [PK.bauherr && ['Bauherr', PK.bauherr], PK.ort && ['Baustelle', PK.ort], pkFl && ['Grundstück', pkFl], PK.verfasser && ['Entwurfsverfasser', PK.verfasser]].filter(Boolean).map(([a, b]) => `<span class="pk"><i>${a}</i>${esc(b)}</span>`).join('');
+  const head = (title, scale) => `<div class="sf"><b>${esc(S.name)}${tradeOn() ? ' · Gewerk ' + esc(TR().n) : ''}</b>${pkRows}<span>${esc(title)}</span><span>${scale ? `Maßstab 1:${scale} (A3)` : 'ohne Maßstab'} · ${PK.stand ? 'Planstand ' + esc(PK.stand) + ' · ' : ''}${date}</span><span>Erstellt mit Hausplaner 3D ${APP_VERSION} · Planungsentwurf, keine Ausführungsplanung</span>${PK.verfasser ? '<span class="sig"><i>Unterschrift Entwurfsverfasser</i></span>' : ''}</div>`;
   const pages = [];
   const img = render3D();
   const living = HR().filter(r => r.f >= 0 && !['technik', 'abstell'].includes(r.type)).reduce((a, r) => a + roomArea(r), 0);
@@ -61,7 +63,7 @@ async function buildReport() {
 .page{width:420mm;height:297mm;padding:10mm 10mm 32mm;position:relative;page-break-after:always;overflow:hidden}.page.flow{height:auto;min-height:297mm}
 h1{font-size:30pt;margin:0}h2{font-size:15pt;margin:0 0 4mm}h3{font-size:11pt;margin:0 0 2mm}
 .draw{display:flex;justify-content:center;align-items:center;height:236mm}.draw svg{max-width:400mm}
-.sf{position:absolute;right:10mm;bottom:8mm;width:150mm;border:.4mm solid #13202c;display:grid;font-size:8.5pt}.sf>*{padding:1.2mm 3mm;border-top:.2mm solid #13202c}.sf b{border:0;font-size:11pt}
+.sf{position:absolute;right:10mm;bottom:8mm;width:150mm;border:.4mm solid #13202c;display:grid;font-size:8.5pt}.sf>*{padding:1.2mm 3mm;border-top:.2mm solid #13202c}.sf b{border:0;font-size:11pt}.sf .pk{display:grid;grid-template-columns:32mm 1fr}.sf i{font-style:normal;color:#5a6774}.sf .sig{height:14mm}
 .cover img{width:260mm;height:144mm;object-fit:cover;border-radius:2mm;margin:4mm 0}.cover .ct p{margin:1mm 0 0;color:#5a6774}.facts{display:grid;grid-template-columns:2fr 1fr;gap:10mm}
 table{border-collapse:collapse;width:100%;font-size:8.5pt}th,td{border-bottom:.2mm solid #cfd6dd;padding:1.2mm 2mm;text-align:left;vertical-align:top}th{color:#5a6774}
 .lay{position:absolute;left:10mm;bottom:10mm;display:flex;gap:5mm;font-size:8.5pt}.lay i{display:inline-block;width:6mm;height:1.2mm;margin-right:1.5mm;vertical-align:middle}
@@ -84,11 +86,15 @@ async function exportMenu() {
     <label class="opt"><input type="radio" name="k" value="pdf" checked><span><b>Planmappe als PDF (A3 quer)</b><br>Deckblatt mit 3D-Ansicht, Lageplan, alle Grundrisse mit Einrichtung und Elektro, zwei Schnitte im Maßstab, Bestandsplan, Leitungsliste, Prüfung, Elektro-Belegung, Kosten und Kennwerte – zum Weitergeben an Architekt, Bauamt oder Versorger.</span></label>
     <label class="opt"><input type="radio" name="k" value="dxf"><span><b>Zeichnung als DXF (CAD)</b><br>Lageplan, Grundrisse und Schnitte in Metern mit Layern je Bauteil und Leitungsart. Öffnet in AutoCAD, ArchiCAD, Allplan, Vectorworks, BricsCAD und LibreCAD; dort auch als DWG speicherbar.</span></label>
     <label class="opt"><input type="radio" name="k" value="ifc"><span><b>Gebäudemodell als IFC (BIM)</b><br>Wände mit Fenstern und Türen, Decken, Dach, Räume, Treppen, Einrichtung, Elektro, Leitungen und Bestand als Bauteile mit Eigenschaften. Für ArchiCAD, Revit, Allplan, Vectorworks und BIM-Viewer.</span></label>
+    <label class="opt"><input type="radio" name="k" value="html"><span><b>3D-Ansicht zum Teilen (HTML)</b><br>Eine einzelne Datei, die das Haus drehbar im Browser zeigt – am Rechner, Tablet und Handy, ohne Installation und ohne Internet. Zum Verschicken an Familie, Bank oder Handwerker.</span></label>
+    <label class="opt"><input type="radio" name="k" value="glb"><span><b>3D-Modell als glTF (.glb)</b><br>Mit Farben und Texturen für Blender, SketchUp, Twinmotion, Unreal und Online-Betrachter.</span></label>
+    <label class="opt"><input type="radio" name="k" value="obj"><span><b>3D-Modell als OBJ</b><br>OBJ mit Materialdatei (MTL) für ältere Programme; Farben ohne Bildtexturen.</span></label>
+    <label class="opt"><input type="radio" name="k" value="lv"><span><b>Leistungsverzeichnis</b><br>Positionen je Gewerk mit Mengen für Angebote: PDF zum Ausdrucken, Excel mit Preisspalten oder GAEB DA XML (X83) für Handwerksbetriebe.</span></label>
     <label class="opt"><input type="radio" name="k" value="svg"><span><b>Aktueller Schnitt als SVG</b></span></label>
     <label class="opt"><input type="radio" name="k" value="png"><span><b>3D-Ansicht als PNG</b></span></label>
     <label class="opt"><input type="radio" name="k" value="csv"><span><b>Listen als CSV</b> – Leitungen, Räume, Außenanlagen, Kosten${S.asbuilt.length ? ', Bestand' : ''}</span></label>`, [['Abbrechen', ''], ['Exportieren', 'ok', 1]]);
   if (!r) return;
-  ({ pdf: exportPdf, dxf: exportDxf, svg: exportSvg, png: exportPng, ifc: exportIfc, csv: async () => { await exportLines(); await exportRooms(); await exportSite(); await exportCosts(); if (S.asbuilt.length) await exportAsbuilt(); } })[r.k]();
+  ({ pdf: exportPdf, dxf: exportDxf, svg: exportSvg, png: exportPng, ifc: exportIfc, html: exportViewer, glb: exportGlb, obj: exportObj, lv: lvDialog, csv: async () => { await exportLines(); await exportRooms(); await exportSite(); await exportCosts(); if (S.asbuilt.length) await exportAsbuilt(); } })[r.k]();
 }
 function exportSite() {
   const q = quants(), rows = [['Objekt', 'Art', 'Menge / Maße']].concat(q.rows, [['Überbaute Fläche', 'GRZ ' + fmt(q.grz, 2), fmt(q.built, 1) + ' m²'], ['Befestigt gesamt', fmt(q.grz2 * 100, 0) + ' %', fmt(q.sealed, 1) + ' m²']]);

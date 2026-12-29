@@ -10,6 +10,12 @@ const files = [
   ['three/build/three.module.js', 'three/three.module.js'],
   ['three/examples/jsm/controls/OrbitControls.js', 'three/OrbitControls.js'],
   ['three/examples/jsm/renderers/CSS2DRenderer.js', 'three/CSS2DRenderer.js'],
+  // 3D-Export (glTF) und Import eigener Möbel (glTF, OBJ)
+  ['three/examples/jsm/exporters/GLTFExporter.js', 'three/exporters/GLTFExporter.js'],
+  ['three/examples/jsm/loaders/GLTFLoader.js', 'three/loaders/GLTFLoader.js'],
+  ['three/examples/jsm/loaders/OBJLoader.js', 'three/loaders/OBJLoader.js'],
+  ['three/examples/jsm/utils/TextureUtils.js', 'three/utils/TextureUtils.js'],
+  ['three/examples/jsm/utils/BufferGeometryUtils.js', 'three/utils/BufferGeometryUtils.js'],
   ['pdfjs-dist/build/pdf.min.mjs', 'pdfjs/pdf.min.mjs'],
   ['pdfjs-dist/build/pdf.worker.min.mjs', 'pdfjs/pdf.worker.min.mjs'],
   // Bilddecoder (JPEG 2000, JBIG2, Farbprofile) für gescannte Pläne und Standardschriften für CAD-PDFs
