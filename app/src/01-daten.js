@@ -115,7 +115,8 @@ function migrate(src) {
   o.objects = (Array.isArray(s.objects) ? s.objects : s.objects === undefined && s.house ? [newObject('weg', o.house.x + o.house.w / 2, o.house.z / 2, { name: 'Hauszugang', w: 1.6, d: Math.max(.5, o.house.z) })] : []).slice(0, 300).filter(q => q && KINDS[q.k]).map(q => {
     const K = KINDS[q.k], b = newObject(q.k, 0, 0);
     const v = { id: ID(q.id) || b.id, k: q.k, name: STR(q.name, K.n, 60) || K.n, x: N(q.x, 5, -50, 400), z: N(q.z, 5, -50, 400), w: N(q.w, b.w, .3, 60), d: N(q.d, b.d, .3, 60), rot: N(q.rot, 0, -360, 360) };
-    if (K.g === 'bau') Object.assign(v, { h: N(q.h, b.h, 1.8, 8), roof: ONE(q.roof, ['sattel', 'pult', 'flach'], b.roof), pitch: N(q.pitch, b.pitch, 2, 55), ridge: ONE(q.ridge, ['x', 'z'], 'x'), col: COL(q.col, b.col), roofCol: COL(q.roofCol, b.roofCol) });
+    if (K.floors) v.floors = Math.round(N(q.floors, K.floors, 1, 3));
+    if (K.g === 'bau') Object.assign(v, { h: N(q.h, b.h, 1.8, 10), roof: ONE(q.roof, ['sattel', 'pult', 'flach'], b.roof), pitch: N(q.pitch, b.pitch, 2, 55), ridge: ONE(q.ridge, ['x', 'z'], 'x'), col: COL(q.col, b.col), roofCol: COL(q.roofCol, b.roofCol) });
     if (K.g === 'wasser') Object.assign(v, { depth: N(q.depth, b.depth, .2, 3.5), shape: ONE(q.shape, ['oval', 'rect'], b.shape) });
     if (K.g === 'flaeche') v.mat = SURFACES[q.mat] ? q.mat : b.mat;
     if (K.g === 'pflanze' && !K.plant) v.h = N(q.h, b.h, .5, 30);
@@ -131,10 +132,10 @@ function migrate(src) {
   o.fences = (Array.isArray(s.fences) ? s.fences : []).slice(0, 100).map(f => f && ({ ...PHX(f), id: ID(f.id) || uid('z'), t: FENCES[f.t] ? f.t : 'doppelstab', h: N(f.h, 1.4, .3, 4), closed: !!f.closed,
     pts: (Array.isArray(f.pts) ? f.pts : []).slice(0, 200).map(PT).filter(Boolean),
     gates: (Array.isArray(f.gates) ? f.gates : []).slice(0, 50).map(g => g && ({ s: Math.round(N(g.s, 0, 0, 199)), pos: N(g.pos, 0, 0, 500), w: N(g.w, 1, .5, 8), k: GATES[g.k] ? g.k : 'tuer' })).filter(Boolean) })).filter(f => f && f.pts.length >= 2);
-  const bIds = new Set(o.objects.filter(q => KINDS[q.k].rooms).map(q => q.id));
-  o.rooms = (Array.isArray(s.rooms) ? s.rooms : []).slice(0, 400).map(r => r && ({ ...PHX(r), id: ID(r.id) || uid('r'), f: Math.round(N(r.f, 0, -1, 2)), ...(bIds.has(r.b) ? { b: r.b, f: 0 } : {}), name: STR(r.name, 'Raum', 60) || 'Raum', type: TYPES[r.type] ? r.type : 'wohnen', ...(EMIT[r.heat] ? { heat: r.heat } : {}), ...(PTS(r.poly, 3) ? { poly: PTS(r.poly, 3) } : {}), ...(FIN(r.fin) ? { fin: FIN(r.fin) } : {}), x: N(r.x, 0, -40, 80), z: N(r.z, 0, -40, 80), w: N(r.w, 3, .25, 60), d: N(r.d, 3, .25, 60) })).filter(Boolean);
+  const bIds = new Set(o.objects.filter(q => KINDS[q.k].rooms).map(q => q.id)), bFl = id => (o.objects.find(q => q.id === id)?.floors || 1) - 1;
+  o.rooms = (Array.isArray(s.rooms) ? s.rooms : []).slice(0, 400).map(r => r && ({ ...PHX(r), id: ID(r.id) || uid('r'), f: Math.round(N(r.f, 0, -1, 2)), ...(bIds.has(r.b) ? { b: r.b, f: Math.round(N(r.f, 0, 0, bFl(r.b))) } : {}), name: STR(r.name, 'Raum', 60) || 'Raum', type: TYPES[r.type] ? r.type : 'wohnen', ...(EMIT[r.heat] ? { heat: r.heat } : {}), ...(PTS(r.poly, 3) ? { poly: PTS(r.poly, 3) } : {}), ...(FIN(r.fin) ? { fin: FIN(r.fin) } : {}), x: N(r.x, 0, -40, 80), z: N(r.z, 0, -40, 80), w: N(r.w, 3, .25, 60), d: N(r.d, 3, .25, 60) })).filter(Boolean);
   const IT = q => { const L = LIB[q.k], v = { id: ID(q.id) || uid('i'), k: q.k, f: Math.round(N(q.f, 0, -1, 2)), name: STR(q.name, L.n, 60) || L.n, x: N(q.x, 0, -5, 80), z: N(q.z, 0, -5, 80), w: N(q.w, L.w || .16, .05, 12), d: N(q.d, L.d || .16, .05, 12), rot: N(q.rot, 0, -360, 360) };
-    if (bIds.has(q.b)) { v.b = q.b; v.f = 0; } if (q.auto) v.auto = true; if (COL(q.c, null)) v.c = q.c;
+    if (bIds.has(q.b)) { v.b = q.b; v.f = Math.round(N(q.f, 0, 0, bFl(q.b))); } if (q.auto) v.auto = true; if (COL(q.c, null)) v.c = q.c;
     if (L.adj) { v.h = N(q.h, L.h, .05, 6); if (L.slope) v.h2 = N(q.h2, Math.min(v.h, .9), .3, v.h); if (L.shape === 'einbau') v.doors = Math.round(N(q.doors, 0, 0, 12)); }
     if (q.k === 'eigen') { if (!ID(q.mdl) || !s.models?.[q.mdl]) return null; v.mdl = q.mdl; }
     return Object.assign(v, PHX(q)); };
@@ -177,6 +178,7 @@ function migrate(src) {
     if (!ID(k) || !m || !['glb', 'obj'].includes(m.kind) || typeof m.data !== 'string' || m.data.length > 40e6) continue; if (m.kind === 'glb' && !/^[A-Za-z0-9+/=]+$/.test(m.data.slice(0, 2000))) continue;
     o.models[k] = { name: STR(m.name, 'Modell', 80) || 'Modell', kind: m.kind, data: m.data, w: N(m.w, 1, .01, 50), d: N(m.d, 1, .01, 50), h: N(m.h, 1, .01, 50) };
   }
+  if (s.geo && typeof s.geo === 'object' && Number.isFinite(+s.geo.E0)) { const G = s.geo, n = k => Number.isFinite(+G[k]) ? +G[k] : 0; o.geo = { zone: G.zone === 33 ? 33 : 32, E0: n('E0'), N0: n('N0'), ux: n('ux'), uy: n('uy'), vx: n('vx'), vy: n('vy'), dx: n('dx'), flst: STR(G.flst, '', 60), ...(Number.isFinite(+G.h0) && G.h0 !== null ? { h0: +G.h0 } : {}) }; }
   umbauSplit(o, s);
   return o;
 }

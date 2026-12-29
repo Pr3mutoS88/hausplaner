@@ -197,6 +197,26 @@ for (const roof of ['walm', 'zelt']) { await ev(rf => { const S = window.__hp.S;
   const p1 = ev(t => window.__hp.importModel(new File([t], 'Kommode.obj')), objTxt); await pg.waitForTimeout(600); await pg.click('#dlg button[value=ok]'); await p1; await pg.waitForTimeout(600);
   const r = await ev(() => { const hp = window.__hp, it = hp.S.items.find(i => i.k === 'eigen'), m = hp.migrate(hp.pack()); return it && { w: it.w, h: it.h, keep: m.items.some(i => i.mdl === it.mdl) && !!m.models[it.mdl] }; });
   ok(r && Math.abs(r.w - 1) < .01 && Math.abs(r.h - .8) < .01 && r.keep && !errors.length, 'Eigenes 3D-Modell (OBJ in cm) eingefügt, gespeichert und geladen'); }
+// 2.5: Leistung, Nachbarhälfte, zweites Wohnhaus, Flurstück und Gelände aus Geodaten
+{ const r = await ev(() => { const hp = window.__hp; hp.build(); let n = 0; hp.world.traverse(o => { if (o.isMesh) n++; }); return n; }); ok(r > 100 && r < 2000, `3D: gleiche Körper zusammengefasst (${r} Netze)`); }
+await ev(() => document.querySelector('#dNew').click()); await pg.waitForTimeout(300); await ev(() => document.querySelector('#dlg input[value="sample"]').click()); await pg.click('#dlg button[value=ok]'); await pg.waitForTimeout(1500);
+{ await ev(() => { document.querySelector('#dHaus').open = true; document.querySelector('#nbAdd').click(); }); await pg.waitForTimeout(400);
+  const r = await ev(() => { const hp = window.__hp, S = hp.S, nb = S.objects.find(o => o.k === 'nachbarhaus'), q = hp.costs().rows.some(x => x.k === 'b_nachbarhaus');
+    S.objects.push({ id: 'wh', k: 'wohnhaus', name: 'Einliegerhaus', x: 15, z: 26, w: 8, d: 7, rot: 0, h: 5.6, floors: 2, roof: 'sattel', pitch: 35, ridge: 'x', col: '#ece7df', roofCol: '#8a3b2b', conn: { strom: true, wasser: true, abwasser: true, telekom: true, gas: false } });
+    S.rooms.push({ id: 'wr1', b: 'wh', f: 0, name: 'Wohnen', type: 'wohnen', x: 0, z: 0, w: 8, d: 4 }, { id: 'wr2', b: 'wh', f: 1, name: 'Schlafen', type: 'schlafen', x: 0, z: 0, w: 8, d: 7 });
+    const m = hp.migrate(hp.pack()); return { nb: !!nb && nb.w === S.house.w, noCost: !q, f: m.rooms.find(x => x.id === 'wr2')?.f, sheets: hp.allSheets().filter(s => /Einliegerhaus/.test(s.title)).length }; });
+  await change(); await pg.waitForTimeout(500);
+  ok(r.nb && r.noCost && r.f === 1 && r.sheets === 2 && !errors.length, 'Nachbarhälfte (ohne Kosten) und zweites Wohnhaus mit zwei Geschossen und Plänen je Geschoss'); }
+{ const E0 = 412000, N0 = 5650000, a = Math.PI / 6, rect = (cx, cy) => [[-10, -17.5], [10, -17.5], [10, 17.5], [-10, 17.5], [-10, -17.5]].map(([x, y]) => [cx + x * Math.cos(a) - y * Math.sin(a), cy + x * Math.sin(a) + y * Math.cos(a)]);
+  const gj = JSON.stringify({ type: 'FeatureCollection', features: [0, 1, 2].map(i => ({ type: 'Feature', properties: { gemarkung: 'Musterdorf', zaehler: String(100 + i) }, geometry: { type: 'Polygon', coordinates: [rect(E0 + i * 25 * Math.cos(a), N0 + i * 25 * Math.sin(a))] } })) });
+  const p1 = ev(t => { const hp = window.__hp, g = hp.geoFromGeoJson(t); return hp.importParcel(g.feats, g.crs, 'flurstuecke.geojson'); }, gj); await pg.waitForTimeout(400);
+  await ev(() => document.querySelector('#dlg input[name=p][value="1"]').click()); await pg.click('#dlg button[value=ok]'); await pg.waitForTimeout(300);
+  await ev(() => document.querySelector('#dlg input[name=e][value="0"]').click()); await pg.click('#dlg button[value=ok]'); await p1; await pg.waitForTimeout(300);
+  let xyz = ''; for (let x = -40; x < 60; x += 2) for (let y = -40; y < 60; y += 2) xyz += `32${(E0 + x).toFixed(2)} ${(N0 + y).toFixed(2)} ${(100 + .05 * x + .1 * y).toFixed(2)}\n`;
+  await ev(t => window.__hp.importTerrain(t, 'dgm1.xyz'), xyz); await pg.waitForTimeout(400);
+  const r = await ev(() => { const S = window.__hp.S; return { area: Math.round(S.plot.w * S.plot.d), north: S.loc.north, lat: S.loc.lat, flst: S.geo?.flst, ter: S.terrain, h0: S.geo?.h0 }; });
+  ok(r.area === 700 && Math.abs(r.north - 330) < .5 && Math.abs(r.lat - 50.995) < .01 && r.flst === '101' && r.ter.on && Math.abs(r.ter.vr - r.ter.vl - 1.87) < .1 && r.h0 > 100 && !errors.length,
+    `Flurstück aus GeoJSON (UTM 32): ${r.area} m², Rückseite ${r.north}°, Gelände aus XYZ: 0,00 = ${r.h0} m ü. NHN`); }
 await pg.keyboard.press('Escape'); await ev(() => document.body.focus()); await pg.keyboard.press('?'); await pg.waitForTimeout(300);
 ok(await ev(() => document.querySelector('#dlg').open && /Tastenkürzel/.test(document.querySelector('#dlg').textContent)), 'Übersicht der Tastenkürzel mit ?'); await pg.click('#dlg button[value=ok]');
 ok(!errors.length, 'keine Fehler im Browser' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));

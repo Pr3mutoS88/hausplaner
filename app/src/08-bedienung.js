@@ -98,7 +98,7 @@ function drawFx() {
 // Bearbeitungsraum im Grundriss: Haupthaus (Geschoss ui.f) oder ein Nebengebäude mit Räumen
 function space() {
   const o = curBld();
-  if (o) return { b: o.id, f: 0, w: o.w, d: o.d, toL: (X, Z) => { const [lx, lz] = w2o(o, X, Z); return [lx + o.w / 2, lz + o.d / 2]; }, rooms: () => S.rooms.filter(r => r.b === o.id) };
+  if (o) { const bf = Math.min(ui.f || 0, (o.floors || 1) - 1); return { b: o.id, f: Math.max(0, bf), w: o.w, d: o.d, toL: (X, Z) => { const [lx, lz] = w2o(o, X, Z); return [lx + o.w / 2, lz + o.d / 2]; }, rooms: () => S.rooms.filter(r => r.b === o.id && (r.f || 0) === Math.max(0, bf)) }; }
   const h = H(), bb = houseBox(); return { b: null, f: ui.f, w: h.w, d: h.d, x0: bb[0], z0: bb[1], x1: bb[2], z1: bb[3], toL: (X, Z) => [X - h.x, Z - h.z], rooms: () => HR().filter(r => r.f === ui.f) };
 }
 // Punkt im Lageplan einrasten: 25-cm-Raster, Grundstücksecken und -grenzen

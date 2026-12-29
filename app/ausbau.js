@@ -255,7 +255,7 @@ export const PRICES = [
   ['z_hecke', 'Zäune', 'Hecke pflanzen', 'm', 35], ['z_mauer', 'Zäune', 'Mauer', 'm²', 300], ['z_gabione', 'Zäune', 'Gabionen', 'm²', 250],
   ['t_tuer', 'Zäune', 'Gartentor', 'Stk', 600], ['t_tor', 'Zäune', 'Einfahrtstor', 'Stk', 2500], ['t_doppel', 'Zäune', 'Doppelflügeltor', 'Stk', 1800],
   ['b_garage', 'Nebengebäude', 'Garage (Fertiggarage)', 'm²', 550], ['b_doppelgarage', 'Nebengebäude', 'Doppelgarage', 'm²', 500], ['b_carport', 'Nebengebäude', 'Carport', 'm²', 280],
-  ['b_schuppen', 'Nebengebäude', 'Gerätehaus', 'm²', 350], ['b_gartenhaus', 'Nebengebäude', 'Gartenhaus', 'm²', 900], ['b_gaestehaus', 'Nebengebäude', 'Gästehaus', 'm²', 2600],
+  ['b_schuppen', 'Nebengebäude', 'Gerätehaus', 'm²', 350], ['b_gartenhaus', 'Nebengebäude', 'Gartenhaus', 'm²', 900], ['b_gaestehaus', 'Nebengebäude', 'Gästehaus', 'm²', 2600], ['b_wohnhaus', 'Nebengebäude', 'Zweites Wohnhaus je m² Geschossfläche', 'm²', 2500],
   ['einrichtung', 'Einrichtung', 'Möbel, Leuchten und Deko aus dem Plan (Richtpreise)', '€', 1], ['oberflaechen', 'Einrichtung', 'Material Wand, Boden und Decke (ohne Verlegen)', '€', 1],
   ['p_neben', 'Zuschläge', 'Baunebenkosten (Planung, Genehmigung, Gutachten)', '%', 15], ['p_reserve', 'Zuschläge', 'Unvorhergesehenes', '%', 10]
 ];

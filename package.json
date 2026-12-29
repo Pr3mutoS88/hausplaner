@@ -1,7 +1,7 @@
 {
   "name": "hausplaner",
   "productName": "Hausplaner 3D",
-  "version": "2.4.0",
+  "version": "2.5.0",
   "description": "3D-Planer für Haus, Grundstück und Räume mit Schnitten und Hausanschlüssen (Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser, Heizung).",
   "private": true,
   "license": "UNLICENSED",
@@ -29,7 +29,8 @@
     "test": "node scripts/test.mjs",
     "bundle": "node scripts/bundle.mjs",
     "dist:win": "npm run check && electron-builder --win nsis --publish never",
-    "dist:flatpak": "npm run check && electron-builder --linux flatpak --publish never"
+    "dist:flatpak": "npm run check && electron-builder --linux flatpak --publish never",
+    "dist:mac": "electron-builder --mac --publish never"
   },
   "devDependencies": {
     "@fontsource/archivo": "5.3.1",
@@ -129,6 +130,27 @@
       "deleteAppDataOnUninstall": false,
       "shortcutName": "Hausplaner 3D",
       "artifactName": "hausplaner-setup-${arch}.${ext}"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.productivity",
+      "artifactName": "hausplaner-mac-${arch}.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "dmg": {
+      "artifactName": "hausplaner-mac-${arch}.${ext}",
+      "title": "Hausplaner 3D"
     },
     "flatpak": {
       "runtimeVersion": "25.08",

@@ -1,8 +1,9 @@
 /* ---------- Innenausbau in 3D: Möbel, Elektro, Türen, Treppen ---------- */
 const tY = (x, z) => terrainY(S.terrain, S.plot, x, z);
 // Lage eines Elements im Modell: Haupthaus (Geschoss f) oder Nebengebäude b
+const BFH = 2.75; // Geschosshöhe in Nebengebäuden mit mehreren Geschossen
 function itemXf(it) {
-  if (it.b) { const o = S.objects.find(q => q.id === it.b); if (!o) return null; const [x, z] = o2w(o, it.x - o.w / 2, it.z - o.d / 2); return { x, z, y: tY(o.x, o.z) + floorY(o), rot: o.rot + it.rot, fh: o.h, ud: { bitem: o.id } }; }
+  if (it.b) { const o = S.objects.find(q => q.id === it.b); if (!o) return null; const [x, z] = o2w(o, it.x - o.w / 2, it.z - o.d / 2); return { x, z, y: tY(o.x, o.z) + floorY(o) + (it.f || 0) * BFH, rot: o.rot + it.rot, fh: o.floors > 1 ? BFH : o.h, ud: { bitem: o.id, ...(o.floors > 1 ? { bf: it.f || 0 } : {}) } }; }
   const h = H(); return { x: h.x + it.x, z: h.z + it.z, y: fy(it.f), rot: it.rot, fh: fH(it.f), ud: { f: it.f } };
 }
 function furnGroup(it, g, fh = 2.75) {
@@ -195,7 +196,7 @@ function build() {
       label([r.name, fmt(roomArea(r), 1) + ' m²' + (n ? ` · ${n} Foto${n > 1 ? 's' : ''}` : '')], [h.x + r.x + r.w / 2, fy(f) + .1, h.z + r.z + r.d / 2], 'room', { kind: 'room', f });
     });
   });
-  if (!isFree()) { buildRoof(); buildWings(cut); } buildRoofOps(); buildPv(); buildItems(cut); buildFinishes(cut); buildFacade(); buildAbst(); if (FAC().roofMat) applyRoofCover(world); buildUmbau();
+  if (!isFree()) { buildRoof(); buildWings(cut); } buildRoofOps(); buildPv(); buildItems(cut); buildFinishes(cut); buildFacade(); buildAbst(); if (FAC().roofMat) applyRoofCover(world); buildUmbau(); mergeStatic(world);
   for (const ch of model.chs || []) { const w2 = ch.thin ? .2 : .45; box(w2, ch.top - ch.y0, w2, ch.thin ? '#b7bcc2' : '#9b8f84', ch.x, (ch.y0 + ch.top) / 2, ch.z, { chim: 1, f: ch.f }); if (!ch.thin) box(w2 + .1, .08, w2 + .1, '#6d655d', ch.x, ch.top + .04, ch.z, { chim: 1, roof: 1 }); label(ch.name, [ch.x, ch.top + .3, ch.z], '', { kind: 'dev', out: 1, m: 'heizung' }, '#8a6d55'); }
   const segs = {}, joints = {};
   model.rts.forEach(rt => {
@@ -236,6 +237,7 @@ function applyVis() {
     if (u.m && !ui.layers[u.m]) v = false;
     if (u.secf) v = md === 'schnitt';
     if (u.under) v = u.uf === 'site' ? !cut : cut && u.uf === f;
+    if (cut && u.bf !== undefined) { const ob = curBld(); if (ob?.id === u.bitem ? u.bf !== ui.f : u.bf > 0) v = false; }
     if (cut) { if (u.roof || u.tree) v = false; if (u.f !== undefined && u.f > f) v = false; if (u.ceil !== undefined && u.ceil >= f) v = false; if (u.ymin !== undefined && u.ymin > lim && !u.out) v = false; }
     if (u.label) {
       if (!ui.labels) v = false;
@@ -254,3 +256,24 @@ function applyVis() {
   invalidate();
 }
 
+// Viele kleine Körper mit gleichem Material zu einem zusammenfassen: weniger Zeichenaufrufe, flüssiger auf schwacher Grafik
+function mergeStatic(root) {
+  const pick = new Set(pickables), opk = new Set(objPick); let saved = 0;
+  const visit = parent => {
+    const groups = new Map();
+    for (const o of parent.children) {
+      if (o.children.length && !o.isMesh) { visit(o); continue; }
+      if (!o.isMesh || o.isInstancedMesh || o.children.length || opk.has(o) || Array.isArray(o.material) || o.material.transparent || o.renderOrder || o.morphTargetInfluences) continue;
+      const g = o.geometry, sig = Object.keys(g.attributes).sort().join() + (g.index ? '|i' : '|n');
+      const key = o.material.uuid + sig + JSON.stringify(o.userData) + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0) + (o.visible ? 1 : 0);
+      (groups.get(key) || groups.set(key, []).get(key)).push(o);
+    }
+    for (const list of groups.values()) {
+      if (list.length < 3) continue;
+      const geos = list.map(o => { o.updateMatrix(); const g = o.geometry.clone(); g.clearGroups(); return g.applyMatrix4(o.matrix); }), mg = mergeGeometries(geos); geos.forEach(g => g.dispose()); if (!mg) continue;
+      const m = new THREE.Mesh(mg, list[0].material); m.userData = list[0].userData; m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; m.visible = list[0].visible;
+      const wasPick = list.some(o => pick.has(o)); for (const o of list) parent.remove(o); parent.add(m); if (wasPick) pickables.push(m); saved += list.length - 1;
+    }
+  };
+  visit(root); if (saved) pickables = pickables.filter(o => o.parent);
+}

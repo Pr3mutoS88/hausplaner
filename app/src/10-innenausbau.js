@@ -15,7 +15,7 @@ function suggestElec(spaces) {
   return n;
 }
 const allSpaces = () => FL().map(f => ({ b: null, f, w: H().w, d: H().d, rooms: () => HR().filter(r => r.f === f) }))
-  .concat(S.objects.filter(o => KINDS[o.k].rooms).map(o => ({ b: o.id, f: 0, w: o.w, d: o.d, rooms: () => S.rooms.filter(r => r.b === o.id) })));
+  .concat(S.objects.filter(o => KINDS[o.k].rooms).flatMap(o => Array.from({ length: o.floors || 1 }, (_, f) => ({ b: o.id, f, w: o.w, d: o.d, rooms: () => S.rooms.filter(r => r.b === o.id && (r.f || 0) === f) }))));
 // Stromkreise je Gebäude
 function allCircuits() {
   const out = [], c = C(), h = H();

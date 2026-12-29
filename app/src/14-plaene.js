@@ -84,7 +84,7 @@ function floorPrims(f, o) {
   if (o) {
     const t = o.k === 'gaestehaus' ? .3 : .18, W = (lx, lz) => o2w(o, lx - o.w / 2, lz - o.d / 2), fo = floorY(o);
     pl('WAENDE', [[0, 0], [o.w, 0], [o.w, o.d], [0, o.d]].map(p => W(...p)), 1); pl('WAENDE', [[t, t], [o.w - t, t], [o.w - t, o.d - t], [t, o.d - t]].map(p => W(...p)), 1);
-    const rs = S.rooms.filter(q => q.b === o.id), seen = new Set();
+    const rs = S.rooms.filter(q => q.b === o.id && (q.f || 0) === (f || 0)), seen = new Set();
     rs.forEach(q => {
       pl('RAEUME', rectP(q.x, q.z, q.w, q.d).map(p => W(...p)), 1);
       [[q.x, q.z, q.x + q.w, q.z], [q.x, q.z + q.d, q.x + q.w, q.z + q.d], [q.x, q.z, q.x, q.z + q.d], [q.x + q.w, q.z, q.x + q.w, q.z + q.d]].forEach(([a, b, c2, d2]) => {
@@ -96,7 +96,7 @@ function floorPrims(f, o) {
     });
     for (const rt of model.rts) if (rt.scope === 'site') { const p = projRoute(rt.pts.filter(q => inside(o, q[0], q[2], .1) && q[1] > fo - .5)); if (p.length > 1) pl(medLayer(rt.m), p); }
     for (const it of model.items) if (it.f === 'site' && inside(o, it.pos[0], it.pos[2], .1)) { pl('TECHNIK', rectP(it.pos[0] - .2, it.pos[2] - .12, .4, .24), 1); tx('TECHNIK', it.pos[0], it.pos[2] + .3, it.lab, .2); }
-    itemPrims(S.items.filter(i => i.b === o.id), W, o.h, out);
+    itemPrims(S.items.filter(i => i.b === o.id && (i.f || 0) === (f || 0)), W, o.floors > 1 ? BFH : o.h, out);
     tx('BEMASSUNG', ...W(o.w / 2, -.8), `${fmt(o.w)} m`, .3); tx('TEXT', ...W(o.w / 2, o.d + .8), `${o.name} · ${fmt(o.w * o.d, 1)} m² Grundfläche`, Math.min(.45, o.w / 14));
     return out;
   }
@@ -175,9 +175,9 @@ function allSheets() {
   const sheets0 = allSheets0(); for (const sh of sheets0) if (!sh.sec) sh.prims = sh.prims.filter(keep); return sheets0;
 }
 function allSheets0() {
-  const fl = FL(), sheets = [{ title: 'Lageplan', prims: [...sitePrims(), ...umbauPrims('site')] }];
+  const fl = FL(), sheets = [{ title: 'Lageplan', prims: [...sitePrims(), ...umbauPrims('site'), ...(S.geo?.h0 !== undefined ? [{ L: 'TEXT', t: 'tx', x: 0, y: -2.2, s: `Höhenbezug: ±0,00 = ${fmt(S.geo.h0, 2)} m ü. NHN · Lage ETRS89/UTM ${S.geo.zone}${S.geo.flst ? ' · Flurstück ' + S.geo.flst : ''}`, h: .35, a: 'l' }] : [])] }];
   fl.forEach(f => sheets.push({ title: 'Grundriss ' + fname(f), prims: [...floorPrims(f), ...umbauPrims(f)] }));
-  S.objects.filter(o => KINDS[o.k].rooms || KINDS[o.k].g === 'bau' && o.k !== 'carport').forEach(o => sheets.push({ title: 'Grundriss ' + o.name, prims: floorPrims(0, o) }));
+  S.objects.filter(o => (KINDS[o.k].rooms || KINDS[o.k].g === 'bau' && o.k !== 'carport') && !KINDS[o.k].nb).forEach(o => { for (let f = 0; f < (o.floors || 1); f++) sheets.push({ title: 'Grundriss ' + o.name + (o.floors > 1 ? ' ' + (f ? f + '. OG' : 'EG') : ''), prims: floorPrims(f, o) }); });
   const h = H(), sA = sectionFor('x', null, true), sB = sectionFor('z', h.z + h.d / 2, false);
   sheets.push({ title: sA.title, prims: sectionPrims(sA), sec: sA }, { title: sB.title, prims: sectionPrims(sB), sec: sB });
   if (S.asbuilt.length) sheets.push({ title: 'Bestandsplan', prims: bestandPrims() });

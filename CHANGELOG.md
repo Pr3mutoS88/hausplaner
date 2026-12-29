@@ -1,5 +1,14 @@
 # Änderungen
 
+## 2.5.0 – 2026-12-29
+
+- Flurstück aus amtlichen Daten: Shapefile (.shp mit .dbf) oder GeoJSON einlesen, Flurstück per Nummer suchen, Straßenseite wählen; Grundstücksgrenzen, Nordrichtung, Breiten- und Längengrad werden übernommen (ETRS89/UTM Zone 32 oder 33, auch mit Zonenkennung, oder Längen/Breiten)
+- Gelände aus dem Digitalen Geländemodell (XYZ oder ESRI-ASCII-Raster): Eckhöhen nach kleinsten Quadraten, Höhenbezug ±0,00 in m ü. NHN im Lageplan
+- Doppelhaus: Nachbarhälfte mit einem Klick, gleiche Kubatur und Dachform; zählt nicht zu Kosten, GRZ und Grenzprüfung, die Abstandsfläche an der gemeinsamen Wand entfällt
+- Zweites Wohnhaus (Einliegerhaus) mit bis zu drei Geschossen, Räumen und Einrichtung je Geschoss, Fenstern je Geschoss und einem Grundriss je Geschoss in Planmappe und DXF
+- Schnellere 3D-Ansicht: gleichartige Körper werden zusammengefasst, rund 30 % weniger Zeichenaufrufe
+- Mac-Version: DMG für Apple-Chip und Intel, ad hoc signiert, im Release-Workflow gebaut und gestartet (noch nicht auf echten Macs erprobt)
+
 ## 2.4.0 – 2026-12-29
 
 - 3D-Ansicht zum Teilen: eine einzelne HTML-Datei, die das Haus drehbar im Browser zeigt (auch am Handy, ohne Installation und Internet)
