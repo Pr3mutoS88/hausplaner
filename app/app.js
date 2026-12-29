@@ -9,10 +9,10 @@ import { PLANTS, PLANT_TYPES, plantSize, SWITCHING, pondCalc } from './garten.js
 import { STANDARDS, GENS, EMIT, roomLoad, radiatorLen, energyBalance, PRICE_E } from './energie.js';
 import { IfcFile, str as ifcStr, real } from './ifc.js';
 import { WALLMAT, FLOORMAT, STYLES, SHADES, RAL, NCS, FURN_CATS, finishQty, FACADE, SOCKEL, ROOFMAT, WINCOL } from './einrichtung.js';
-import { stairSteps, LIB, LIBGROUPS, isWallEl, isWallMount, newItem, itemBox, frontDir, roomAt, OPKINDS, newOp, dinSuggest, DIN_NOTE, circuits, itemChecks, stairCalc, PRICES, priceOf, costs, RUNOFF, rainCalc, sunPos, deTime, sunVec, compass, pvRoof, MODULE, terrainY, excavation, refMeasure, polyLen } from './ausbau.js';
+import { stairSteps, LIB, LIBGROUPS, isWallEl, isWallMount, newItem, itemBox, frontDir, roomAt, OPKINDS, newOp, dinSuggest, DIN_NOTE, circuits, itemChecks, stairCalc, PRICES, priceOf, costs, RUNOFF, rainCalc, sunPos, deTime, sunVec, compass, pvRoof, pvFactor, MODULE, terrainY, excavation, refMeasure, polyLen } from './ausbau.js';
 
 const NATIVE = window.native || null;
-const APP_VERSION = '2.3.0';
+const APP_VERSION = '2.4.0';
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n, d = 2) => Number(n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -48,7 +48,7 @@ const baseProject = () => ({
   conn: { off: 2.2, depth: { strom: .7, telekom: .6, gas: 1.0, wasser: 1.4 }, kanal: 3.5, slope: 2, frost: .8, heat: 'wp', emit: 'fbh', regen: 'zisterne', zis: { x: 4, z: 27 }, shaft: { x: 3.8, z: 3.0 } },
   rooms: [], walls: [], objects: [], fences: [], assets: {}, underlays: [], photos: [], roofOps: [], wings: [], phases: [], diary: [], offers: [], budget: 0,
   items: [], ops: null, prices: {}, variants: [], asbuilt: [],
-  loc: { lat: 51.2, lon: 10.4, north: 0, place: '' }, pv: { on: false, faces: [true, true] }, terrain: { on: false, vl: 0, vr: 0, hl: 0, hr: 0 },
+  loc: { lat: 51.2, lon: 10.4, north: 0, place: '' }, pv: { on: false, faces: [true, true, true, true, true, true, true, true] }, terrain: { on: false, vl: 0, vr: 0, hl: 0, hr: 0 },
   rain: { mm: 750, persons: 4, garden: 80, storm: 30, pore: .35, kf: 1e-5 },
   energy: { std: 'geg', te: -12, persons: 4, bat: 0, gt: 3500 }
 });
@@ -157,8 +157,11 @@ function migrate(src) {
   const bIds = new Set(o.objects.filter(q => KINDS[q.k].rooms).map(q => q.id));
   o.rooms = (Array.isArray(s.rooms) ? s.rooms : []).slice(0, 400).map(r => r && ({ ...PHX(r), id: ID(r.id) || uid('r'), f: Math.round(N(r.f, 0, -1, 2)), ...(bIds.has(r.b) ? { b: r.b, f: 0 } : {}), name: STR(r.name, 'Raum', 60) || 'Raum', type: TYPES[r.type] ? r.type : 'wohnen', ...(EMIT[r.heat] ? { heat: r.heat } : {}), ...(PTS(r.poly, 3) ? { poly: PTS(r.poly, 3) } : {}), ...(FIN(r.fin) ? { fin: FIN(r.fin) } : {}), x: N(r.x, 0, -40, 80), z: N(r.z, 0, -40, 80), w: N(r.w, 3, .25, 60), d: N(r.d, 3, .25, 60) })).filter(Boolean);
   const IT = q => { const L = LIB[q.k], v = { id: ID(q.id) || uid('i'), k: q.k, f: Math.round(N(q.f, 0, -1, 2)), name: STR(q.name, L.n, 60) || L.n, x: N(q.x, 0, -5, 80), z: N(q.z, 0, -5, 80), w: N(q.w, L.w || .16, .05, 12), d: N(q.d, L.d || .16, .05, 12), rot: N(q.rot, 0, -360, 360) };
-    if (bIds.has(q.b)) { v.b = q.b; v.f = 0; } if (q.auto) v.auto = true; if (COL(q.c, null)) v.c = q.c; return Object.assign(v, PHX(q)); };
-  o.items = (Array.isArray(s.items) ? s.items : []).slice(0, 3000).filter(q => q && LIB[q.k] && (!q.b || bIds.has(q.b))).map(IT);
+    if (bIds.has(q.b)) { v.b = q.b; v.f = 0; } if (q.auto) v.auto = true; if (COL(q.c, null)) v.c = q.c;
+    if (L.adj) { v.h = N(q.h, L.h, .05, 6); if (L.slope) v.h2 = N(q.h2, Math.min(v.h, .9), .3, v.h); if (L.shape === 'einbau') v.doors = Math.round(N(q.doors, 0, 0, 12)); }
+    if (q.k === 'eigen') { if (!ID(q.mdl) || !s.models?.[q.mdl]) return null; v.mdl = q.mdl; }
+    return Object.assign(v, PHX(q)); };
+  o.items = (Array.isArray(s.items) ? s.items : []).slice(0, 3000).filter(q => q && LIB[q.k] && (!q.b || bIds.has(q.b))).map(IT).filter(Boolean);
   const P2 = p => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite) ? [N(p[0], 0, -60, 120), N(p[1], 0, -60, 120)] : null;
   o.walls = (Array.isArray(s.walls) ? s.walls : []).slice(0, 1500).filter(q => q && P2(q.a) && P2(q.b) && WALLK[q.k]).map(q => ({ ...PHX(q), id: ID(q.id) || uid('w'), f: Math.round(N(q.f, 0, -1, 2)), a: P2(q.a), b: P2(q.b), ...(P2(q.m) ? { m: P2(q.m) } : {}), k: q.k, t: N(q.t, WALLK[q.k].t, .05, 1) }));
   const wIds = new Set(o.walls.map(q => q.id));
@@ -168,7 +171,7 @@ function migrate(src) {
   if (s.facade && typeof s.facade === 'object') { const f = s.facade; o.facade = { mat: FACADE[f.mat] ? f.mat : 'putz', col: COL(f.col, FACADE[f.mat]?.col || '#efe9df'), sockel: SOCKEL[f.sockel] ? f.sockel : 'putz_dunkel', sockelH: N(f.sockelH, .5, 0, 1.5), win: COL(f.win, '#f4f4f2'), roll: !!f.roll, sill: !!f.sill, roofMat: ROOFMAT[f.roofMat] ? f.roofMat : null, upper: f.upper && FACADE[f.upper.mat] ? { mat: f.upper.mat, col: COL(f.upper.col, FACADE[f.upper.mat].col) } : null }; }
   o.prices = {}; for (const [k] of PRICES) if (Number.isFinite(s.prices?.[k])) o.prices[k] = N(s.prices[k], 0, 0, 1e7);
   const L0 = s.loc || {}; o.loc = { lat: N(L0.lat, 51.2, -66, 66), lon: N(L0.lon, 10.4, -180, 180), north: N(L0.north, 0, -360, 360), place: STR(L0.place, '', 80) };
-  o.pv = { on: !!s.pv?.on, faces: [s.pv?.faces?.[0] !== false, s.pv?.faces?.[1] !== false] };
+  o.pv = { on: !!s.pv?.on, faces: Array.from({ length: 8 }, (_, i) => s.pv?.faces?.[i] !== false) };
   const T0 = s.terrain || {}; o.terrain = { on: !!T0.on, vl: N(T0.vl, 0, -20, 20), vr: N(T0.vr, 0, -20, 20), hl: N(T0.hl, 0, -20, 20), hr: N(T0.hr, 0, -20, 20) };
   o.wings = (Array.isArray(s.wings) ? s.wings : []).slice(0, 8).filter(q => q && ['front', 'back', 'left', 'right'].includes(q.side)).map(q => ({ ...PHX(q), id: ID(q.id) || uid('f'), name: STR(q.name, 'Anbau', 40) || 'Anbau', side: q.side, off: N(q.off, 0, -30, 60), w: N(q.w, 5, 2, 40), d: N(q.d, 4, 2, 30), floors: Math.round(N(q.floors, 1, 1, 3)), roof: ONE(q.roof, ['sattel', 'pult', 'flach'], 'flach'), pitch: N(q.pitch, 30, 3, 55), ridge: ONE(q.ridge, ['x', 'z'], 'x') }));
   const DATE = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
@@ -192,6 +195,11 @@ function migrate(src) {
     x: N(u.x, 0), z: N(u.z, 0), w: N(u.w, 10, .1, 2000), rot: N(u.rot, 0, -180, 180), op: N(u.op, .65, .05, 1), on: u.on !== false }));
   o.photos = (Array.isArray(s.photos) ? s.photos : []).filter(p => p && o.assets[p.asset]).map(p => ({ id: ID(p.id) || uid('p'), asset: p.asset, room: ID(p.room), obj: ID(p.obj), asb: ID(p.asb), dia: ID(p.dia), m: MED[p.m] ? p.m : null,
     note: STR(p.note, '', 2000), date: typeof p.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(p.date) ? p.date : '' }));
+  if (s.pk && typeof s.pk === 'object') { const pk = {}; for (const k of ['bauherr', 'ort', 'gemarkung', 'flur', 'flst', 'stand', 'verfasser']) { const v = STR(s.pk[k], '', 120); if (v) pk[k] = v; } if (Object.keys(pk).length) o.pk = pk; }
+  o.models = {}; for (const [k, m] of Object.entries(s.models && typeof s.models === 'object' ? s.models : {})) {
+    if (!ID(k) || !m || !['glb', 'obj'].includes(m.kind) || typeof m.data !== 'string' || m.data.length > 40e6) continue; if (m.kind === 'glb' && !/^[A-Za-z0-9+/=]+$/.test(m.data.slice(0, 2000))) continue;
+    o.models[k] = { name: STR(m.name, 'Modell', 80) || 'Modell', kind: m.kind, data: m.data, w: N(m.w, 1, .01, 50), d: N(m.d, 1, .01, 50), h: N(m.h, 1, .01, 50) };
+  }
   umbauSplit(o, s);
   return o;
 }
@@ -231,7 +239,8 @@ for (const k of Object.keys(MED)) if (typeof ui.layers[k] !== 'boolean') ui.laye
 const pack = () => {
   const used = new Set([...S.underlays.map(u => u.asset), ...S.photos.map(p => p.asset)]);
   const assets = Object.fromEntries(Object.entries(S.assets).filter(([k]) => used.has(k)));
-  return { format: 'hausplaner', version: 1, app: APP_VERSION, saved: new Date().toISOString(), project: { ...S, assets } };
+  const mu = new Set(S.items.map(i => i.mdl).filter(Boolean)), models = Object.fromEntries(Object.entries(S.models || {}).filter(([k]) => mu.has(k)));
+  return { format: 'hausplaner', version: 1, app: APP_VERSION, saved: new Date().toISOString(), project: { ...S, assets, models } };
 };
 const unpack = txt => {
   const d = typeof txt === 'string' ? JSON.parse(txt) : txt;
@@ -256,9 +265,9 @@ function setTitle() {
   $('#pname').textContent = (S.name || 'Unbenannt') + (filePath ? ' · ' + filePath.split(/[\\/]/).pop() : ' · nicht gespeichert');
 }
 let hist = [];
-const snapState = () => JSON.stringify(S, (k, v) => k === 'assets' ? undefined : v);
+const snapState = () => JSON.stringify(S, (k, v) => k === 'assets' || k === 'models' ? undefined : v);
 const push = () => { hist.push(snapState()); if (hist.length > 60) hist.shift(); };
-function undo() { if (!hist.length) return toast('Nichts zum Rückgängigmachen'); const a = S.assets; S = JSON.parse(hist.pop()); S.assets = a; commit(); }
+function undo() { if (!hist.length) return toast('Nichts zum Rückgängigmachen'); const a = S.assets, md = S.models; S = JSON.parse(hist.pop()); S.assets = a; S.models = md; commit(); }
 
 let tT = 0;
 function toast(t) { const el = $('#toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(tT); tT = setTimeout(() => el.style.display = 'none', 3800); }
@@ -1220,7 +1229,7 @@ function doorCuts(f, b, hor, line, a, c2) {
 function splitSeg(a, c2, cuts) { const out = []; let x = a; for (const [p, q] of cuts) { if (p > x) out.push([x, Math.min(p, c2), 0]); out.push([Math.max(p, a), Math.min(q, c2), 1]); x = Math.max(x, q); } if (x < c2) out.push([x, c2, 0]); return out; }
 // Photovoltaik auf dem Hausdach
 function buildPv() {
-  if (!S.pv.on || !simpleRoof()) return; const h = H(), p = houseRoof(), faces = pvRoof(p, S.loc.north, S.loc.lat), pm = mat('#1d2a44', { roughness: .3, metalness: .2 });
+  if (!S.pv.on) return; if (!simpleRoof()) return buildPvField(); const h = H(), p = houseRoof(), faces = pvRoof(p, S.loc.north, S.loc.lat), pm = mat('#1d2a44', { roughness: .3, metalness: .2 });
   const t = Math.tan(p.pitch * RAD), cp = Math.cos(p.pitch * RAD), ov = p.roof === 'flach' ? 0 : p.ov, Sp = p.ridge === 'x' ? h.d : h.w, Lr = (p.ridge === 'x' ? h.w : h.d) + 2 * ov;
   faces.forEach((F, fi) => {
     if (F.flat || !S.pv.faces[fi]) { if (!F.flat) return; }
@@ -1760,6 +1769,43 @@ function buildFieldRoof() {
   }
   grp.position.set(h.x, 0, h.z); add(grp, { roof: 1 });
 }
+// PV auf Walm- und Zeltdächern (auch bei freiem Grundriss): Reihen parallel zur Traufe, nur ganz innerhalb einer Dachfläche
+function pvField() {
+  const h = H(); if (!['walm', 'zelt'].includes(h.roof)) return [];
+  const p = houseRoof(); if (!p.field || !p.fp) return [];
+  const P = polyArea(p.fp) < 0 ? [...p.fp].reverse() : p.fp, n = P.length, cp = Math.cos(p.pitch * RAD), m = .4, step = .05;
+  const yb = 1080 - (S.loc.lat - 48) * 25, c = polyCentroid(P), ev = p.eaves;
+  const inEaves = (x, z) => { let k = false; for (let i = 0, j = ev.length - 1; i < ev.length; j = i++) if ((ev[i][1] > z) !== (ev[j][1] > z) && x < (ev[j][0] - ev[i][0]) * (z - ev[i][1]) / (ev[j][1] - ev[i][1]) + ev[i][0]) k = !k; return k; };
+  const faces = [];
+  for (let k = 0; k < n; k++) {
+    const a = P[k], b = P[(k + 1) % n], L = V2.dist(a, b); if (L < 1.5) continue;
+    const d = V2.mul(V2.sub(b, a), 1 / L); let nn = [-d[1], d[0]]; if ((c[0] - a[0]) * nn[0] + (c[1] - a[1]) * nn[1] < 0) nn = [-nn[0], -nn[1]];
+    const at = (u, v) => [a[0] + d[0] * u + nn[0] * v, a[1] + d[1] * u + nn[1] * v], own = (u, v) => { const q = at(u, v); return inEaves(...q) && p.field.lab(...q) === k; };
+    const mods = [], ov = p.ov ?? OV;
+    for (let j = 0; ; j++) {
+      const v0 = -ov + (m + j * MODULE.h) * cp, v1 = v0 + MODULE.h * cp; if (j > 40) break;
+      if (!own(L / 2, v1 + .3 * cp)) { if (![...Array(21)].some((_, i) => own(-ov + (L + 2 * ov) * i / 20, v1 + .3 * cp))) break; }
+      let seg = null; const segs = [];
+      for (let u = -ov; u <= L + ov + 1e-6; u += step) { const ok = own(u, v0 + .02) && own(u, v1 + .3 * cp); if (ok) { if (!seg) seg = [u, u]; seg[1] = u; } else if (seg) { segs.push(seg); seg = null; } }
+      if (seg) segs.push(seg);
+      for (const [s0, s1] of segs) { const cnt = Math.floor((s1 - s0 - 2 * m) / MODULE.w); if (cnt < 1) continue; const u0 = (s0 + s1) / 2 - cnt * MODULE.w / 2;
+        for (let i = 0; i < cnt; i++) { const [x, z] = at(u0 + (i + .5) * MODULE.w, (v0 + v1) / 2); mods.push({ x, z, y: p.base + p.field(x, z) }); } }
+    }
+    if (!mods.length) continue;
+    const dir = (Math.atan2(-nn[0], -nn[1]) / RAD + 360) % 360, az = (S.loc.north + dir + 360) % 360, f = pvFactor(az, p.pitch), kwp = mods.length * MODULE.kwp;
+    faces.push({ side: k, az, tilt: p.pitch, n: mods.length, kwp, f, kwh: kwp * yb * f, mods, d, nn });
+  }
+  return faces.slice(0, 8);
+}
+function buildPvField() {
+  const faces = pvField(), h = H(), pm = mat('#1d2a44', { roughness: .3, metalness: .2 }), cp = Math.cos(H().pitch * RAD), sp = Math.sin(H().pitch * RAD);
+  faces.forEach((F, fi) => {
+    if (!S.pv.faces[fi]) return;
+    const X = new THREE.Vector3(F.d[0], 0, F.d[1]), Z = new THREE.Vector3(F.nn[0] * cp, sp, F.nn[1] * cp), Y = new THREE.Vector3().crossVectors(Z, X); if (Y.y < 0) { X.negate(); Y.negate(); }
+    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+    for (const md of F.mods) { const m = new THREE.Mesh(boxG, pm); m.scale.set(MODULE.w * .97, .04, MODULE.h * .97); m.quaternion.copy(q); m.position.set(h.x + md.x, md.y + .12 + .13 / cp, h.z + md.z); m.castShadow = true; add(m, { roof: 1 }); }
+  });
+}
 /* ---------- Grundstück als Vieleck und Baufenster (2.0) ---------- */
 // Grenze in Lageplan-Koordinaten (x ab linker Ecke an der Straße, z von der Straße weg)
 const plotPoly = () => { const P = S.plot; return P.poly?.length >= 3 ? P.poly : [[0, 0], [P.w, 0], [P.w, P.d], [0, P.d]]; };
@@ -1923,6 +1969,7 @@ function finishTable() {
 }
 // Formen für Möbel, Deko und Leuchten aus der 2.0-Bibliothek (lokal: Rückseite bei +z an der Wand, vorn −z)
 function furnShape(it, g, fh) {
+  if (LIB[it.k].shape === 'einbau') return einbauShape(it, g); if (it.k === 'eigen') return eigenShape(it, g);
   const L = LIB[it.k], w = it.w, d = it.d, hgt = L.h, c = it.c || L.col, B = (bw, bh, bd, x, y, z, col = c, m) => gbox(g, bw, bh, bd, col, x, y, z, m);
   const glow = mat(L.g === 'licht' ? '#fff3c4' : c, L.g === 'licht' ? { emissive: '#ffd98a', emissiveIntensity: ui.night ? 2.2 : .6 } : {});
   const cyl = (rt, rb, hh, x, y, z, col = c, seg = 16, m) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, hh, seg), m || mat(col)); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; g.add(o); return o; };
@@ -2807,7 +2854,7 @@ function renderHaus() {
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="wgL">+ L-Form</button><button class="btn" id="wgU">+ U-Form</button><button class="btn" id="wgT">+ T-Form</button><button class="btn" id="wgAdd">+ Flügel</button></div>
   <p class="note" style="margin:0">Versatz = Lage entlang der Hausseite ab linker bzw. vorderer Ecke. Räume im Flügel zeichnest du im selben Geschoss wie im Haus; eine Innentür auf der Hauswand wird zum Durchgang.</p>${isFree() ? '-->' : ''}
   ${facadeCard()}
-  ${!simpleRoof() ? '<p class="note" style="margin:0">Gauben, Dachfenster und die PV-Belegung gibt es für Sattel-, Pult- und Flachdach über einer rechteckigen Grundfläche.</p>' : ''}${h.roof !== 'flach' && simpleRoof() ? `<div class="h3">Dachfenster und Gauben</div>
+  ${!simpleRoof() ? `<p class="note" style="margin:0">Gauben und Dachfenster gibt es für Sattel-, Pult- und Flachdach über einer rechteckigen Grundfläche.${['walm', 'zelt'].includes(h.roof) ? ' PV-Module werden je Dachfläche in Reihen belegt.' : h.roof === 'mansard' ? ' PV-Belegung gibt es für das Mansarddach noch nicht.' : ''}</p>` : ''}${h.roof !== 'flach' && simpleRoof() ? `<div class="h3">Dachfenster und Gauben</div>
   ${S.roofOps.map((q, i) => `<div class="obj" data-ro="${i}"><div class="top"><b>${q.k === 'gaube' ? 'Gaube' : 'Dachfenster'}</b><button class="x" data-del aria-label="Löschen">×</button></div><div class="g4">
     <label class="f">Dachfläche<select data-q="face"><option value="0">${h.ridge === 'x' ? 'vorn (Straße)' : 'links'}</option>${h.roof === 'sattel' ? `<option value="1" ${q.face ? 'selected' : ''}>${h.ridge === 'x' ? 'hinten' : 'rechts'}</option>` : ''}</select></label>
     ${[['u', 'Lage m'], ['v', 'ab Wand m'], ['w', 'Breite'], ['h', 'Höhe']].map(([k, l]) => `<label class="f">${l}<input type="number" step=".05" data-q="${k}" value="${q[k]}"></label>`).join('')}</div></div>`).join('')}
@@ -3077,13 +3124,14 @@ function renderAus() {
   const cnt = k => its.filter(i => i.k === k).length, elN = its.filter(i => LIB[i.k].g === 'elektro').length;
   const libBtns = g => Object.entries(LIB).filter(([, L]) => L.g === g).map(([k, L]) => `<button data-place="${k}" data-q="${esc((L.n + ' ' + (L.cat || '')).toLowerCase())}" aria-pressed="${ui.tool === 'place' && ui.placeK === k}">${L.n}</button>`).join('');
   const cats = ['moebel', 'deko', 'licht'], catOf = (k, L) => L.cat || BASE_CAT[k] || 'Wohnen';
-  const libCats = () => FURN_CATS.map(c => { const items = Object.entries(LIB).filter(([k, L]) => cats.includes(L.g) && catOf(k, L) === c); return items.length ? `<details class="libcat" ${ui.libOpen === c ? 'open' : ''} data-cat="${esc(c)}"><summary>${esc(c)} <small>${items.length}</small></summary><div class="lib">${items.map(([k, L]) => `<button data-place="${k}" data-q="${esc((L.n + ' ' + c).toLowerCase())}" aria-pressed="${ui.tool === 'place' && ui.placeK === k}">${L.n}${L.price ? ` <small>${eur(L.price)}</small>` : ''}</button>`).join('')}</div></details>` : ''; }).join('');
+  const libCats = () => FURN_CATS.map(c => { const items = Object.entries(LIB).filter(([k, L]) => cats.includes(L.g) && !L.hide && catOf(k, L) === c); return items.length ? `<details class="libcat" ${ui.libOpen === c ? 'open' : ''} data-cat="${esc(c)}"><summary>${esc(c)} <small>${items.length}</small></summary><div class="lib">${items.map(([k, L]) => `<button data-place="${k}" data-q="${esc((L.n + ' ' + c).toLowerCase())}" aria-pressed="${ui.tool === 'place' && ui.placeK === k}">${L.n}${L.price ? ` <small>${eur(L.price)}</small>` : ''}</button>`).join('')}</div></details>` : ''; }).join('');
   let card = '';
   if (si) {
     const L = LIB[si.k], stS = L.stair ? stairSteps(si, sp.b ? 2.5 : fH(si.f)) : null, st = stS ? { ...stS, len: stS.g * (stS.n - 1), fits: stS.gAct >= stS.g - .01 } : null;
     card = `<div class="obj on selcard"><div class="top"><input type="text" data-it="name" value="${esc(si.name)}" aria-label="Name"><small>${L.n}</small></div>
     <div class="g4">${['x', 'z', ...(L.g === 'elektro' ? [] : ['w', 'd'])].map(k => `<label class="f">${{ x: 'x', z: 'z', w: 'Breite', d: 'Tiefe' }[k]}<input type="number" step=".05" data-it="${k}" value="${Math.round(si[k] * 100) / 100}"></label>`).join('')}</div>
-    ${['moebel', 'deko', 'licht'].includes(L.g) ? `<div class="g2"><label class="f">Farbe<input type="color" data-itc value="${si.c || L.col}"></label><p class="note" style="margin:0;align-self:end">${L.price ? `Richtpreis ${eur(L.price)}` : ''}${L.lm ? ` · ${L.lm} lm` : ''}${L.wall ? ` · an der Wand in ${fmt(L.y)} m` : ''}${L.hang ? ' · an der Decke' : ''}${si.c ? ' · <a href="#" id="itcReset">Farbe zurücksetzen</a>' : ''}</p></div>` : ''}
+    ${['moebel', 'deko', 'licht'].includes(L.g) ? `<div class="g2"><label class="f">Farbe<input type="color" data-itc value="${si.c || L.col}"></label><p class="note" style="margin:0;align-self:end">${itemPrice(si) ? `Richtpreis ${eur(itemPrice(si))}` : ''}${L.lm ? ` · ${L.lm} lm` : ''}${L.wall ? ` · an der Wand in ${fmt(L.y)} m` : ''}${L.hang ? ' · an der Decke' : ''}${si.c ? ' · <a href="#" id="itcReset">Farbe zurücksetzen</a>' : ''}</p></div>` : ''}
+    ${L.adj ? adjCard(si, L) : ''}
     ${L.g === 'elektro' ? `<p class="note" style="margin:0">${L.y === 'decke' ? 'An der Decke' : `Montagehöhe ${fmt(L.y)} m`}${si.auto ? ' · aus dem Vorschlag' : ''}</p>` : ''}
     ${st ? `<p class="note" style="margin:0">${st.n} Steigungen à ${fmt(st.h * 100, 1)} cm, Auftritt nötig ${fmt(st.g * 100, 1)} cm, geplant ${fmt(st.gAct * 100, 1)} cm auf der Lauflinie ${st.fits ? '✓' : '<b>– zu knapp</b>'}. Die Decke darüber wird ausgespart.</p>` : ''}
     <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" data-rot="-90">↺ 90°</button><button class="sm" data-rot="90">↻ 90°</button><button class="sm" id="itDup">Kopieren</button><button class="sm" id="itDel">Löschen</button></div></div>`;
@@ -3126,6 +3174,7 @@ function renderAus() {
     el.querySelector('#itcReset')?.addEventListener('click', e => { e.preventDefault(); push(); delete si.c; commit(); });
     el.querySelectorAll('[data-it]').forEach(inp => inp.onchange = () => { push(); const k = inp.dataset.it; if (k === 'name') si.name = inp.value.slice(0, 60) || LIB[si.k].n; else si[k] = clamp(+inp.value || 0, k === 'w' || k === 'd' ? .1 : -5, 80); si.auto = false; commit(); });
     el.querySelectorAll('[data-rot]').forEach(b => b.onclick = () => { push(); si.rot = ((si.rot + +b.dataset.rot) + 540) % 360 - 180; si.auto = false; commit(); });
+    bindAdj(el, si);
     $('#itDup').onclick = () => { push(); const c = { ...si, id: uid('i'), x: si.x + .3, z: si.z + .3, auto: false, ph: undefined }; S.items.push(c); ui.selItem = c.id; commit(); };
     $('#itDel').onclick = () => { push(); S.items = S.items.filter(i => i !== si); ui.selItem = null; commit(); };
   }
@@ -3140,6 +3189,85 @@ function renderAus() {
   $('#opAuto')?.addEventListener('click', () => { push(); S.ops = null; ui.selOp = null; commit(); });
 }
 
+/* ---------- Einbauschränke nach Maß und eigene 3D-Modelle ---------- */
+const itemPrice = i => { const L = LIB[i.k]; return L.ppm ? Math.round(L.ppm * i.w * (i.h ?? L.h) / 10) * 10 : L.price || 0; };
+const itemH = i => i.h ?? LIB[i.k].h;
+
+// Schrankkörper mit Türen oder Fächern; mit Schräge: vorn hoch, hinten niedrig
+function einbauShape(it, g) {
+  const L = LIB[it.k], w = it.w, d = it.d, h = itemH(it), h2 = L.slope ? Math.min(h, it.h2 ?? .9) : h, c = it.c || L.col, line = '#8d877c';
+  const sh = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(d / 2, h2), new THREE.Vector2(-d / 2, h)]);
+  // Profil liegt in (z, y): vorn ist z = -d/2 (Möbel schauen nach -z)
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false }); geo.rotateY(-Math.PI / 2); geo.translate(w / 2, 0, 0);
+  const body = new THREE.Mesh(geo, mat(c)); body.castShadow = body.receiveShadow = true; g.add(body);
+  const n = it.doors || Math.max(1, Math.round(w / (L.open ? .8 : .5)));
+  if (L.open) { for (let y = .38; y < h2 - .05; y += .38) gbox(g, w - .04, .025, d - .03, '#9c8466', 0, y, .01); for (let i = 1; i < n; i++) gbox(g, .02, h - .04, d - .03, '#9c8466', -w / 2 + i * w / n, h / 2, .01); return; }
+  for (let i = 1; i < n; i++) gbox(g, .006, h - .06, .006, line, -w / 2 + i * w / n, h / 2, -d / 2 - .003);
+  for (let i = 0; i < n; i++) gbox(g, .02, .16, .02, '#b9b4aa', -w / 2 + (i + (i % 2 ? .12 : .88)) * w / n, Math.min(1.05, h * .55), -d / 2 - .015);
+}
+// Höhe aus Decke oder Dachschräge am Standort
+function fitAdj(it) {
+  const L = LIB[it.k], f = it.f, cx = it.x, cz = it.z, a = it.rot * RAD, fx = Math.sin(a), fz = -Math.cos(a);
+  const clr = (x, z) => { try { const c = clearAt(f, x, z, []); return Number.isFinite(c) ? c : fH(f) - SL; } catch (e) { return fH(f) - SL; } };
+  let front = clr(cx + fx * it.d / 2, cz + fz * it.d / 2), back = clr(cx - fx * it.d / 2, cz - fz * it.d / 2); const room = it.b ? 2.45 : fH(f) - SL;
+  if (L.slope && back > front + .05) { it.rot = ((it.rot + 180 + 540) % 360) - 180; [front, back] = [back, front]; } // Rücken zur niedrigen Seite
+  it.h = Math.round(Math.max(.4, Math.min(front, room) - .02) * 100) / 100;
+  if (L.slope) it.h2 = Math.round(Math.max(.3, Math.min(it.h, back - .02)) * 100) / 100;
+}
+function adjCard(si, L) {
+  const n = si.doors || Math.max(1, Math.round(si.w / (L.open ? .8 : .5)));
+  return `<div class="g4"><label class="f">Höhe${L.slope ? ' vorn' : ''}<input type="number" step=".05" data-adj="h" value="${itemH(si)}"></label>${L.slope ? `<label class="f">Höhe hinten<input type="number" step=".05" data-adj="h2" value="${si.h2 ?? .9}"></label>` : ''}${L.shape === 'einbau' ? `<label class="f">${L.open ? 'Felder' : 'Türen'}<input type="number" step="1" min="1" max="12" data-adj="doors" value="${n}"></label>` : ''}</div>
+  ${L.shape === 'einbau' ? `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" id="adjFit">${L.slope ? 'An Dachschräge anpassen' : 'Bis unter die Decke'}</button></div>` : ''}
+  ${si.k === 'eigen' ? `<p class="note" style="margin:0">Modell „${esc(S.models?.[si.mdl]?.name || '')}“ · Breite, Tiefe und Höhe skalieren es.</p>` : ''}`;
+}
+function bindAdj(el, si) {
+  el.querySelectorAll('[data-adj]').forEach(i => i.onchange = () => { push(); const k = i.dataset.adj, v = +i.value; if (k === 'doors') si.doors = Math.round(clamp(v || 1, 1, 12)); else si[k] = clamp(v || .3, .05, 6); if (si.h2 > si.h) si.h2 = si.h; si.auto = false; commit(); });
+  const b = el.querySelector('#adjFit'); if (b) b.onclick = () => { push(); fitAdj(si); commit(); toast(`Höhe ${fmt(si.h)} m${si.h2 !== undefined ? `, hinten ${fmt(si.h2)} m` : ''}`); };
+}
+
+/* --- eigene Modelle --- */
+const mdlCache = new Map();
+async function loadModel(id) {
+  const m = S.models?.[id]; if (!m) return null;
+  if (m.kind === 'obj') { const { OBJLoader } = await import('three/addons/loaders/OBJLoader.js'); return new OBJLoader().parse(m.data); }
+  const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), bin = Uint8Array.from(atob(m.data), c => c.charCodeAt(0));
+  return new Promise((res, rej) => new GLTFLoader().parse(bin.buffer, '', gl => res(gl.scene), rej));
+}
+// auf Einheitsgröße bringen: Boden auf 0, Mitte auf 0, Ausmaße 1 × 1 × 1
+function normModel(o) {
+  const b = new THREE.Box3().setFromObject(o), s = b.getSize(new THREE.Vector3()), c = b.getCenter(new THREE.Vector3()), g = new THREE.Group(), inner = new THREE.Group();
+  inner.add(o); o.position.sub(new THREE.Vector3(c.x, b.min.y, c.z)); inner.scale.set(1 / (s.x || 1), 1 / (s.y || 1), 1 / (s.z || 1)); g.add(inner);
+  o.traverse(m => { if (m.isMesh) { m.castShadow = m.receiveShadow = true; } }); return g;
+}
+function eigenShape(it, g) {
+  const ent = mdlCache.get(it.mdl);
+  if (ent?.obj) { const c = ent.obj.clone(true); c.scale.set(it.w, itemH(it), it.d); g.add(c); return; }
+  gbox(g, it.w, itemH(it), it.d, '#c8c4bc', 0, itemH(it) / 2, 0, mat('#c8c4bc', { transparent: true, opacity: .5 }));
+  if (!ent) { mdlCache.set(it.mdl, { p: loadModel(it.mdl).then(o => { if (o) { mdlCache.get(it.mdl).obj = normModel(o); rebuildSoon(); } }).catch(() => toast('3D-Modell konnte nicht geladen werden.')) }); }
+}
+async function importModel(file) {
+  if (file.size > 30e6) return toast(`${file.name}: größer als 30 MB – bitte verkleinern.`);
+  const kind = /\.obj$/i.test(file.name) ? 'obj' : 'glb'; let data, obj;
+  try {
+    if (kind === 'obj') { data = await file.text(); } else if (/\.gltf$/i.test(file.name)) {
+      const txt = await file.text(); if (/"uri"\s*:\s*"(?!data:)/.test(txt)) return toast('Diese .gltf-Datei verweist auf weitere Dateien. Bitte als .glb (eine Datei) exportieren.');
+      const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js'), { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
+      const sc = await new Promise((res, rej) => new GLTFLoader().parse(txt, '', gl => res(gl.scene), rej)); data = b64Of(await new GLTFExporter().parseAsync(sc, { binary: true }));
+    } else data = b64Of(await file.arrayBuffer());
+    S.models ||= {}; const id = uid('m'); S.models[id] = { name: file.name.replace(/\.[^.]+$/, '').slice(0, 80), kind, data, w: 1, d: 1, h: 1 };
+    obj = await loadModel(id); delete S.models[id];
+    const s = new THREE.Box3().setFromObject(obj).getSize(new THREE.Vector3()), mx = Math.max(s.x, s.y, s.z);
+    const guess = mx > 200 ? 'mm' : mx > 12 ? 'cm' : 'm', F = { m: 1, cm: .01, mm: .001 }, sz = u => [s.x, s.z, s.y].map(v => fmt(v * F[u])).join(' × ');
+    const r = await ask('3D-Modell einfügen', `<label class="f">Name<input name="n" type="text" value="${esc(file.name.replace(/\.[^.]+$/, ''))}"></label>
+      <p class="note">Im Modell gespeicherte Einheit:</p>${['m', 'cm', 'mm'].map(u => `<label class="opt"><input type="radio" name="u" value="${u}" ${u === guess ? 'checked' : ''}><span><b>${{ m: 'Meter', cm: 'Zentimeter', mm: 'Millimeter' }[u]}</b> – ergibt ${sz(u)} m (B × T × H)</span></label>`).join('')}
+      <p class="note">Das Modell wird im Projekt gespeichert und mitten im aktuellen Geschoss abgestellt. Größe und Drehung kannst du danach ändern.</p>`, [['Abbrechen', ''], ['Einfügen', 'ok', 1]]);
+    if (!r) return;
+    const k = F[r.u] || 1; push(); S.models[id] = { name: (r.n || 'Modell').slice(0, 80), kind, data, w: s.x * k, d: s.z * k, h: s.y * k };
+    const sp = space(), it = newItem('eigen', sp.f, sp.b, (sp.x0 ?? 0) + ((sp.x1 ?? sp.w) - (sp.x0 ?? 0)) / 2, (sp.z0 ?? 0) + ((sp.z1 ?? sp.d) - (sp.z0 ?? 0)) / 2, { name: S.models[id].name.slice(0, 60) });
+    Object.assign(it, { mdl: id, w: clamp(s.x * k, .05, 12), d: clamp(s.z * k, .05, 12), h: clamp(s.y * k, .05, 6) });
+    mdlCache.set(id, { obj: normModel(obj) }); S.items.push(it); ui.selItem = it.id; if (ui.mode === 'aussen') setMode('innen'); commit(); toast(`„${S.models[id].name}“ eingefügt.`);
+  } catch (e) { toast(`${file.name}: kein lesbares 3D-Modell (${e.message || e})`); }
+}
 /* ---------- Kosten ---------- */
 function costMeasures() {
   const h = H(), c = C(), M = {}, add = (k, v) => { if (v > 0) M[k] = (M[k] || 0) + v; };
@@ -3160,7 +3288,7 @@ function costMeasures() {
   const ci = allCircuits(); add('uv', ci.length); add('kreis', ci.reduce((a, u) => a + u.rows.length, 0));
   const ic = k => S.items.filter(i => i.k === k).length;
   add('sd', ic('steckdose') + ic('steckdose2') + ic('geraet') + ic('herd')); add('schalter', ic('schalter')); add('leuchte', ic('leuchte')); add('netz', ic('netz') + ic('tv')); add('rwm', ic('rwm'));
-  add('einrichtung', S.items.filter(i => ['moebel', 'deko', 'licht'].includes(LIB[i.k].g)).reduce((a, i) => a + (LIB[i.k].price || 0), 0)); add('oberflaechen', finishTable().cost);
+  add('einrichtung', S.items.filter(i => ['moebel', 'deko', 'licht'].includes(LIB[i.k].g)).reduce((a, i) => a + itemPrice(i), 0)); add('oberflaechen', finishTable().cost);
   add('wallbox', S.objects.filter(o => (o.k === 'garage' || o.k === 'doppelgarage') && o.conn?.strom).length);
   if (S.pv.on) add('pv', pvNow().kwp);
   const area = o => o.shape === 'oval' ? Math.PI * o.w * o.d / 4 : o.w * o.d;
@@ -3206,7 +3334,7 @@ function rainNow() {
   const surfaces = S.objects.filter(o => KINDS[o.k].g === 'flaeche' && o.mat !== 'beet').map(o => ({ a: o.w * o.d, c: RUNOFF[o.mat] ?? .5 }));
   const R0 = S.rain; return rainCalc({ roofs, surfaces, mm: R0.mm, persons: R0.persons, garden: R0.garden, rain: R0.storm, pore: R0.pore, kf: R0.kf });
 }
-function pvNow() { const faces = simpleRoof() ? pvRoof(houseRoof(), S.loc.north, S.loc.lat) : [], on = faces.filter((F, i) => F.flat || S.pv.faces[i]); return { faces, kwp: on.reduce((a, F) => a + F.kwp, 0), kwh: on.reduce((a, F) => a + F.kwh, 0), n: on.reduce((a, F) => a + F.n, 0) }; }
+function pvNow() { const faces = simpleRoof() ? pvRoof(houseRoof(), S.loc.north, S.loc.lat) : pvField(), on = faces.filter((F, i) => F.flat || S.pv.faces[i]); return { faces, kwp: on.reduce((a, F) => a + F.kwp, 0), kwh: on.reduce((a, F) => a + F.kwh, 0), n: on.reduce((a, F) => a + F.n, 0) }; }
 // Sonnenstunden an einem Punkt für einen Tag (Blick zur Sonne alle 10 Minuten, Verschattung durch Gebäude, Bäume, Zäune)
 function sunHours(x, z, y0, dateStr) {
   const [Y, Mo, D] = dateStr.split('-').map(Number); let hrs = 0; const rc = new THREE.Raycaster(), casters = [];
@@ -3553,15 +3681,16 @@ const isImg = f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|avi
 const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 const isCsv = f => /\.(csv|txt|tsv)$/i.test(f.name) || f.type === 'text/csv';
 const isProj = f => /\.(hausplan|json)$/i.test(f.name);
-const isCad = f => /\.(dxf|ifc)$/i.test(f.name);
+const isCad = f => /\.(dxf|ifc)$/i.test(f.name), isModel = f => /\.(glb|gltf|obj)$/i.test(f.name);
 
 async function handleFiles(files) {
   files = [...files]; if (!files.length) return;
   const proj = files.find(isProj); if (proj) return openProjectText(await proj.text(), null, proj.name);
   for (const f of files.filter(isCsv)) await importCsv(await f.text(), f.name);
+  for (const f of files.filter(isModel)) await importModel(f);
   for (const f of files.filter(isCad)) { const t = await f.text(); if (/\.ifc$/i.test(f.name)) await importIfc(t, f.name); else await importDxf(t, f.name); }
   const media = files.filter(f => isImg(f) || isPdf(f));
-  const other = files.filter(f => !isImg(f) && !isPdf(f) && !isCsv(f) && !isProj(f) && !isCad(f));
+  const other = files.filter(f => !isImg(f) && !isPdf(f) && !isCsv(f) && !isProj(f) && !isCad(f) && !isModel(f));
   if (other.length) toast(`Nicht unterstützt: ${other.map(f => f.name).join(', ')}`);
   if (!media.length) return;
   const anyPdf = media.some(isPdf);
@@ -3741,7 +3870,9 @@ async function showLicenses() {
   ask('Hinweise zu Bausteinen Dritter', `<p style="margin:0">Hausplaner 3D ${APP_VERSION} · © 2026 Maximilian Baumbach · Alle Rechte vorbehalten. Für die folgenden Bausteine Dritter gelten deren eigene Lizenzen:</p><pre style="white-space:pre-wrap;font-size:12px;background:var(--panel);padding:10px;border-radius:6px;max-height:55vh;overflow:auto">${esc(t)}</pre>`, [['Schließen', 'ok', 1]], true);
 }
 function renderData() {
+  const PK = S.pk || {}, pki = (k, l, ph = '') => `<label class="f">${l}<input type="text" data-pk="${k}" value="${esc(PK[k] || '')}" placeholder="${ph}"></label>`;
   $('#pData').innerHTML = `<label class="f">Projektname<input type="text" id="pnIn" value="${esc(S.name)}"></label>
+  <details class="sub"><summary>Plankopf für Pläne und Leistungsverzeichnis</summary><div class="g2">${pki('bauherr', 'Bauherr')}${pki('ort', 'Baustelle (Adresse)')}${pki('gemarkung', 'Gemarkung')}${pki('flur', 'Flur')}${pki('flst', 'Flurstück')}${pki('stand', 'Planstand', 'z. B. Entwurf, Index A')}</div>${pki('verfasser', 'Entwurfsverfasser (Name, Kammer-Nr.)', 'für Bauantrag nach Landesbauordnung')}<p class="note" style="margin:0">Erscheint im Schriftfeld jeder Planseite und im Kopf des Leistungsverzeichnisses.</p></details>
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="dNew">Neu…</button><button class="btn" id="dOpen">Öffnen…</button><button class="btn pri" id="dSave">Speichern</button><button class="btn" id="dSaveAs">Speichern unter…</button></div>
   <div class="h3">Exportieren</div>
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn pri" id="ePdf">Planmappe (PDF)</button><button class="btn pri" id="eDxf">Zeichnung (DXF für CAD)</button></div>
@@ -3751,6 +3882,7 @@ function renderData() {
   <button class="btn" id="dLic">Lizenzen Dritter</button>
   <p class="note" style="margin:0">${NATIVE ? 'Änderungen werden laufend automatisch gesichert und beim nächsten Start wiederhergestellt.' : 'Im Browser wird automatisch lokal gesichert; zum Weitergeben „Speichern“ nutzen.'} Bilder sind in der .hausplan-Datei enthalten.</p>`;
   $('#pnIn').onchange = e => { S.name = e.target.value.trim() || 'Unbenannt'; save(); };
+  $('#pData').querySelectorAll('[data-pk]').forEach(i => i.onchange = () => { push(); S.pk ||= {}; const v = i.value.trim().slice(0, 120); if (v) S.pk[i.dataset.pk] = v; else delete S.pk[i.dataset.pk]; save(); });
   $('#dNew').onclick = newProject; $('#dOpen').onclick = openProject; $('#dSave').onclick = () => saveProject(false); $('#dSaveAs').onclick = () => saveProject(true);
   $('#dLic').onclick = showLicenses;
   $('#eSvg').onclick = exportSvg; $('#ePdf').onclick = exportPdf; $('#eDxf').onclick = exportDxf; $('#eSite').onclick = exportSite; $('#ePng').onclick = exportPng; $('#eLines').onclick = exportLines; $('#eRooms').onclick = exportRooms;
@@ -4283,7 +4415,9 @@ async function buildReport() {
   const sheets = allSheets(), h = H(), P = S.plot, q = quants(), d = new Date(), date = d.toLocaleDateString('de-DE');
   const AREA = [400, 236];
   const fills = { UMBAU_NEU: '#e85a5a', UMBAU_ABBRUCH: '#f6d64a', HAUS: '#ece7df', NEBENGEBAEUDE: '#e4ded3', WASSER: '#cfe5f3', FLAECHEN: '#ecebe6', BAEUME: '#e3eedc', RAEUME: '#fbfaf7', WAENDE: '#d9d4cc', FENSTER: '#e7f3fa', TECHNIK: '#fff1e6' };
-  const head = (title, scale) => `<div class="sf"><b>${esc(S.name)}${tradeOn() ? ' · Gewerk ' + esc(TR().n) : ''}</b><span>${esc(title)}</span><span>${scale ? `Maßstab 1:${scale} (A3)` : 'ohne Maßstab'} · ${date}</span><span>Erstellt mit Hausplaner 3D ${APP_VERSION} · Planungsentwurf, keine Ausführungsplanung</span></div>`;
+  const PK = S.pk || {}, pkFl = [PK.gemarkung && 'Gemarkung ' + PK.gemarkung, PK.flur && 'Flur ' + PK.flur, PK.flst && 'Flurstück ' + PK.flst].filter(Boolean).join(' · ');
+  const pkRows = [PK.bauherr && ['Bauherr', PK.bauherr], PK.ort && ['Baustelle', PK.ort], pkFl && ['Grundstück', pkFl], PK.verfasser && ['Entwurfsverfasser', PK.verfasser]].filter(Boolean).map(([a, b]) => `<span class="pk"><i>${a}</i>${esc(b)}</span>`).join('');
+  const head = (title, scale) => `<div class="sf"><b>${esc(S.name)}${tradeOn() ? ' · Gewerk ' + esc(TR().n) : ''}</b>${pkRows}<span>${esc(title)}</span><span>${scale ? `Maßstab 1:${scale} (A3)` : 'ohne Maßstab'} · ${PK.stand ? 'Planstand ' + esc(PK.stand) + ' · ' : ''}${date}</span><span>Erstellt mit Hausplaner 3D ${APP_VERSION} · Planungsentwurf, keine Ausführungsplanung</span>${PK.verfasser ? '<span class="sig"><i>Unterschrift Entwurfsverfasser</i></span>' : ''}</div>`;
   const pages = [];
   const img = render3D();
   const living = HR().filter(r => r.f >= 0 && !['technik', 'abstell'].includes(r.type)).reduce((a, r) => a + roomArea(r), 0);
@@ -4328,7 +4462,7 @@ async function buildReport() {
 .page{width:420mm;height:297mm;padding:10mm 10mm 32mm;position:relative;page-break-after:always;overflow:hidden}.page.flow{height:auto;min-height:297mm}
 h1{font-size:30pt;margin:0}h2{font-size:15pt;margin:0 0 4mm}h3{font-size:11pt;margin:0 0 2mm}
 .draw{display:flex;justify-content:center;align-items:center;height:236mm}.draw svg{max-width:400mm}
-.sf{position:absolute;right:10mm;bottom:8mm;width:150mm;border:.4mm solid #13202c;display:grid;font-size:8.5pt}.sf>*{padding:1.2mm 3mm;border-top:.2mm solid #13202c}.sf b{border:0;font-size:11pt}
+.sf{position:absolute;right:10mm;bottom:8mm;width:150mm;border:.4mm solid #13202c;display:grid;font-size:8.5pt}.sf>*{padding:1.2mm 3mm;border-top:.2mm solid #13202c}.sf b{border:0;font-size:11pt}.sf .pk{display:grid;grid-template-columns:32mm 1fr}.sf i{font-style:normal;color:#5a6774}.sf .sig{height:14mm}
 .cover img{width:260mm;height:144mm;object-fit:cover;border-radius:2mm;margin:4mm 0}.cover .ct p{margin:1mm 0 0;color:#5a6774}.facts{display:grid;grid-template-columns:2fr 1fr;gap:10mm}
 table{border-collapse:collapse;width:100%;font-size:8.5pt}th,td{border-bottom:.2mm solid #cfd6dd;padding:1.2mm 2mm;text-align:left;vertical-align:top}th{color:#5a6774}
 .lay{position:absolute;left:10mm;bottom:10mm;display:flex;gap:5mm;font-size:8.5pt}.lay i{display:inline-block;width:6mm;height:1.2mm;margin-right:1.5mm;vertical-align:middle}
@@ -4351,17 +4485,306 @@ async function exportMenu() {
     <label class="opt"><input type="radio" name="k" value="pdf" checked><span><b>Planmappe als PDF (A3 quer)</b><br>Deckblatt mit 3D-Ansicht, Lageplan, alle Grundrisse mit Einrichtung und Elektro, zwei Schnitte im Maßstab, Bestandsplan, Leitungsliste, Prüfung, Elektro-Belegung, Kosten und Kennwerte – zum Weitergeben an Architekt, Bauamt oder Versorger.</span></label>
     <label class="opt"><input type="radio" name="k" value="dxf"><span><b>Zeichnung als DXF (CAD)</b><br>Lageplan, Grundrisse und Schnitte in Metern mit Layern je Bauteil und Leitungsart. Öffnet in AutoCAD, ArchiCAD, Allplan, Vectorworks, BricsCAD und LibreCAD; dort auch als DWG speicherbar.</span></label>
     <label class="opt"><input type="radio" name="k" value="ifc"><span><b>Gebäudemodell als IFC (BIM)</b><br>Wände mit Fenstern und Türen, Decken, Dach, Räume, Treppen, Einrichtung, Elektro, Leitungen und Bestand als Bauteile mit Eigenschaften. Für ArchiCAD, Revit, Allplan, Vectorworks und BIM-Viewer.</span></label>
+    <label class="opt"><input type="radio" name="k" value="html"><span><b>3D-Ansicht zum Teilen (HTML)</b><br>Eine einzelne Datei, die das Haus drehbar im Browser zeigt – am Rechner, Tablet und Handy, ohne Installation und ohne Internet. Zum Verschicken an Familie, Bank oder Handwerker.</span></label>
+    <label class="opt"><input type="radio" name="k" value="glb"><span><b>3D-Modell als glTF (.glb)</b><br>Mit Farben und Texturen für Blender, SketchUp, Twinmotion, Unreal und Online-Betrachter.</span></label>
+    <label class="opt"><input type="radio" name="k" value="obj"><span><b>3D-Modell als OBJ</b><br>OBJ mit Materialdatei (MTL) für ältere Programme; Farben ohne Bildtexturen.</span></label>
+    <label class="opt"><input type="radio" name="k" value="lv"><span><b>Leistungsverzeichnis</b><br>Positionen je Gewerk mit Mengen für Angebote: PDF zum Ausdrucken, Excel mit Preisspalten oder GAEB DA XML (X83) für Handwerksbetriebe.</span></label>
     <label class="opt"><input type="radio" name="k" value="svg"><span><b>Aktueller Schnitt als SVG</b></span></label>
     <label class="opt"><input type="radio" name="k" value="png"><span><b>3D-Ansicht als PNG</b></span></label>
     <label class="opt"><input type="radio" name="k" value="csv"><span><b>Listen als CSV</b> – Leitungen, Räume, Außenanlagen, Kosten${S.asbuilt.length ? ', Bestand' : ''}</span></label>`, [['Abbrechen', ''], ['Exportieren', 'ok', 1]]);
   if (!r) return;
-  ({ pdf: exportPdf, dxf: exportDxf, svg: exportSvg, png: exportPng, ifc: exportIfc, csv: async () => { await exportLines(); await exportRooms(); await exportSite(); await exportCosts(); if (S.asbuilt.length) await exportAsbuilt(); } })[r.k]();
+  ({ pdf: exportPdf, dxf: exportDxf, svg: exportSvg, png: exportPng, ifc: exportIfc, html: exportViewer, glb: exportGlb, obj: exportObj, lv: lvDialog, csv: async () => { await exportLines(); await exportRooms(); await exportSite(); await exportCosts(); if (S.asbuilt.length) await exportAsbuilt(); } })[r.k]();
 }
 function exportSite() {
   const q = quants(), rows = [['Objekt', 'Art', 'Menge / Maße']].concat(q.rows, [['Überbaute Fläche', 'GRZ ' + fmt(q.grz, 2), fmt(q.built, 1) + ' m²'], ['Befestigt gesamt', fmt(q.grz2 * 100, 0) + ' %', fmt(q.sealed, 1) + ' m²']]);
   return exportFile(`${S.name || 'Haus'} – Außenanlagen.csv`, '\uFEFF' + rows.map(r => r.map(csvCell).join(';')).join('\r\n'), 'csv', 'text/csv');
 }
 
+/* ---------- 3D-Modell weitergeben: glTF, OBJ und eine Ansicht für den Browser ---------- */
+const THREE_MIT = `The MIT License
+
+Copyright © 2010-2023 three.js authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.`;
+
+// Szene der Außenansicht als flache Gruppe: Instanzen werden zu einzelnen Körpern, Beschriftungen und Hilfskörper fallen weg
+function exportGroup() {
+  const keepMode = ui.mode; if (isCut() || ui.mode === 'schnitt') { ui.mode = 'aussen'; build(); applyVis(); }
+  world.updateMatrixWorld(true);
+  const out = new THREE.Group(), nm = new Map(S.objects.map(o => [o.id, o.name])), m4 = new THREE.Matrix4();
+  out.name = S.name || 'Haus';
+  const name = (o, u) => u.obj ? nm.get(u.obj) || 'Objekt' : u.fence ? 'Zaun' : u.roof ? 'Dach' : u.m ? 'Leitung ' + (MED[u.m]?.n || u.m) : u.item2 || u.item ? 'Einrichtung' : u.room ? 'Raum' : u.deco ? 'Umgebung' : 'Haus';
+  const put = (src, mat, ud) => { const m = new THREE.Mesh(src.geometry, src.material); mat.decompose(m.position, m.quaternion, m.scale); m.updateMatrix(); m.name = name(src, ud); m.castShadow = src.castShadow; m.receiveShadow = src.receiveShadow; out.add(m); };
+  world.traverseVisible(o => {
+    let u = {}, p = o; while (p && p !== world) { u = { ...p.userData, ...u }; p = p.parent; }
+    if (u.umbau || u.secf || u.north || u.m) return; // Leitungen liegen im Boden und gehören nicht in die Ansicht
+    const mats = Array.isArray(o.material) ? o.material : [o.material]; if (mats.some(m => m && m.visible === false)) return;
+    if (o.isInstancedMesh) { for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m4); put(o, new THREE.Matrix4().multiplyMatrices(o.matrixWorld, m4), u); } }
+    else if (o.isMesh) put(o, o.matrixWorld, u);
+  });
+  if (keepMode !== ui.mode) { ui.mode = keepMode; build(); applyVis(); }
+  return out;
+}
+const b64Of = buf => { const u = new Uint8Array(buf); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+async function exportBin(name, buf, ext, mime) {
+  name = safeName(name);
+  if (NATIVE) { try { const p = await NATIVE.exportFile({ name, data: b64Of(buf), base64: true, ext }); if (p) toast('Exportiert: ' + p.split(/[\\/]/).pop()); } catch (e) { toast('Export fehlgeschlagen: ' + (e.message || e)); } }
+  else download(name, new Blob([buf], { type: mime }), mime);
+}
+
+async function buildGlb() {
+  const { GLTFExporter } = await import('three/addons/exporters/GLTFExporter.js');
+  return new GLTFExporter().parseAsync(exportGroup(), { binary: true, onlyVisible: true });
+}
+async function exportGlb() { toast('3D-Modell wird erstellt …'); await exportBin(`${S.name || 'Haus'} – 3D-Modell.glb`, await buildGlb(), 'glb', 'model/gltf-binary'); }
+
+// OBJ mit MTL: Farben je Material, ohne Bildtexturen (die bleiben im glTF erhalten)
+function buildObj() {
+  const g = exportGroup(), o = [`# ${S.name} – Hausplaner 3D ${APP_VERSION}`, `mtllib ${safeName(S.name || 'Haus')} – 3D-Modell.mtl`], mtl = [`# ${S.name} – Hausplaner 3D ${APP_VERSION}`], mats = new Map();
+  let vOff = 1, nOff = 1; const v = new THREE.Vector3(), nm3 = new THREE.Matrix3();
+  const matName = m => { if (!mats.has(m.uuid)) { const id = 'm' + mats.size, c = m.color || new THREE.Color('#cccccc'); mats.set(m.uuid, id); mtl.push(`newmtl ${id}`, `Kd ${c.r.toFixed(4)} ${c.g.toFixed(4)} ${c.b.toFixed(4)}`, `Ka 0 0 0`, `Ks 0.05 0.05 0.05`, `d ${(m.transparent ? m.opacity : 1).toFixed(3)}`, ''); } return mats.get(m.uuid); };
+  g.updateMatrixWorld(true);
+  for (const m of g.children) {
+    const geo = m.geometry, P = geo.attributes.position, N = geo.attributes.normal; if (!P) continue;
+    o.push(`o ${m.name.replace(/\s+/g, '_')}_${o.length}`); nm3.getNormalMatrix(m.matrixWorld); const flip = m.matrixWorld.determinant() < 0;
+    for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld); o.push(`v ${v.x.toFixed(4)} ${v.y.toFixed(4)} ${v.z.toFixed(4)}`); }
+    if (N) for (let i = 0; i < N.count; i++) { v.fromBufferAttribute(N, i).applyMatrix3(nm3).normalize(); o.push(`vn ${v.x.toFixed(4)} ${v.y.toFixed(4)} ${v.z.toFixed(4)}`); }
+    const idx = geo.index, cnt = idx ? idx.count : P.count, at = i => idx ? idx.getX(i) : i;
+    const groups = Array.isArray(m.material) ? (geo.groups.length ? geo.groups : [{ start: 0, count: cnt, materialIndex: 0 }]) : [{ start: 0, count: cnt, materialIndex: -1 }];
+    for (const gr of groups) {
+      const mat = gr.materialIndex < 0 ? m.material : m.material[gr.materialIndex]; if (!mat) continue; o.push(`usemtl ${matName(mat)}`);
+      for (let i = gr.start; i + 2 < Math.min(cnt, gr.start + gr.count) + 0; i += 3) { const f = flip ? [at(i), at(i + 2), at(i + 1)] : [at(i), at(i + 1), at(i + 2)]; o.push('f ' + f.map(k => N ? `${k + vOff}//${k + nOff}` : `${k + vOff}`).join(' ')); }
+    }
+    vOff += P.count; if (N) nOff += N.count;
+  }
+  return { obj: o.join('\n') + '\n', mtl: mtl.join('\n') + '\n' };
+}
+async function exportObj() { const r = buildObj(); await exportFile(`${S.name || 'Haus'} – 3D-Modell.obj`, r.obj, 'obj', 'text/plain'); await exportFile(`${S.name || 'Haus'} – 3D-Modell.mtl`, r.mtl, 'mtl', 'text/plain'); }
+
+// Eine einzelne HTML-Datei: öffnet in jedem aktuellen Browser, ohne Installation und ohne Internet
+async function buildViewer() {
+  const src = async p => (await fetch(new URL(p, import.meta.url))).text();
+  const [three, orbit] = await Promise.all([src('./vendor/three/three.module.js'), src('./vendor/three/OrbitControls.js')]);
+  const json = JSON.stringify(exportGroup().toJSON()).replace(/</g, '\\u003c');
+  const h = H(), c = [h.x + h.w / 2, fy(0) + 2, -(h.z + h.d / 2)], esc2 = s => esc(s || 'Haus');
+  const raw = s => s.replace(/<\/script/gi, '<\\/script');
+  return `<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc2(S.name)} – 3D-Ansicht</title>
+<!-- Erstellt mit Hausplaner 3D ${APP_VERSION} · Programm © Maximilian Baumbach, alle Rechte vorbehalten. Enthält three.js (siehe Lizenztext am Ende). -->
+<style>html,body{margin:0;height:100%;background:#cfdbe6;font:14px/1.4 system-ui,sans-serif;color:#13202c}canvas{display:block;width:100%;height:100%;touch-action:none}
+.bar{position:fixed;left:12px;top:12px;max-width:min(420px,calc(100% - 24px));background:rgba(255,255,255,.93);padding:10px 14px;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.15)}
+.bar b{font-size:17px}.bar small{color:#5a6774;display:block;margin-top:2px}.load{position:fixed;inset:0;display:grid;place-items:center;font-size:16px}
+.btns{position:fixed;right:12px;bottom:12px;display:flex;gap:6px}.btns button{font:inherit;border:0;border-radius:9px;padding:8px 12px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.15);cursor:pointer}</style></head>
+<body><div class="load" id="load">3D-Ansicht wird geladen …</div>
+<div class="bar"><b>${esc2(S.name)}</b><small>Ziehen: drehen · Rechte Maustaste oder zwei Finger: verschieben · Rad oder Spreizen: zoomen</small><small>Erstellt mit Hausplaner 3D ${APP_VERSION} am ${new Date().toLocaleDateString('de-DE')}</small></div>
+<div class="btns"><button id="bHome">Ansicht zurücksetzen</button><button id="bTop">Draufsicht</button></div>
+<script type="text/plain" id="three">${raw(three)}</script>
+<script type="text/plain" id="orbit">${raw(orbit)}</script>
+<script type="application/json" id="scene">${json}</script>
+<script type="module">
+const txt = id => document.getElementById(id).textContent.replace(/<\\\\\\/script/gi, '</' + 'script');
+const u1 = URL.createObjectURL(new Blob([txt('three')], { type: 'text/javascript' }));
+const u2 = URL.createObjectURL(new Blob([txt('orbit').replace(/from\\s*'three'/g, "from '" + u1 + "'")], { type: 'text/javascript' }));
+const THREE = await import(u1), { OrbitControls } = await import(u2);
+const r = new THREE.WebGLRenderer({ antialias: true }); r.setPixelRatio(Math.min(2, devicePixelRatio)); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.outputColorSpace = THREE.SRGBColorSpace;
+document.body.prepend(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color('#cfdbe6'); sc.fog = new THREE.Fog('#cfdbe6', 120, 260);
+sc.add(new THREE.HemisphereLight('#ffffff', '#7a8a6a', 1.1));
+const sun = new THREE.DirectionalLight('#fff6e8', 2.2); sun.position.set(${c[0] - 30}, 45, ${c[2] + 25}); sun.target.position.set(${c.join(', ')}); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 140 }); sc.add(sun, sun.target);
+const cam = new THREE.PerspectiveCamera(45, 1, .1, 600), ctl = new OrbitControls(cam, r.domElement); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * .495;
+const home = () => { cam.position.set(${c[0] + 18}, ${c[1] + 16}, ${c[2] + 26}); ctl.target.set(${c.join(', ')}); };
+const top = () => { cam.position.set(${c[0]}, ${c[1] + 48}, ${c[2] + .01}); ctl.target.set(${c.join(', ')}); };
+home(); document.getElementById('bHome').onclick = home; document.getElementById('bTop').onclick = top;
+new THREE.ObjectLoader().parse(JSON.parse(document.getElementById('scene').textContent), g => { sc.add(g); document.getElementById('load').remove(); });
+const size = () => { r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
+addEventListener('resize', size); size();
+r.setAnimationLoop(() => { ctl.update(); r.render(sc, cam); });
+</script>
+<!--
+three.js – ${THREE_MIT.replace(/--/g, '- -')}
+-->
+</body></html>`;
+}
+async function exportViewer() { toast('3D-Ansicht wird erstellt …'); await exportFile(`${S.name || 'Haus'} – 3D-Ansicht.html`, await buildViewer(), 'html', 'text/html'); toast('Die HTML-Datei kannst du per E-Mail oder Messenger teilen – sie öffnet in jedem Browser.'); }
+/* ---------- Leistungsverzeichnis je Gewerk ---------- */
+// Lose (Gewerke) mit Zuordnung der Kostenzeilen; Innenausbau und Fassade kommen aus Raumflächen und Fassadenmengen
+const LV_LOSE = [
+  ['erd', 'Erdarbeiten und Entwässerung', r => r.g === 'Erdarbeiten' || r.g === 'Entwässerung'],
+  ['roh', 'Rohbau, Maurer- und Abbrucharbeiten', r => (r.g === 'Gebäude' && r.k !== 'rolllaeden') || r.g === 'Umbau' || r.k === 'schornstein'],
+  ['fas', 'Fassade, Dach und Sonnenschutz', r => r.k === 'rolllaeden'],
+  ['hei', 'Heizung', r => (r.g === 'Heizung' && r.k !== 'schornstein') || ['l_heizung', 'l_gas'].includes(r.k)],
+  ['san', 'Sanitär', r => r.g === 'Sanitär' || ['l_wasser', 'l_warmwasser', 'l_abwasser', 'l_regen'].includes(r.k)],
+  ['ele', 'Elektro und Photovoltaik', r => r.g === 'Elektro' || r.g === 'Photovoltaik' || ['l_strom', 'l_telekom'].includes(r.k)],
+  ['inn', 'Innenausbau: Maler, Fliesen, Bodenbelag', () => false],
+  ['aus', 'Außenanlagen, Zäune, Nebengebäude', r => ['Außenanlagen', 'Zäune', 'Nebengebäude'].includes(r.g)],
+  ['ans', 'Hausanschlüsse (beim Versorger beauftragen)', r => r.g === 'Hausanschlüsse']
+];
+const LV_U = { 'm²': 'm2', 'm³': 'm3', m: 'm', Stk: 'St', 'Stück': 'St', kWp: 'kWp', '€': 'psch' };
+const LV_LT = {
+  aushub: 'Baugrube nach Plan ausheben, Boden seitlich lagern oder abfahren, Böschungen nach DIN 4124. Bodenklasse und Grundwasser nach Baugrundgutachten.',
+  graben: 'Leitungsgraben in frostfreier Tiefe herstellen, Leitungen in Sand einbetten, Warnband einlegen, lagenweise verfüllen und verdichten.',
+  gebaeude: 'Rohbau und Ausbau des Wohngebäudes je m² Wohnfläche als Richtwert für Generalunternehmer-Angebote. Ausführung nach Plänen, Baubeschreibung und GEG.',
+  keller: 'Kellergeschoss mit Bodenplatte, Außenwänden und Abdichtung nach DIN 18533, je m² Grundfläche.',
+  schornstein: 'Systemschornstein mit Formteilen, Reinigungsöffnung und Kopfabdeckung; Höhe über Dach nach Landesbauordnung und Feuerungsverordnung, Abnahme durch Schornsteinfeger.',
+  fbh: 'Fußbodenheizung im Nasssystem mit Trägerplatte, Randdämmstreifen, Heizrohr und Verteiler; Verlegeabstand nach Heizlastberechnung, hydraulischer Abgleich.',
+  hk: 'Heizkörper liefern und montieren, mit Thermostatventil und Anbindung an die Verteilung, hydraulischer Abgleich.',
+  bad: 'Bad komplett: Vorwandinstallation, WC, Waschtisch, Dusche oder Wanne mit Armaturen, Anschlüsse an Kalt-, Warm- und Abwasser.',
+  wc: 'Gäste-WC komplett: Vorwandinstallation, WC, Handwaschbecken mit Armatur.',
+  uv: 'Zählerschrank bzw. Unterverteilung nach TAB des Netzbetreibers mit Überspannungsschutz, Fehlerstrom-Schutzschaltern und Beschriftung.',
+  kreis: 'Stromkreis mit Leitungsschutzschalter nach DIN VDE 0100, Leitung NYM in Rohr oder unter Putz.',
+  sd: 'Steckdose bzw. Geräteanschluss unter Putz mit Leitung, Dose und Abdeckung.',
+  rwm: 'Rauchwarnmelder nach DIN 14676 in Schlafräumen, Kinderzimmern und Fluren.',
+  pv: 'Photovoltaikanlage je kWp: Module, Unterkonstruktion, Wechselrichter, Verkabelung, Anmeldung beim Netzbetreiber.',
+  abbruch_wand: 'Wände abbrechen, Bauschutt trennen, laden, abfahren und entsorgen inkl. Gebühren. Tragende Wände nur nach Statik mit Abfangung.',
+  durchbruch: 'Wanddurchbruch herstellen mit Sturz bzw. Abfangträger nach Statik, Laibungen beiputzen.',
+  zumauern: 'Vorhandene Öffnung schließen, Mauerwerk im Verband, beidseitig beiputzen, Fenster bzw. Tür ausbauen und entsorgen.'
+};
+const lvLong = r => LV_LT[r.k] || `${r.n}: liefern bzw. herstellen nach Plan, einschließlich aller Neben- und Befestigungsarbeiten, nach Herstellerangaben und den anerkannten Regeln der Technik.`;
+
+function lvData(lose) {
+  const cs = costs(S, costMeasuresU()), rows = cs.rows.filter(r => r.u !== '%' && r.g !== 'Einrichtung'), used = new Set(), out = [];
+  for (const [id, n, fit] of LV_LOSE) {
+    let its = rows.filter(r => !used.has(r) && fit(r)).map(r => { used.add(r); return { kt: r.n, lt: lvLong(r), q: r.u === '€' ? 1 : r.q, u: LV_U[r.u] || r.u, ep: r.u === '€' ? r.sum : r.p }; });
+    if (id === 'fas' && S.facade) its = facadeQty().rows.map(r => ({ kt: r.n, lt: `${r.n}: liefern und fachgerecht herstellen bzw. verlegen nach Herstellerangaben, einschließlich Anschlüssen, Ecken und Kanten.`, q: r.q, u: LV_U[r.u] || r.u, ep: r.p }));
+    if (id === 'inn') its = lvInnen();
+    its = its.filter(i => i.q > 0);
+    if (its.length && (!lose || lose === id)) out.push({ id, n, its });
+  }
+  out.forEach((L, i) => { L.oz = String(i + 1).padStart(2, '0'); L.its.forEach((it, j) => { it.oz = `${L.oz}.${String((j + 1) * 10).padStart(4, '0')}`; it.q = it.u === 'St' || it.u === 'psch' ? Math.ceil(it.q) : Math.round(it.q * 100) / 100; }); });
+  return out;
+}
+// Maler, Fliesen und Bodenbelag aus den Raumflächen
+function lvInnen() {
+  const floors = new Map(); let wand = 0, decke = 0, fliese = 0, sockel = 0, wandFl = 0;
+  for (const r of HR().filter(q => FL().includes(q.f))) {
+    const R = roomSurfaces(r), wm = WALLMAT[r.fin?.wall?.m], fm = FLOORMAT[r.fin?.floor?.m], wet = ['bad', 'wc', 'dusche'].includes(r.type);
+    if (wm?.pat === 'fliese') wandFl += R.wallNet; else wand += R.wallNet;
+    fliese += R.tile; decke += R.floor; sockel += Math.max(0, R.perim - R.doors);
+    const k = fm ? fm.n : wet ? 'Fliesen (Boden)' : 'Bodenbelag nach Wahl des Bauherrn'; floors.set(k, (floors.get(k) || 0) + R.floor);
+  }
+  const it = (kt, lt, q, u, ep) => ({ kt, lt, q, u, ep });
+  return [
+    it('Wandflächen spachteln und streichen', 'Untergrund prüfen, spachteln Q2, Grundierung, zwei Anstriche Dispersionsfarbe, Kanten und Anschlüsse.', wand, 'm2', 14),
+    it('Deckenflächen spachteln und streichen', 'Wie vor, jedoch Deckenflächen; Gerüst bzw. Arbeitsbühne einrechnen.', decke, 'm2', 15),
+    it('Wandfliesen verlegen', 'Wandfliesen im Dünnbett verlegen, Abdichtung in Nassbereichen nach DIN 18534, verfugen, Silikonfugen.', wandFl + fliese, 'm2', 75),
+    ...[...floors].map(([n, a]) => it(`${n} verlegen`, `${n}: Untergrund vorbereiten, liefern und verlegen, Übergänge und Abschlussprofile; Materialpreis nach Bemusterung.`, a, 'm2', /Fliesen/.test(n) ? 75 : 40)),
+    it('Sockelleisten', 'Sockelleisten passend zum Bodenbelag liefern und montieren, Ecken auf Gehrung.', sockel, 'm', 12)
+  ];
+}
+
+/* --- Ausgabe --- */
+const lvHead = () => { const P = S.pk || {}; return [['Bauvorhaben', S.name], ['Bauherr', P.bauherr], ['Baustelle', P.ort], ['Flurstück', [P.gemarkung && 'Gemarkung ' + P.gemarkung, P.flur && 'Flur ' + P.flur, P.flst && 'Flurstück ' + P.flst].filter(Boolean).join(', ')], ['Aufgestellt', new Date().toLocaleDateString('de-DE')]].filter(r => r[1]); };
+function lvHtml(L, prices) {
+  const e2 = v => prices ? v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '';
+  const sum = c => c.its.reduce((a, i) => a + i.q * i.ep, 0);
+  const css = `@page{size:A4;margin:16mm 14mm 18mm}body{font:9.5pt/1.4 Archivo,Arial,sans-serif;color:#13202c;margin:0}h1{font-size:18pt;margin:0 0 2mm}h2{font-size:12pt;margin:7mm 0 2mm;page-break-after:avoid}
+@font-face{font-family:Archivo;font-weight:400;src:url(vendor/fonts/archivo-400.woff2)}@font-face{font-family:Archivo;font-weight:600 700;src:url(vendor/fonts/archivo-700.woff2)}
+table{border-collapse:collapse;width:100%}table.kv{width:auto}th,td{border-bottom:.2mm solid #cfd6dd;padding:1.5mm 1.5mm;text-align:left;vertical-align:top}th{font-size:8pt;color:#5a6774}td.n{text-align:right;white-space:nowrap}
+.lt{color:#5a6774;font-size:8.5pt;margin-top:.8mm}.blank{border-bottom:.3mm solid #13202c;display:inline-block;min-width:18mm;height:4mm}tr{page-break-inside:avoid}.s td{font-weight:700;border-top:.4mm solid #13202c}
+.kv td{border:0;padding:.6mm 3mm .6mm 0}.note{font-size:8.5pt;color:#5a6774}`;
+  const head = lvHead().map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join('');
+  return `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><title>${esc(S.name)} – Leistungsverzeichnis</title><style>${css}</style></head><body>
+<h1>Leistungsverzeichnis${L.length === 1 ? ' – ' + esc(L[0].n) : ''}</h1><table class="kv">${head}</table>
+<p class="note">Mengen aus der Planung mit Hausplaner 3D ${APP_VERSION}, vor Angebotsabgabe am Bau prüfen. ${prices ? 'Eingetragene Preise sind Richtwerte zur Orientierung.' : 'Bitte Einheitspreise (EP) netto eintragen; Gesamtpreis (GP) = Menge × EP.'}</p>
+${L.map(c => `<h2>${c.oz} ${esc(c.n)}</h2><table><tr><th style="width:17mm">OZ</th><th>Leistung</th><th style="width:16mm;text-align:right">Menge</th><th style="width:11mm">Einh.</th><th style="width:20mm;text-align:right">EP €</th><th style="width:24mm;text-align:right">GP €</th></tr>
+${c.its.map(i => `<tr><td>${i.oz}</td><td><b>${esc(i.kt)}</b><div class="lt">${esc(i.lt)}</div></td><td class="n">${fmt(i.q, i.u === 'St' || i.u === 'psch' ? 0 : 2)}</td><td>${esc(i.u)}</td><td class="n">${prices ? e2(i.ep) : '<span class="blank"></span>'}</td><td class="n">${prices ? e2(i.q * i.ep) : '<span class="blank"></span>'}</td></tr>`).join('')}
+<tr class="s"><td></td><td>Summe ${c.oz} ${esc(c.n)}</td><td></td><td></td><td></td><td class="n">${prices ? e2(sum(c)) : '<span class="blank"></span>'}</td></tr></table>`).join('')}
+${L.length > 1 ? `<h2>Zusammenstellung</h2><table>${L.map(c => `<tr><td style="width:17mm">${c.oz}</td><td>${esc(c.n)}</td><td class="n">${prices ? e2(sum(c)) : '<span class="blank"></span>'}</td></tr>`).join('')}<tr class="s"><td></td><td>Summe netto</td><td class="n">${prices ? e2(L.reduce((a, c) => a + sum(c), 0)) : '<span class="blank"></span>'}</td></tr></table>` : ''}
+<p class="note" style="margin-top:8mm">Ort, Datum, Unterschrift und Firmenstempel des Bieters: ______________________________________________</p></body></html>`;
+}
+
+// kleines ZIP ohne Kompression, reicht für .xlsx
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const crc32 = u => { let c = 0xffffffff; for (let i = 0; i < u.length; i++) c = CRC_T[(c ^ u[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+function zipStore(files) {
+  const enc = new TextEncoder(), parts = [], cd = []; let off = 0;
+  for (const [name, text] of files) {
+    const nb = enc.encode(name), d = typeof text === 'string' ? enc.encode(text) : text, c = crc32(d), h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint32(14, c, true); h.setUint32(18, d.length, true); h.setUint32(22, d.length, true); h.setUint16(26, nb.length, true);
+    parts.push(new Uint8Array(h.buffer), nb, d);
+    const e = new DataView(new ArrayBuffer(46)); e.setUint32(0, 0x02014b50, true); e.setUint16(4, 20, true); e.setUint16(6, 20, true); e.setUint16(8, 0x0800, true); e.setUint32(16, c, true); e.setUint32(20, d.length, true); e.setUint32(24, d.length, true); e.setUint16(28, nb.length, true); e.setUint32(42, off, true);
+    cd.push(new Uint8Array(e.buffer), nb); off += 30 + nb.length + d.length;
+  }
+  const cdLen = cd.reduce((a, p) => a + p.length, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true); end.setUint32(12, cdLen, true); end.setUint32(16, off, true);
+  const all = [...parts, ...cd, new Uint8Array(end.buffer)], out = new Uint8Array(all.reduce((a, p) => a + p.length, 0)); let o = 0; for (const p of all) { out.set(p, o); o += p.length; } return out;
+}
+const xe = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+function lvXlsx(L, prices) {
+  const rows = [], C = (r, c) => String.fromCharCode(65 + c) + r;
+  const cell = (r, c, v, st = 0) => v === null || v === undefined || v === '' ? '' : typeof v === 'number' ? `<c r="${C(r, c)}" s="${st}"><v>${v}</v></c>` : typeof v === 'object' ? `<c r="${C(r, c)}" s="${st}"><f>${xe(v.f)}</f></c>` : `<c r="${C(r, c)}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${xe(v)}</t></is></c>`;
+  const row = (cells) => { const r = rows.length + 1; rows.push(`<row r="${r}">${cells.map((v, c) => Array.isArray(v) ? cell(r, c, v[0], v[1]) : cell(r, c, v)).join('')}</row>`); return r; };
+  row([[`Leistungsverzeichnis – ${S.name}`, 1]]); for (const [a, b] of lvHead()) row([[a, 1], b]); row([]);
+  row(['OZ', 'Kurztext', 'Langtext', 'Menge', 'Einheit', 'EP €', 'GP €'].map(v => [v, 1]));
+  const sums = [];
+  for (const c of L) {
+    row([[c.oz, 1], [c.n, 1]]); const r0 = rows.length + 1;
+    for (const i of c.its) { const r = rows.length + 1; row([i.oz, i.kt, i.lt, [i.q, 2], i.u, prices ? [Math.round(i.ep * 100) / 100, 2] : '', [{ f: `D${r}*F${r}` }, 2]]); }
+    const r1 = rows.length; sums.push(row(['', [`Summe ${c.oz} ${c.n}`, 1], '', '', '', '', [{ f: `SUM(G${r0}:G${r1})` }, 3]]));
+  }
+  row([]); row(['', ['Summe netto', 1], '', '', '', '', [{ f: sums.map(r => 'G' + r).join('+') || '0' }, 3]]);
+  const r9 = rows.length; row(['', 'Umsatzsteuer 19 %', '', '', '', '', [{ f: `G${r9}*0.19` }, 2]]); row(['', ['Summe brutto', 1], '', '', '', '', [{ f: `G${r9}*1.19` }, 3]]);
+  const sheet = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><cols><col min="1" max="1" width="11" customWidth="1"/><col min="2" max="2" width="42" customWidth="1"/><col min="3" max="3" width="70" customWidth="1"/><col min="4" max="5" width="9" customWidth="1"/><col min="6" max="7" width="13" customWidth="1"/></cols><sheetData>${rows.join('')}</sheetData><pageSetup orientation="landscape"/></worksheet>`;
+  const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00"/></numFmts><fonts count="2"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf xfId="0"/><xf fontId="1" xfId="0" applyFont="1"/><xf numFmtId="164" xfId="0" applyNumberFormat="1"/><xf numFmtId="164" fontId="1" xfId="0" applyNumberFormat="1" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+  return zipStore([
+    ['[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>'],
+    ['_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+    ['xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Leistungsverzeichnis" sheetId="1" r:id="rId1"/></sheets><calcPr fullCalcOnLoad="1"/></workbook>'],
+    ['xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+    ['xl/worksheets/sheet1.xml', sheet], ['xl/styles.xml', styles]
+  ]);
+}
+// GAEB DA XML 3.3, Datenart 83 (Angebotsaufforderung)
+function lvGaeb(L) {
+  const P = (t) => `<p><span>${xe(t)}</span></p>`, d = new Date().toISOString().slice(0, 10);
+  const item = i => `<Item RNoPart="${i.oz.split('.')[1]}"><Qty>${i.q.toFixed(3)}</Qty><QU>${xe(i.u)}</QU><Description><CompleteText><DetailTxt><Text>${P(i.lt)}</Text></DetailTxt><OutlineText><OutlTxt><TextOutlTxt>${P(i.kt.slice(0, 70))}</TextOutlTxt></OutlTxt></OutlineText></CompleteText></Description></Item>`;
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<GAEB xmlns="http://www.gaeb.de/GAEB_DA_XML/DA83/3.3">
+<GAEBInfo><Version>3.3</Version><VersDate>2021-05</VersDate><Date>${d}</Date><ProgSystem>Hausplaner 3D</ProgSystem><ProgName>Hausplaner 3D ${APP_VERSION}</ProgName></GAEBInfo>
+<PrjInfo><NamePrj>${xe(S.name)}</NamePrj><LblPrj>${xe(S.name)}${S.pk?.ort ? ', ' + xe(S.pk.ort) : ''}</LblPrj><Cur>EUR</Cur><CurLbl>Euro</CurLbl></PrjInfo>
+<Award><DP>83</DP><Cur>EUR</Cur><CurLbl>Euro</CurLbl><BoQ ID="LV1"><BoQInfo><Name>LV</Name><LblTx>${P('Leistungsverzeichnis ' + S.name)}</LblTx><Date>${d}</Date>
+<BoQBkdn><Type>BoQLevel</Type><LblTx>${P('Los')}</LblTx><Length>2</Length><Num>Yes</Num><Alignment>right</Alignment></BoQBkdn><BoQBkdn><Type>Item</Type><LblTx>${P('Position')}</LblTx><Length>4</Length><Num>Yes</Num><Alignment>right</Alignment></BoQBkdn></BoQInfo>
+<BoQBody>${L.map(c => `<BoQCtgy RNoPart="${c.oz}"><LblTx>${P(c.n)}</LblTx><BoQBody><Itemlist>${c.its.map(item).join('')}</Itemlist></BoQBody></BoQCtgy>`).join('\n')}</BoQBody></BoQ></Award>
+</GAEB>`;
+}
+
+async function lvDialog() {
+  const all = lvData();
+  if (!all.length) return toast('Noch keine Mengen für ein Leistungsverzeichnis.');
+  const r = await ask('Leistungsverzeichnis', `<label class="f">Gewerk<select name="lo"><option value="">Alle Gewerke (${all.length})</option>${all.map(c => `<option value="${c.id}">${c.oz} ${esc(c.n)} (${c.its.length} Pos.)</option>`).join('')}</select></label>
+    <label class="opt"><input type="radio" name="fm" value="pdf" checked><span><b>PDF</b> – zum Ausdrucken oder Verschicken, mit leeren Preisspalten für den Betrieb</span></label>
+    <label class="opt"><input type="radio" name="fm" value="xlsx"><span><b>Excel (.xlsx)</b> – Preise eintragen, Summen rechnen sich selbst</span></label>
+    <label class="opt"><input type="radio" name="fm" value="x83"><span><b>GAEB DA XML 3.3 (.x83)</b> – Angebotsaufforderung für die Kalkulationssoftware von Handwerksbetrieben</span></label>
+    <label class="ck"><input type="checkbox" name="pr"> Richtpreise eintragen (nur zur eigenen Orientierung, nicht an Bieter geben)</label>
+    <p class="note">Mengen stammen aus der Planung und sind vor Angebotsabgabe am Bau zu prüfen. Bauherr und Baustelle kommen aus dem Plankopf (Projekt und Export).</p>`, [['Abbrechen', ''], ['Erstellen', 'ok', 1]]);
+  if (!r) return;
+  const L = lvData(r.lo || ''), pr = !!r.pr, base = `${S.name || 'Haus'} – Leistungsverzeichnis${L.length === 1 ? ' ' + L[0].n.split(/[,:(]/)[0].trim() : ''}`;
+  if (r.fm === 'xlsx') return exportBin(base + '.xlsx', lvXlsx(L, pr).buffer, 'xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  if (r.fm === 'x83') return exportFile(base + '.x83', lvGaeb(L), 'x83', 'application/xml');
+  const html = lvHtml(L, pr), name = safeName(base + '.pdf');
+  if (NATIVE?.exportPdf) { try { const p = await NATIVE.exportPdf({ html, name, a4: true }); if (p) toast('Exportiert: ' + p.split(/[\\/]/).pop()); } catch (e) { toast('PDF fehlgeschlagen: ' + (e.message || e)); } return; }
+  const fr = document.createElement('iframe'); fr.style.cssText = 'position:fixed;width:0;height:0;border:0;left:-10px'; document.body.appendChild(fr);
+  fr.srcdoc = html; fr.onload = () => { try { fr.contentWindow.print(); } catch (e) { toast('Drucken nicht möglich.'); } setTimeout(() => fr.remove(), 60000); };
+  toast('Im Druckdialog „Als PDF speichern“ wählen.');
+}
 /* ---------- Schnitt (SVG) ---------- */
 function secRange() { const P = S.plot; return ui.axis === 'x' ? [-2, P.w + 2] : [STREET0, P.d + 2]; }
 function syncSecCtl() { const [a, b] = secRange(), s = secS(), r = $('#secS'); r.min = a; r.max = b; r.value = s; $('#secVal').textContent = (ui.axis === 'x' ? 'x = ' : 'z = ') + fmt(s) + ' m'; $('#axis').value = ui.axis; $('#secDetail').checked = ui.detail; }
@@ -4612,7 +5035,7 @@ async function checkUpdate(manual) {
 // Beispielhaus mit Elektro-Vorschlag in allen Räumen
 function sampleFull() { S = sample(); suggestElec(allSpaces()); return S; }
 // Testzugang für automatische Prüfungen (nur mit ?selftest in der Adresse)
-if (new URLSearchParams(location.search).has('selftest')) window.__hp = { world, get ui() { return ui; }, get draft() { return draft; }, buildReport, sitePrims, floorPrims, allSheets, toDxf, buildIfc, costs: () => costs(S, costMeasures()), costsU: () => costs(S, costMeasuresU()), setPhase, umbauMeasures, umbauPrims, migrate, pack: () => JSON.parse(JSON.stringify(S)), set S(v) { S = v; }, get S() { return S; }, scr(x, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, fy(ui.f), z).applyMatrix4(world.matrixWorld).project(ocam); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, wallFaces, footprint, houseRoof, plotCheck, wallPath, LIB, finishTable, roomSurfaces, KINDS, PLANTS, importDxf, importIfc, ifcModel, parseDxf, floorPrimsF: f => floorPrims(f), din277, abstandsflaechen, barrierefrei, facadeQty, TEMPLATES };
+if (new URLSearchParams(location.search).has('selftest')) window.__hp = { world, get ui() { return ui; }, get draft() { return draft; }, buildReport, sitePrims, floorPrims, allSheets, toDxf, buildIfc, costs: () => costs(S, costMeasures()), costsU: () => costs(S, costMeasuresU()), setPhase, umbauMeasures, umbauPrims, migrate, importModel, fitAdj, itemPrice, pvNow, pack: () => JSON.parse(JSON.stringify(S)), buildGlb, buildObj, buildViewer, lvData, lvXlsx, lvGaeb, lvHtml, exportGroup, set S(v) { S = v; }, get S() { return S; }, scr(x, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, fy(ui.f), z).applyMatrix4(world.matrixWorld).project(ocam); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, wallFaces, footprint, houseRoof, plotCheck, wallPath, LIB, finishTable, roomSurfaces, KINDS, PLANTS, importDxf, importIfc, ifcModel, parseDxf, floorPrimsF: f => floorPrims(f), din277, abstandsflaechen, barrierefrei, facadeQty, TEMPLATES };
 
 /* ---------- Start ---------- */
 async function boot() {

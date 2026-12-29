@@ -89,3 +89,40 @@ function buildFieldRoof() {
   }
   grp.position.set(h.x, 0, h.z); add(grp, { roof: 1 });
 }
+// PV auf Walm- und Zeltdächern (auch bei freiem Grundriss): Reihen parallel zur Traufe, nur ganz innerhalb einer Dachfläche
+function pvField() {
+  const h = H(); if (!['walm', 'zelt'].includes(h.roof)) return [];
+  const p = houseRoof(); if (!p.field || !p.fp) return [];
+  const P = polyArea(p.fp) < 0 ? [...p.fp].reverse() : p.fp, n = P.length, cp = Math.cos(p.pitch * RAD), m = .4, step = .05;
+  const yb = 1080 - (S.loc.lat - 48) * 25, c = polyCentroid(P), ev = p.eaves;
+  const inEaves = (x, z) => { let k = false; for (let i = 0, j = ev.length - 1; i < ev.length; j = i++) if ((ev[i][1] > z) !== (ev[j][1] > z) && x < (ev[j][0] - ev[i][0]) * (z - ev[i][1]) / (ev[j][1] - ev[i][1]) + ev[i][0]) k = !k; return k; };
+  const faces = [];
+  for (let k = 0; k < n; k++) {
+    const a = P[k], b = P[(k + 1) % n], L = V2.dist(a, b); if (L < 1.5) continue;
+    const d = V2.mul(V2.sub(b, a), 1 / L); let nn = [-d[1], d[0]]; if ((c[0] - a[0]) * nn[0] + (c[1] - a[1]) * nn[1] < 0) nn = [-nn[0], -nn[1]];
+    const at = (u, v) => [a[0] + d[0] * u + nn[0] * v, a[1] + d[1] * u + nn[1] * v], own = (u, v) => { const q = at(u, v); return inEaves(...q) && p.field.lab(...q) === k; };
+    const mods = [], ov = p.ov ?? OV;
+    for (let j = 0; ; j++) {
+      const v0 = -ov + (m + j * MODULE.h) * cp, v1 = v0 + MODULE.h * cp; if (j > 40) break;
+      if (!own(L / 2, v1 + .3 * cp)) { if (![...Array(21)].some((_, i) => own(-ov + (L + 2 * ov) * i / 20, v1 + .3 * cp))) break; }
+      let seg = null; const segs = [];
+      for (let u = -ov; u <= L + ov + 1e-6; u += step) { const ok = own(u, v0 + .02) && own(u, v1 + .3 * cp); if (ok) { if (!seg) seg = [u, u]; seg[1] = u; } else if (seg) { segs.push(seg); seg = null; } }
+      if (seg) segs.push(seg);
+      for (const [s0, s1] of segs) { const cnt = Math.floor((s1 - s0 - 2 * m) / MODULE.w); if (cnt < 1) continue; const u0 = (s0 + s1) / 2 - cnt * MODULE.w / 2;
+        for (let i = 0; i < cnt; i++) { const [x, z] = at(u0 + (i + .5) * MODULE.w, (v0 + v1) / 2); mods.push({ x, z, y: p.base + p.field(x, z) }); } }
+    }
+    if (!mods.length) continue;
+    const dir = (Math.atan2(-nn[0], -nn[1]) / RAD + 360) % 360, az = (S.loc.north + dir + 360) % 360, f = pvFactor(az, p.pitch), kwp = mods.length * MODULE.kwp;
+    faces.push({ side: k, az, tilt: p.pitch, n: mods.length, kwp, f, kwh: kwp * yb * f, mods, d, nn });
+  }
+  return faces.slice(0, 8);
+}
+function buildPvField() {
+  const faces = pvField(), h = H(), pm = mat('#1d2a44', { roughness: .3, metalness: .2 }), cp = Math.cos(H().pitch * RAD), sp = Math.sin(H().pitch * RAD);
+  faces.forEach((F, fi) => {
+    if (!S.pv.faces[fi]) return;
+    const X = new THREE.Vector3(F.d[0], 0, F.d[1]), Z = new THREE.Vector3(F.nn[0] * cp, sp, F.nn[1] * cp), Y = new THREE.Vector3().crossVectors(Z, X); if (Y.y < 0) { X.negate(); Y.negate(); }
+    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z));
+    for (const md of F.mods) { const m = new THREE.Mesh(boxG, pm); m.scale.set(MODULE.w * .97, .04, MODULE.h * .97); m.quaternion.copy(q); m.position.set(h.x + md.x, md.y + .12 + .13 / cp, h.z + md.z); m.castShadow = true; add(m, { roof: 1 }); }
+  });
+}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-wHD/toWIGf7jGkWvSSYwCbBccPjkV2pQQsXlFrNzx70=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-5i8WrkFG375jdhKULp9AqP9zdsKwFXcLLUZ5JlO6NEE=' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; worker-src 'self' blob:; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>Hausplaner 3D</title>
 <link rel="icon" href="icon.png">
 <style>
@@ -157,6 +157,7 @@ dialog .lb{width:100%;max-height:60vh;object-fit:contain;background:#000;border-
 .phrow{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:6px 0}.phrow span{font-size:12px;color:var(--mute);margin-right:4px}.phrow .ph.on{background:var(--phc);border-color:var(--phc);color:#fff}
 .umleg{display:flex;gap:14px;font-size:12.5px;margin:2px 0 8px}.umleg span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:-2px}
 .seg{display:flex;gap:4px;flex-wrap:wrap}.seg .on{background:var(--acc,#2a8fc1);color:#fff;border-color:transparent}.umab{display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 0}
+details.sub{margin:6px 0 8px}details.sub>summary{cursor:pointer;font-weight:600;font-size:13px;margin-bottom:6px}
 </style>
 </head>
 <body>
@@ -242,13 +243,13 @@ dialog .lb{width:100%;max-height:60vh;object-fit:contain;background:#000;border-
 </aside>
 </div>
 
-<input type="file" id="fileIn" multiple hidden accept=".pdf,image/*,.csv,.txt,.json,.hausplan,.dxf,.ifc">
+<input type="file" id="fileIn" multiple hidden accept=".pdf,image/*,.csv,.txt,.json,.hausplan,.dxf,.ifc,.glb,.gltf,.obj">
 <input type="file" id="projIn" hidden accept=".hausplan,.json">
 <div id="drop">Loslassen zum Importieren<span>Pläne (PDF, Bild) · Fotos · Raumliste (CSV) · Projekt (.hausplan)</span></div>
 <dialog id="dlg"></dialog>
 <div id="toast" role="status"></div>
 
-<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/controls/OrbitControls.js":"./vendor/three/OrbitControls.js","three/addons/renderers/CSS2DRenderer.js":"./vendor/three/CSS2DRenderer.js"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three/three.module.js","three/addons/controls/OrbitControls.js":"./vendor/three/OrbitControls.js","three/addons/renderers/CSS2DRenderer.js":"./vendor/three/CSS2DRenderer.js","three/addons/":"./vendor/three/"}}</script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

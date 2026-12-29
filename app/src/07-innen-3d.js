@@ -91,7 +91,7 @@ function doorCuts(f, b, hor, line, a, c2) {
 function splitSeg(a, c2, cuts) { const out = []; let x = a; for (const [p, q] of cuts) { if (p > x) out.push([x, Math.min(p, c2), 0]); out.push([Math.max(p, a), Math.min(q, c2), 1]); x = Math.max(x, q); } if (x < c2) out.push([x, c2, 0]); return out; }
 // Photovoltaik auf dem Hausdach
 function buildPv() {
-  if (!S.pv.on || !simpleRoof()) return; const h = H(), p = houseRoof(), faces = pvRoof(p, S.loc.north, S.loc.lat), pm = mat('#1d2a44', { roughness: .3, metalness: .2 });
+  if (!S.pv.on) return; if (!simpleRoof()) return buildPvField(); const h = H(), p = houseRoof(), faces = pvRoof(p, S.loc.north, S.loc.lat), pm = mat('#1d2a44', { roughness: .3, metalness: .2 });
   const t = Math.tan(p.pitch * RAD), cp = Math.cos(p.pitch * RAD), ov = p.roof === 'flach' ? 0 : p.ov, Sp = p.ridge === 'x' ? h.d : h.w, Lr = (p.ridge === 'x' ? h.w : h.d) + 2 * ov;
   faces.forEach((F, fi) => {
     if (F.flat || !S.pv.faces[fi]) { if (!F.flat) return; }

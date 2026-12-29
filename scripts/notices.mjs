@@ -13,7 +13,7 @@ const firstLicenseFile = n => readdirSync(join(nm, n)).find(f => /^(licen[cs]e|c
 // Was wirklich im Paket landet: Electron (Laufzeit) und die nach app/vendor kopierten Dateien
 const parts = [
   { pkg: 'electron', what: 'Laufzeitumgebung (enthält Chromium und Node.js, deren Lizenzen in LICENSES.chromium.html neben dem Programm liegen)', files: [firstLicenseFile('electron')] },
-  { pkg: 'three', what: '3D-Darstellung (three.module.js, OrbitControls, CSS2DRenderer)', files: [firstLicenseFile('three')] },
+  { pkg: 'three', what: '3D-Darstellung, glTF-Export und -Import, OBJ-Import (three.module.js, OrbitControls, CSS2DRenderer, GLTFExporter, GLTFLoader, OBJLoader)', files: [firstLicenseFile('three')] },
   { pkg: 'pdfjs-dist', what: 'PDF-Pläne lesen (pdf.js mit Worker)', files: [firstLicenseFile('pdfjs-dist')] },
   { pkg: 'pdfjs-dist', sub: 'pdf.js – JBIG2-Decoder (WebAssembly)', what: 'Bilddecoder für gescannte PDF-Pläne', files: ['wasm/LICENSE_PDFJS_JBIG2', 'wasm/LICENSE_JBIG2'] },
   { pkg: 'pdfjs-dist', sub: 'pdf.js – OpenJPEG-Decoder (WebAssembly)', what: 'JPEG-2000-Bilder in PDF-Plänen', files: ['wasm/LICENSE_PDFJS_OPENJPEG', 'wasm/LICENSE_OPENJPEG'] },

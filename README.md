@@ -2,7 +2,7 @@
 
 Hausplaner 3D ist ein Programm für Linux und Windows, mit dem du Haus, Grundstück, Räume, Einrichtung und Garten in 3D planst. Schnitte zeigen dabei alle Hausanschlüsse und Leitungen: Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser und Heizung.
 
-**Produktseite:** https://pr3mutos88.github.io/hausplaner/ · aktuelle Version **2.3.0**
+**Produktseite:** https://pr3mutos88.github.io/hausplaner/ · aktuelle Version **2.4.0**
 
 ![Hausplaner 3D – Haus mit Garage, Teich und Zaun auf dem Grundstück](docs/bilder/hero.webp)
 
@@ -66,6 +66,12 @@ Projekte, die du nicht ausdrücklich speicherst, sichert die App automatisch in 
 - **Bedienen**: im Lageplan ziehen, an den Ecken in der Größe ändern, mit R drehen, mit Entf löschen
 - **Anschlüsse**: Nebengebäude an Strom (mit Wallbox in der Garage), Wasser, Telekom und Abwasser anschließen. Die Leitungen laufen im Graben ums Haus, das Gefälle zum Revisionsschacht wird geprüft.
 - **Prüfung und Mengen**: Grenzbebauung, Abstände, Überschneidungen; überbaute und versiegelte Fläche mit Grundflächenzahl
+
+### Neu in 2.4
+
+- **Teilen und Weitergeben**: 3D-Ansicht als einzelne HTML-Datei für den Browser, 3D-Export als glTF und OBJ.
+- **Leistungsverzeichnis** je Gewerk als PDF, Excel oder GAEB DA XML (X83); **Plankopf** mit Bauherr, Flurstück und Entwurfsverfasser.
+- **PV auf Walm- und Zeltdach**, **Einbauschränke nach Maß** (auch unter der Dachschräge) und **eigene 3D-Möbel** (glTF, OBJ).
 
 ### Neu in 2.3
 

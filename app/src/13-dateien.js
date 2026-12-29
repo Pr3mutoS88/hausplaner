@@ -98,15 +98,16 @@ const isImg = f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|avi
 const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 const isCsv = f => /\.(csv|txt|tsv)$/i.test(f.name) || f.type === 'text/csv';
 const isProj = f => /\.(hausplan|json)$/i.test(f.name);
-const isCad = f => /\.(dxf|ifc)$/i.test(f.name);
+const isCad = f => /\.(dxf|ifc)$/i.test(f.name), isModel = f => /\.(glb|gltf|obj)$/i.test(f.name);
 
 async function handleFiles(files) {
   files = [...files]; if (!files.length) return;
   const proj = files.find(isProj); if (proj) return openProjectText(await proj.text(), null, proj.name);
   for (const f of files.filter(isCsv)) await importCsv(await f.text(), f.name);
+  for (const f of files.filter(isModel)) await importModel(f);
   for (const f of files.filter(isCad)) { const t = await f.text(); if (/\.ifc$/i.test(f.name)) await importIfc(t, f.name); else await importDxf(t, f.name); }
   const media = files.filter(f => isImg(f) || isPdf(f));
-  const other = files.filter(f => !isImg(f) && !isPdf(f) && !isCsv(f) && !isProj(f) && !isCad(f));
+  const other = files.filter(f => !isImg(f) && !isPdf(f) && !isCsv(f) && !isProj(f) && !isCad(f) && !isModel(f));
   if (other.length) toast(`Nicht unterstützt: ${other.map(f => f.name).join(', ')}`);
   if (!media.length) return;
   const anyPdf = media.some(isPdf);
@@ -286,7 +287,9 @@ async function showLicenses() {
   ask('Hinweise zu Bausteinen Dritter', `<p style="margin:0">Hausplaner 3D ${APP_VERSION} · © 2026 Maximilian Baumbach · Alle Rechte vorbehalten. Für die folgenden Bausteine Dritter gelten deren eigene Lizenzen:</p><pre style="white-space:pre-wrap;font-size:12px;background:var(--panel);padding:10px;border-radius:6px;max-height:55vh;overflow:auto">${esc(t)}</pre>`, [['Schließen', 'ok', 1]], true);
 }
 function renderData() {
+  const PK = S.pk || {}, pki = (k, l, ph = '') => `<label class="f">${l}<input type="text" data-pk="${k}" value="${esc(PK[k] || '')}" placeholder="${ph}"></label>`;
   $('#pData').innerHTML = `<label class="f">Projektname<input type="text" id="pnIn" value="${esc(S.name)}"></label>
+  <details class="sub"><summary>Plankopf für Pläne und Leistungsverzeichnis</summary><div class="g2">${pki('bauherr', 'Bauherr')}${pki('ort', 'Baustelle (Adresse)')}${pki('gemarkung', 'Gemarkung')}${pki('flur', 'Flur')}${pki('flst', 'Flurstück')}${pki('stand', 'Planstand', 'z. B. Entwurf, Index A')}</div>${pki('verfasser', 'Entwurfsverfasser (Name, Kammer-Nr.)', 'für Bauantrag nach Landesbauordnung')}<p class="note" style="margin:0">Erscheint im Schriftfeld jeder Planseite und im Kopf des Leistungsverzeichnisses.</p></details>
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="dNew">Neu…</button><button class="btn" id="dOpen">Öffnen…</button><button class="btn pri" id="dSave">Speichern</button><button class="btn" id="dSaveAs">Speichern unter…</button></div>
   <div class="h3">Exportieren</div>
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn pri" id="ePdf">Planmappe (PDF)</button><button class="btn pri" id="eDxf">Zeichnung (DXF für CAD)</button></div>
@@ -296,6 +299,7 @@ function renderData() {
   <button class="btn" id="dLic">Lizenzen Dritter</button>
   <p class="note" style="margin:0">${NATIVE ? 'Änderungen werden laufend automatisch gesichert und beim nächsten Start wiederhergestellt.' : 'Im Browser wird automatisch lokal gesichert; zum Weitergeben „Speichern“ nutzen.'} Bilder sind in der .hausplan-Datei enthalten.</p>`;
   $('#pnIn').onchange = e => { S.name = e.target.value.trim() || 'Unbenannt'; save(); };
+  $('#pData').querySelectorAll('[data-pk]').forEach(i => i.onchange = () => { push(); S.pk ||= {}; const v = i.value.trim().slice(0, 120); if (v) S.pk[i.dataset.pk] = v; else delete S.pk[i.dataset.pk]; save(); });
   $('#dNew').onclick = newProject; $('#dOpen').onclick = openProject; $('#dSave').onclick = () => saveProject(false); $('#dSaveAs').onclick = () => saveProject(true);
   $('#dLic').onclick = showLicenses;
   $('#eSvg').onclick = exportSvg; $('#ePdf').onclick = exportPdf; $('#eDxf').onclick = exportDxf; $('#eSite').onclick = exportSite; $('#ePng').onclick = exportPng; $('#eLines').onclick = exportLines; $('#eRooms').onclick = exportRooms;

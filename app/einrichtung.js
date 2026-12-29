@@ -119,6 +119,10 @@ export const FURN = {
   schrank_gross: M('Kleiderschrank 3 m', 'Schlafen', 3.0, .62, 2.3, '#e6e1d8', 'schrank', 1500, { front: .9 }),
   schiebetuerschrank: M('Schwebetürenschrank', 'Schlafen', 2.5, .65, 2.2, '#cbd0cc', 'schrank', 1200, { front: .5 }),
   begehbar: M('Ankleide-Regalsystem', 'Schlafen', 2.0, .5, 2.2, '#efebdf', 'regal', 900, { front: .9 }),
+  einbauschrank: M('Einbauschrank nach Maß', 'Schlafen', 2.4, .62, 2.4, '#efebdf', 'einbau', 0, { front: .9, adj: 1, ppm: 620 }),
+  dachschrank: M('Schrank unter der Dachschräge', 'Schlafen', 2.0, .6, 1.8, '#efebdf', 'einbau', 0, { front: .9, adj: 1, slope: 1, ppm: 720 }),
+  nischenregal: M('Nischenregal nach Maß', 'Wohnen', 1.2, .35, 2.4, '#c3a47c', 'einbau', 0, { front: .7, adj: 1, open: 1, ppm: 380 }),
+  eigen: M('Eigenes 3D-Modell', 'Wohnen', 1, 1, 1, '#c8c4bc', 'eigen', 0, { free: 1, adj: 1, hide: 1 }),
   schminktisch: M('Schminktisch', 'Schlafen', 1.0, .45, .76, '#f1ece1', 'tisch', 260, { front: .7 }),
   // Arbeiten
   hoehenschreibtisch: M('Höhenverstellbarer Schreibtisch', 'Arbeiten', 1.6, .8, .75, '#efece6', 'tisch', 600, { front: 1.0 }),

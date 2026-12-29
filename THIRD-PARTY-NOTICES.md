@@ -7,7 +7,7 @@ Erzeugt mit `npm run notices` aus den installierten Paketen.
 | Baustein | Version | Lizenz | Verwendung |
 |---|---|---|---|
 | electron | 45.8.2 | MIT | Laufzeitumgebung (enthält Chromium und Node.js, deren Lizenzen in LICENSES.chromium.html neben dem Programm liegen) |
-| three | 0.160.0 | MIT | 3D-Darstellung (three.module.js, OrbitControls, CSS2DRenderer) |
+| three | 0.160.0 | MIT | 3D-Darstellung, glTF-Export und -Import, OBJ-Import (three.module.js, OrbitControls, CSS2DRenderer, GLTFExporter, GLTFLoader, OBJLoader) |
 | pdfjs-dist | 6.5.438 | Apache-2.0 | PDF-Pläne lesen (pdf.js mit Worker) |
 | pdf.js – JBIG2-Decoder (WebAssembly) | 6.5.438 | Apache-2.0 + BSD-3-Clause | Bilddecoder für gescannte PDF-Pläne |
 | pdf.js – OpenJPEG-Decoder (WebAssembly) | 6.5.438 | BSD-2-Clause | JPEG-2000-Bilder in PDF-Plänen |

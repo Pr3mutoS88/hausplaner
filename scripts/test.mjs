@@ -178,6 +178,25 @@ await ev(() => document.querySelector('#dNew').click()); await pg.waitForTimeout
   await ev(() => document.querySelector('#umEnd').click()); await pg.waitForTimeout(300); await pg.click('#dlg button[value=ok]'); await pg.waitForTimeout(600);
   ok(await ev(() => !window.__hp.S.umbau && window.__hp.S.walls.every(w => !w.ph)) && !errors.length, 'Umbau abschließen: Planung wird zum Bestand');
 }
+// 2.4: 3D-Export, Leistungsverzeichnis, Plankopf, PV auf Walm/Zelt, Einbauschränke, eigene Modelle
+{ const r = await ev(async () => { const hp = window.__hp, glb = await hp.buildGlb(), obj = hp.buildObj(), html = await hp.buildViewer(); const u = new Uint8Array(glb);
+    return { glb: glb.byteLength, magic: String.fromCharCode(u[0], u[1], u[2], u[3]), obj: (obj.obj.match(/^f /gm) || []).length, mtl: (obj.mtl.match(/newmtl/g) || []).length, html: html.length, viewer: /ObjectLoader/.test(html) && /MIT License/.test(html) }; });
+  ok(r.magic === 'glTF' && r.glb > 100000 && r.obj > 1000 && r.mtl > 5 && r.viewer, `3D-Export: glTF ${Math.round(r.glb / 1024)} kB, OBJ ${r.obj} Dreiecke, ${r.mtl} Materialien, Browser-Ansicht ${Math.round(r.html / 1024)} kB`); }
+{ const vp = await browser.newPage({ viewport: { width: 900, height: 600 } }); const verr = []; vp.on('pageerror', e => verr.push(String(e)));
+  await vp.setContent(await ev(() => window.__hp.buildViewer())); await vp.waitForFunction(() => !document.getElementById('load'), null, { timeout: 30000 }).catch(() => verr.push('lädt nicht'));
+  ok(!verr.length, 'Browser-Ansicht öffnet eigenständig' + (verr.length ? ': ' + verr[0] : '')); await vp.close(); }
+{ const r = await ev(() => { const hp = window.__hp; hp.S.pk = { bauherr: 'Familie Muster', ort: 'Musterweg 1', flst: '123/4' }; const L = hp.lvData(), x = hp.lvGaeb(L), xl = hp.lvXlsx(L, true), h = hp.lvHtml(L, false);
+    return { lose: L.length, pos: L.reduce((a, c) => a + c.its.length, 0), oz: L[0].its[0].oz, x83: /<GAEB xmlns="http:\/\/www.gaeb.de\/GAEB_DA_XML\/DA83\/3.3">/.test(x) && (x.match(/<Item /g) || []).length, zip: xl[0] === 0x50 && xl[1] === 0x4b, head: h.includes('Familie Muster') && h.includes('123/4'), xml: !new DOMParser().parseFromString(x, 'application/xml').querySelector('parsererror') }; });
+  ok(r.lose >= 6 && r.pos > 30 && r.oz === '01.0010' && r.x83 === r.pos && r.zip && r.head && r.xml, `Leistungsverzeichnis: ${r.lose} Gewerke, ${r.pos} Positionen, GAEB X83, Excel, PDF mit Plankopf`); }
+{ const html = await ev(() => window.__hp.buildReport()); ok(html.includes('Familie Muster') && html.includes('Flurstück 123/4'), 'Plankopf im Schriftfeld der Planmappe'); }
+for (const roof of ['walm', 'zelt']) { await ev(rf => { const S = window.__hp.S; S.house.roof = rf; S.house.pitch = 30; S.pv.on = true; }, roof); await change(); await pg.waitForTimeout(500);
+  const pv = await ev(() => { const p = window.__hp.pvNow(); return { f: p.faces.length, n: p.n, kwp: p.kwp }; }); ok(pv.f === 4 && pv.n >= 16 && !errors.length, `PV auf ${roof === 'walm' ? 'Walmdach' : 'Zeltdach'}: ${pv.f} Dachflächen, ${pv.n} Module, ${pv.kwp.toFixed(1)} kWp`); }
+{ const r = await ev(() => { const hp = window.__hp, S = hp.S, e = { id: 'eb', k: 'einbauschrank', f: 0, name: 'Einbau', x: 3, z: 3, w: 2.4, d: .62, rot: 0 }; S.items.push(e); hp.fitAdj(e); return { h: e.h, p: hp.itemPrice(e) }; }); await change(); await pg.waitForTimeout(400);
+  ok(r.h > 2.3 && r.h < 2.6 && r.p > 3000 && !errors.length, `Einbauschrank bis unter die Decke: ${r.h} m, Richtpreis ${r.p} €`); }
+{ const objTxt = 'o Box\nv 0 0 0\nv 100 0 0\nv 100 0 50\nv 0 0 50\nv 0 80 0\nv 100 80 0\nv 100 80 50\nv 0 80 50\nf 1 2 3 4\nf 5 8 7 6\nf 1 5 6 2\nf 2 6 7 3\nf 3 7 8 4\nf 4 8 5 1\n';
+  const p1 = ev(t => window.__hp.importModel(new File([t], 'Kommode.obj')), objTxt); await pg.waitForTimeout(600); await pg.click('#dlg button[value=ok]'); await p1; await pg.waitForTimeout(600);
+  const r = await ev(() => { const hp = window.__hp, it = hp.S.items.find(i => i.k === 'eigen'), m = hp.migrate(hp.pack()); return it && { w: it.w, h: it.h, keep: m.items.some(i => i.mdl === it.mdl) && !!m.models[it.mdl] }; });
+  ok(r && Math.abs(r.w - 1) < .01 && Math.abs(r.h - .8) < .01 && r.keep && !errors.length, 'Eigenes 3D-Modell (OBJ in cm) eingefügt, gespeichert und geladen'); }
 await pg.keyboard.press('Escape'); await ev(() => document.body.focus()); await pg.keyboard.press('?'); await pg.waitForTimeout(300);
 ok(await ev(() => document.querySelector('#dlg').open && /Tastenkürzel/.test(document.querySelector('#dlg').textContent)), 'Übersicht der Tastenkürzel mit ?'); await pg.click('#dlg button[value=ok]');
 ok(!errors.length, 'keine Fehler im Browser' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
