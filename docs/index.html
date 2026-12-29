@@ -7,7 +7,7 @@
 <title>Hausplaner 3D – Haus, Grundstück und Hausanschlüsse in 3D planen</title>
 <meta name="description" content="Haus, Grundstück und Räume in 3D planen – mit Schnitten durch alle Hausanschlüsse: Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser und Heizung. L- und U-Häuser, Hanghaus, Dachgeschoss, Heizkonzept, Einrichtung, Elektro, Sonne, PV, Kosten und Bauablauf planen – auch getrennt nach Gewerken; Planmappe als PDF, DXF und IFC. Für Linux und Windows. Lokal und offline unter Linux.">
 <meta property="og:title" content="Hausplaner 3D">
-<meta property="og:description" content="Haus planen bis in die Leitung: 3D-Modell, Schnitte durch alle Hausanschlüsse, PDF-Pläne als Unterlage – lokal unter Linux.">
+<meta property="og:description" content="Haus planen bis in die Leitung: 3D-Modell, Schnitte durch alle Hausanschlüsse, Pläne für den Bauantrag, Umbau und Leistungsverzeichnis – lokal unter Linux und Windows.">
 <meta property="og:image" content="https://pr3mutos88.github.io/hausplaner/bilder/og.jpg">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta property="og:url" content="https://pr3mutos88.github.io/hausplaner/">
@@ -123,96 +123,129 @@
   .house p { margin: 0 0 12px; color: var(--muted); font-size: 15px; }
   .tags { display: flex; flex-wrap: wrap; gap: 6px; }
   .tags span { font-size: 12.5px; color: var(--fg); background: rgba(255,106,43,.14); border: 1px solid rgba(255,106,43,.35); padding: 2px 9px; border-radius: 999px; }
+  .center { text-align: center; margin-left: auto; margin-right: auto; }
+  .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0 0 44px; }
+  .key { display: grid; grid-template-columns: 40px 1fr; column-gap: 14px; row-gap: 2px; align-items: start; background: rgba(31,38,48,.72); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; color: var(--fg); text-decoration: none; transition: border-color .2s, transform .2s; }
+  .key:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .key .ic { grid-row: span 2; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,106,43,.14); color: var(--accent); }
+  .key .ic svg { width: 22px; height: 22px; }
+  .key b { font-size: 17px; }
+  .key span { color: var(--muted); font-size: 14.5px; line-height: 1.45; }
+  .feat { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-items: start; }
+  .feat details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 4px 20px; }
+  .feat summary { cursor: pointer; font-weight: 600; font-size: 18px; padding: 14px 0; list-style: none; display: flex; align-items: center; gap: 10px; }
+  .feat summary::-webkit-details-marker { display: none; }
+  .feat summary::after { content: "+"; margin-left: auto; color: var(--accent); font-size: 22px; line-height: 1; }
+  .feat details[open] summary::after { content: "–"; }
+  .feat summary small { color: var(--dim); font-weight: 400; font-size: 14px; }
+  .feat ul { margin: 0 0 16px; padding-left: 20px; color: var(--muted); font-size: 15.5px; }
+  .feat li { margin-bottom: 6px; }
+  .mini { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin: 8px 0 22px; counter-reset: mi; }
+  .mini div { border-left: 3px solid var(--accent); padding: 2px 0 2px 14px; }
+  .mini b { display: block; } .mini b::before { counter-increment: mi; content: counter(mi) ". "; color: var(--accent); }
+  .mini span { color: var(--muted); font-size: 15px; }
+  @media (max-width: 900px) { .keys, .feat { grid-template-columns: 1fr 1fr; } .mini { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 560px) { .feat, .mini { grid-template-columns: 1fr; } .keys { grid-template-columns: 1fr 1fr; gap: 10px; } .key { grid-template-columns: 1fr; padding: 12px; } .key .ic { grid-row: auto; width: 34px; height: 34px; margin-bottom: 6px; } .key b { font-size: 15px; line-height: 1.3; } .key span { display: none; } }
 </style>
 </head>
 <body>
-
 <nav class="top">
   <div class="wrap">
     <a class="brand" href="#"><img src="icon.svg" alt="" width="28" height="28">Hausplaner 3D</a>
-    <div class="links"><a href="#neu">Neu</a><a href="#haeuser">Häuser</a><a href="#funktionen">Funktionen</a><a href="#highlights">Highlights</a><a href="#ausgaben">Ausgaben</a><a href="#herunterladen">Herunterladen</a><a href="#datenschutz">Datenschutz</a><a href="https://github.com/Pr3mutoS88/hausplaner">GitHub</a></div>
+    <div class="links"><a href="#highlights">Funktionen</a><a href="#haeuser">Häuser</a><a href="#alle">Alles im Überblick</a><a href="#herunterladen">Herunterladen</a><a href="#datenschutz">Datenschutz</a><a href="https://github.com/Pr3mutoS88/hausplaner">GitHub</a></div>
   </div>
 </nav>
 
 <header class="hero">
   <div class="wrap">
-    <p class="eyebrow">Version 2.6.0 · Linux und Windows · offline</p>
+    <p class="eyebrow">Version 2.6.0 · Linux und Windows · offline · Deutsch und Englisch</p>
     <h1>Haus planen.<br><span>Bis in die Leitung.</span></h1>
-    <p class="lead">Grundstück, Haus und Räume als 3D-Modell, dazu Schnitte durch alle Hausanschlüsse, von der Versorgungsleitung in der Straße bis in jeden Raum. Grundrisse als PDF einlegen, Räume nachzeichnen, Fotos der Baustelle zuordnen. Lokal auf dem eigenen Rechner.</p>
+    <p class="lead">Grundstück, Haus und Räume als 3D-Modell – mit allen Hausanschlüssen, Plänen für den Bauantrag und Kosten. Lokal auf dem eigenen Rechner, ohne Cloud und Konto.</p>
     <div class="buttons">
       <a class="btn primary" href="#herunterladen">Herunterladen</a>
-      <a class="btn ghost" href="https://github.com/Pr3mutoS88/hausplaner">Quellcode auf GitHub</a>
+      <a class="btn ghost" href="#highlights">Funktionen ansehen</a>
+    </div>
+    <div class="keys">
+      <a class="key" href="#leitungen"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></svg></div><b>3D-Planung</b><span>Haus, Räume und Garten in 3D – freie Grundrisse, alle Dachformen, Fassade und Einrichtung.</span></a>
+      <a class="key" href="#leitungen"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4v6a4 4 0 0 0 4 4h12"/><path d="M16 10l4 4-4 4"/></svg></div><b>Leitungen bis in den Raum</b><span>Strom, Wasser, Gas, Telekom, Abwasser und Heizung mit Tiefen, Gefälle und Prüfung.</span></a>
+      <a class="key" href="#import"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 14l2 2 5-5"/></svg></div><b>Pläne für den Bauantrag</b><span>PDF-Planmappe, DXF und IFC, Flächen nach DIN 277, Abstandsflächen und Plankopf.</span></a>
+      <a class="key" href="#umbau"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18"/><path d="M5 21V9l6-5 6 5v12"/><path d="M17 13h4v8"/></svg></div><b>Umbau am Bestand</b><span>Bestand, Neu und Abbruch farbig in 3D und Plan – Kosten nur für den Umbau.</span></a>
+      <a class="key" href="#lv"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h10v16H5V8z"/><path d="M9 4v4H5"/><path d="M9 12h6M9 16h6"/></svg></div><b>Kosten und Ausschreibung</b><span>Kostenschätzung nach Gewerken, Leistungsverzeichnis als PDF, Excel oder GAEB.</span></a>
+      <a class="key" href="#teilen"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12"/><path d="M21 7l-9 5-9-5"/></svg></div><b>Teilen und Importieren</b><span>3D-Ansicht fürs Handy als eine Datei; PDF, DXF, IFC und amtliche Flurstücke einlesen.</span></a>
     </div>
     <img class="shot" src="bilder/hero.webp" width="1920" height="1080" alt="Hausplaner 3D: Hanghaus mit freiliegendem Untergeschoss, Anbau, PV-Anlage, Kaminschornstein, Gästehaus und Gartenteich">
-    <p class="caption">Direkt aus dem Programm: Hanghaus mit freiliegendem Untergeschoss, Anbau, Photovoltaik, Kaminschornstein und Gästehaus.</p>
-    <div class="stats">
-      <div class="stat"><b>8</b><span>Leitungsarten vom Strom bis zur Heizung</span></div>
-      <div class="stat"><b>6</b><span>Hausvorlagen vom Bungalow bis zur Stadtvilla</span></div>
-      <div class="stat"><b>120+</b><span>Möbel, Deko-Stücke und Leuchten</span></div>
-      <div class="stat"><b>82</b><span>Pflanzen mit Wuchs nach Jahren</span></div>
-      <div class="stat"><b>100 %</b><span>offline – keine Cloud, kein Konto</span></div>
-    </div>
+    <p class="caption">Direkt aus dem Programm: Hanghaus mit freiliegendem Untergeschoss, Anbau, Photovoltaik und Gästehaus.</p>
   </div>
 </header>
 
-<section id="neu">
+<section class="alt" id="highlights">
   <div class="wrap">
-    <span class="tag">Neu in den Versionen 2.3 bis 2.6</span>
-    <h2>Umbauen, ausschreiben, teilen</h2>
-    <p class="sub">Die letzten Updates führen vom ersten Entwurf bis zu den Angeboten der Handwerker – und sie helfen auch bei Häusern, die schon stehen.</p>
-    <div class="split">
+    <h2 class="center">Was Hausplaner 3D besonders macht</h2>
+    <p class="sub center">Fünf Dinge, die du so in kaum einem anderen Hausplaner findest.</p>
+    <div class="split" id="leitungen">
+      <div>
+        <span class="tag">Schnitt durch die Anschlüsse</span>
+        <h2>Jede Leitung in der richtigen Tiefe</h2>
+        <p class="sub">Der maßstäbliche Schnitt zeigt Haus und Erdreich mit allen Leitungen – von der Straße über den Graben bis in jeden Raum. Das Programm prüft dabei laufend mit.</p>
+        <ul>
+          <li><b>Mehrspartengraben</b> mit Überdeckung, Frosttiefe und Trassenwarnband</li>
+          <li><b>Entwässerung</b> mit Gefälle, Revisionsschacht und Rückstauschutz</li>
+          <li><b>Prüfung:</b> Frost, Gefälle, Rückstau und Grenzabstände automatisch</li>
+        </ul>
+      </div>
+      <div><img class="shot" src="bilder/schnitt.webp" width="1220" height="999" alt="2D-Schnitt quer zur Straße: Kanal und Versorgungsleitungen unter der Straße, Graben bis zur Kellerwand, Grundleitung mit Gefälle und nummerierte Legende" loading="lazy"></div>
+    </div>
+    <div class="split rev" id="import">
+      <div>
+        <span class="tag">Import</span>
+        <h2>Den vorhandenen Plan einfach hineinziehen</h2>
+        <p class="sub">PDF-Pläne, Scans und Fotos liegen sofort im richtigen Maßstab unter dem Modell. Pläne vom Architekten und amtliche Daten übernimmt das Programm direkt.</p>
+        <ul>
+          <li><b>PDF und Scans:</b> Räume nachzeichnen, Maßstab mit zwei Klicks</li>
+          <li><b>DXF und IFC:</b> Wände, Räume, Fenster und Türen werden übernommen</li>
+          <li><b>Flurstück und Gelände</b> aus Shapefile, GeoJSON und Geländemodell</li>
+        </ul>
+      </div>
+      <div><img class="shot" src="bilder/grundriss.webp" width="1220" height="680" alt="Draufsicht auf das Erdgeschoss mit eingelegtem PDF-Plan, Räumen, Fußbodenheizung und Stromkreisen" loading="lazy"></div>
+    </div>
+    <div class="split" id="umbau">
       <div>
         <span class="tag">Umbau und Anbau</span>
         <h2>Was bleibt, was kommt, was geht</h2>
-        <p class="sub">Den heutigen Stand mit einem Klick als Bestand festhalten, dann planen: Alles Neue erscheint rot, Abbrüche gelb – in 3D, in den Plänen und im DXF, so wie es Bauämter erwarten.</p>
+        <p class="sub">Den heutigen Stand mit einem Klick als Bestand festhalten, dann planen: Neues erscheint rot, Abbrüche gelb – in 3D, in den Plänen und im DXF.</p>
         <ul>
-          <li><b>Bauteile einstufen:</b> Wände, Fenster, Flügel, Garage, Teich oder Zaun als Bestand, Neu oder Abbruch</li>
-          <li><b>Ansichten:</b> geplant, vorher oder alles farbig zusammen</li>
-          <li><b>Kosten nur für den Umbau:</b> Neues, Abbruch, Wanddurchbrüche und geschlossene Öffnungen</li>
+          <li><b>Bauteile einstufen</b> als Bestand, Neu oder Abbruch</li>
+          <li><b>Ansichten:</b> geplant, vorher oder alles farbig</li>
+          <li><b>Kosten</b> nur für Neues, Abbruch und Wanddurchbrüche</li>
         </ul>
       </div>
       <div><img class="shot" src="bilder/umbau.webp" width="1220" height="612" alt="Bestehendes Haus mit rot markiertem neuen Anbau, neuer Terrassentür und Terrassendach sowie gelb markiertem Teich, der abgebrochen wird" loading="lazy"></div>
     </div>
-    <div class="split rev">
+    <div class="split rev" id="lv">
       <div>
         <span class="tag">Ausschreibung</span>
-        <h2>Leistungsverzeichnis auf Knopfdruck</h2>
-        <p class="sub">Aus den Mengen der Planung entsteht ein Leistungsverzeichnis je Gewerk – mit Ordnungszahlen, Kurz- und Langtexten. So bekommst du Angebote, die sich wirklich vergleichen lassen.</p>
+        <h2>Vergleichbare Angebote statt Bauchgefühl</h2>
+        <p class="sub">Aus den Mengen der Planung entsteht ein Leistungsverzeichnis je Gewerk – mit Ordnungszahlen, Kurz- und Langtexten und leeren Preisspalten für die Betriebe.</p>
         <ul>
-          <li><b>PDF</b> zum Verschicken, mit leeren Preisspalten für den Betrieb</li>
-          <li><b>Excel</b> mit Formeln: Preise eintragen, Summen rechnen sich selbst</li>
-          <li><b>GAEB DA XML (X83)</b> für die Kalkulationssoftware von Handwerksbetrieben</li>
-          <li><b>Plankopf</b> mit Bauherr, Flurstück und Entwurfsverfasser auf jedem Plan</li>
+          <li><b>PDF</b> zum Verschicken, <b>Excel</b> mit Formeln</li>
+          <li><b>GAEB DA XML (X83)</b> für die Kalkulationssoftware der Betriebe</li>
+          <li><b>Kostenschätzung</b> nach Gewerken mit eigenen Preisen und Budget</li>
         </ul>
       </div>
       <div><img class="shot" src="bilder/lv.webp" width="1260" height="896" alt="Leistungsverzeichnis mit Kopfdaten des Bauvorhabens und Positionen der Erdarbeiten mit Mengen und leeren Preisspalten" loading="lazy"></div>
     </div>
-    <div class="split">
+    <div class="split" id="teilen">
       <div>
         <span class="tag">Teilen</span>
         <h2>Das Haus in der Hosentasche</h2>
-        <p class="sub">Eine einzige HTML-Datei zeigt das Haus drehbar im Browser – am Handy, Tablet oder Rechner, ohne Installation und ohne Internet. Ideal für Familie, Bank oder Handwerker.</p>
+        <p class="sub">Eine einzige HTML-Datei zeigt das Haus drehbar im Browser – am Handy, Tablet oder Rechner, ohne Installation. Ideal für Familie, Bank oder Handwerker.</p>
         <ul>
           <li><b>3D-Modell</b> als glTF und OBJ für Blender, SketchUp und Twinmotion</li>
-          <li><b>Eigene Möbel:</b> 3D-Modelle vom Möbelhaus oder Küchenstudio hineinziehen</li>
-          <li><b>Einbauschränke nach Maß</b>, auch passend unter der Dachschräge</li>
+          <li><b>Planmappe</b> als PDF im Format A3 mit Plankopf</li>
+          <li><b>Projektdatei</b> mit Modell, Plänen und Fotos</li>
         </ul>
       </div>
-      <div style="text-align:center"><img class="shot" src="bilder/viewer.webp" width="400" height="760" style="max-width:300px" alt="3D-Ansicht einer Doppelhaushälfte im Browser eines Smartphones" loading="lazy"></div>
-    </div>
-    <div class="split rev">
-      <div>
-        <span class="tag">Grundstück und Nachbarn</span>
-        <h2>Amtliche Daten statt Schätzung</h2>
-        <p class="sub">Flurstück als Shapefile oder GeoJSON und Geländemodell als XYZ aus dem Open-Data-Angebot deines Bundeslands hineinziehen: Grenzen, Nordrichtung und Höhen über NHN stimmen sofort.</p>
-        <ul>
-          <li><b>Doppelhaus:</b> die Nachbarhälfte mit einem Klick, ohne Abstandsfläche an der gemeinsamen Wand</li>
-          <li><b>Zweites Wohnhaus</b> mit bis zu drei Geschossen, eigenen Räumen und Plänen</li>
-          <li><b>PV auf Walm- und Zeltdach</b>, Reihen je Dachfläche</li>
-          <li><b>Englische Oberfläche</b> – die Sprache lässt sich im Programm umschalten</li>
-        </ul>
-      </div>
-      <div><img class="shot" src="bilder/dhh.webp" width="1220" height="680" alt="Doppelhaushälfte mit angebauter Nachbarhälfte und zweistöckigem Einliegerhaus im Garten" loading="lazy"></div>
+      <div style="text-align:center"><img class="shot" src="bilder/viewer.webp" width="400" height="760" style="max-width:280px;margin:0 auto" alt="3D-Ansicht einer Doppelhaushälfte im Browser eines Smartphones" loading="lazy"></div>
     </div>
   </div>
 </section>
@@ -230,213 +263,21 @@
   </div>
 </section>
 
-<section id="funktionen">
+<section id="alle">
   <div class="wrap">
-    <h2>Vom Papierplan zum 3D-Modell</h2>
-    <p class="sub">Jede Änderung wirkt sofort im 3D-Modell, im Schnitt, in der Leitungsliste und in der Prüfung. Leitungen führt das Programm selbst: Ein Bad bekommt Wasser und Abwasser, jeder Wohnraum Strom und Fußbodenheizung.</p>
-    <div class="flow">
-      <div><b>Plan einlegen</b><span>PDF oder Foto ins Fenster ziehen, der Maßstab wird übernommen</span></div>
-      <div><b>Räume zeichnen</b><span>Rechtecke über den Plan ziehen, Typ wählen</span></div>
-      <div><b>Anschlüsse</b><span>Überdeckung, Kanaltiefe, Gefälle und Heizung eintragen</span></div>
-      <div><b>Prüfen</b><span>Frosttiefe, Gefälle, Rückstau und Grenzabstände automatisch</span></div>
-      <div><b>Exportieren</b><span>Planmappe als PDF, Zeichnung als DXF, dazu SVG, PNG und CSV</span></div>
-    </div>
-    <div class="grid" style="margin-top:36px">
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="14"/><path d="M3 12h18M9 7v5M15 12v9"/><path d="M2 7l10-5 10 5"/></svg></div><h3>Fassade und Dach</h3><p>Putz, Klinker, Holz oder Faserzement, Sockel, Fensterfarben, Rollläden und Fensterbänke, dazu Ziegel, Schiefer, Stehfalz oder Gründach – mit Mengen. Balkon, Wintergarten und Terrassendach als Anbauten.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/><path d="M8 14l2 2 5-5"/></svg></div><h3>Nachweise für den Bauantrag</h3><p>Flächen nach DIN 277 und umbauter Raum, Abstandsflächen im Lageplan mit Grenzprüfung, Stellplatznachweis und eine Prüfung auf Barrierefreiheit nach DIN 18040-2.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V9l6-5 6 5v12"/><path d="M17 13h4v8"/><path d="M9 21v-5h4v5"/></svg></div><h3>Umbau und Anbau am Bestand</h3><p>Den heutigen Stand als Bestand festhalten, dann Neues und Abbrüche planen. Pläne zeigen Bestand, Neubau rot und Abbruch gelb, die Kosten zählen nur Neues und die Umbauarbeiten.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12"/><path d="M21 7l-9 5-9-5"/></svg></div><h3>3D-Ansicht zum Teilen</h3><p>Eine einzelne HTML-Datei zeigt das Haus drehbar im Browser – am Handy, ohne Installation. Dazu Export als glTF und OBJ für Blender, SketchUp und Twinmotion.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 4h10v16H5V8z"/><path d="M9 4v4H5"/><path d="M9 12h6M9 16h6"/></svg></div><h3>Leistungsverzeichnis</h3><p>Positionen je Gewerk mit Mengen aus der Planung für vergleichbare Angebote: als PDF, als Excel mit Preisspalten oder als GAEB DA XML (X83).</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V4h16v17"/><path d="M4 12h16"/><path d="M12 4v17"/><path d="M8 16v1M16 16v1M8 8v1M16 8v1"/></svg></div><h3>Einbauschränke und eigene Möbel</h3><p>Schränke nach Maß bis unter die Decke oder unter die Dachschräge, Nischenregale und eigene 3D-Modelle (glTF, OBJ) vom Möbelhaus oder Küchenstudio.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg></div><h3>Flurstück aus amtlichen Daten</h3><p>Flurstück als Shapefile oder GeoJSON und Geländemodell (DGM) als XYZ einlesen: Grenzen, Nordrichtung, Lage und Höhen über NHN stimmen sofort.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 21V10l5-4 5 4v11"/><path d="M12 21V10l5-4 5 4v11"/><path d="M2 21h20"/></svg></div><h3>Doppelhaus und Einliegerhaus</h3><p>Nachbarhälfte mit einem Klick anbauen, zweites Wohnhaus mit bis zu drei Geschossen, eigenen Räumen und Plänen je Geschoss.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 21h16"/></svg></div><h3>Pläne vom Architekten</h3><p>DXF- und IFC-Dateien ins Fenster ziehen: Wände mit Dicke, Räume mit Namen sowie Fenster und Türen werden übernommen.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M9 20v-6h6v6"/></svg></div><h3>Vorlagen und Einführung</h3><p>Sechs Hausvorlagen vom Bungalow bis zum Haus am Hang, eine geführte Tour beim ersten Start und eine Übersicht aller Tastenkürzel (Taste ?).</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20L4 8l6-4 10 6v10z"/><path d="M4 14c4 0 6 2 6 6"/></svg></div><h3>Freier Grundriss</h3><p>Wände als Linien und Bögen: schräge Wände, Rundungen, Erker und Vielecke. Räume entstehen aus geschlossenen Wandzügen, bestehende Häuser lassen sich umwandeln.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 14h16"/><path d="M9 4v10"/></svg></div><h3>Innengestaltung</h3><p>Wandfarben nach RAL und NCS, Tapeten, Fliesenspiegel, 14 Böden, vier Stile und über 100 weitere Möbel, Deko-Stücke und Leuchten – mit Materialmengen.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22V12"/><path d="M12 12c-4 0-7-3-7-7 4 0 7 3 7 7z"/><path d="M12 14c4 0 7-3 7-7-4 0-7 3-7 7z"/></svg></div><h3>Garten und Teich</h3><p>82 Pflanzen mit deutschem und botanischem Namen und Wuchs nach Jahren, freie Gartenflächen, Gartenmöbel, Bewässerung und ein Teichrechner mit Zonen und Folienmaß.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6"/><path d="M10 22h4"/><path d="M12 2a6 6 0 0 0-4 10.5V16h8v-3.5A6 6 0 0 0 12 2z"/></svg></div><h3>Außenbeleuchtung</h3><p>Poller, Strahler, Mast- und Wandleuchten mit Stromkreisen, Schaltung und Erdkabel vom Haus – und eine Nachtansicht für Haus und Garten.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg></div><h3>Haus und Grundstück</h3><p>Grundstück mit freien Ecken und Baufenster, Lage, Baukörper, Geschosse, Keller und Dachform (Sattel-, Walm-, Zelt-, Mansard-, Pult-, Flachdach). Abstände zur Grenze werden geprüft.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M3 12h9M12 3v18M12 15h9"/></svg></div><h3>Räume und Grundriss</h3><p>Räume zeichnen, verschieben und in der Größe ändern, im 25-cm-Raster. Der Raumtyp bestimmt Wasser, Abwasser und Heizung.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 9h20"/><path d="M6 9v6h12v6"/><path d="M10 9v3h4v5"/></svg></div><h3>Hausanschlüsse</h3><p>Strom, Telekom/Glasfaser, Wasser und Gas im Mehrspartengraben bis zur Hauseinführung, mit Zählerplätzen im Hausanschlussraum.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4v6c0 3 2 4 5 4h11"/><path d="M16 10l4 4-4 4"/></svg></div><h3>Entwässerung</h3><p>Fallleitung mit Lüftung über Dach, Grundleitung mit Gefälle, Revisionsschacht, Anschlusskanal sowie Regenwasser in Zisterne, Rigole oder Kanal.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 4h14M5 8h14M5 12h14M5 16h14M5 20h14"/></svg></div><h3>Haustechnik</h3><p>Wärmepumpe oder Gastherme, Steigleitungen, Unterverteilungen, Heizkreisverteiler und Fußbodenheizung in jedem beheizten Raum.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21V10l5-3 5 3v11"/><path d="M13 21v-7h8v7"/><path d="M2 21h20"/></svg></div><h3>Garage, Gästehaus, Garten</h3><p>Garagen, Carports, Gerätehäuser, Gartenhäuser und Gästehäuser mit eigenen Räumen, dazu Teich, Pool, Terrasse, Wege, Beete und Bäume.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V6M10 20V6M16 20V6M22 20V6M2 10h22M2 16h22"/></svg></div><h3>Zäune und Tore</h3><p>Zäune frei zeichnen oder entlang der Grenze, sechs Arten von Doppelstab bis Gabione, mit Gartentüren und Einfahrtstoren.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12c3-4 5-4 8 0s5 4 8 0 3-3 4-2"/><circle cx="6" cy="12" r="1"/><circle cx="14" cy="12" r="1"/></svg></div><h3>Fluss sichtbar</h3><p>Strom gelb, Kaltwasser blau, Warmwasser rot: auf Knopfdruck fließen alle Leitungen sichtbar in ihrer Richtung.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6h18v6"/><path d="M5 12V8h14v4"/><path d="M3 18v2M21 18v2"/></svg></div><h3>Einrichtung</h3><p>Möbel, Küche und Sanitär frei setzen. Die Prüfung meldet versperrte Türen und zu wenig Platz, etwa vor der Küchenzeile.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg></div><h3>Elektroplanung</h3><p>Steckdosen, Schalter, Leuchten, Netzwerk und Rauchmelder als Vorschlag nach DIN 18015-2, mit Belegungsplan der Verteilung.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 21V9l8-6 8 6v12"/><path d="M9 21v-6h6v6"/><path d="M3 9h18"/></svg></div><h3>Fenster, Türen, Treppen</h3><p>Fenster und Außentüren selbst setzen, Innentüren in die Wände, Treppen mit Deckenöffnung und Prüfung der Lauflänge.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></svg></div><h3>Sonne und Photovoltaik</h3><p>Schatten für jedes Datum und jede Uhrzeit, Sonnenstunden für Terrasse und Garten, PV-Module mit Jahresertrag.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></div><h3>Kosten und Varianten</h3><p>Kostenschätzung aus den Mengen des Modells mit eigenen Preisen. Varianten sichern und nebeneinander vergleichen.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20l6-8 4 4 4-6 6 10z"/></svg></div><h3>Gelände und Regenwasser</h3><p>Hanglage mit Aushub der Baugrube, Zisterne nach DIN 1989 und Rigole als Überschlag.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s-7-6.5-7-12a7 7 0 0114 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="10" r="2.5"/></svg></div><h3>Bestand wie gebaut</h3><p>Verlegte Leitungen vor dem Verfüllen einmessen: Tiefe, Datum, Foto und Maße ab Hausecke. Jahre später noch auffindbar.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21V11h8V3h10v18z"/><path d="M11 11v10"/></svg></div><h3>L-, U- und T-Formen</h3><p>Gebäudeflügel mit eigenem Dach und Durchgängen, Dachgeschoss mit Kniestock, Gauben und Dachfenstern, Wohnfläche nach WoFlV.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 20L22 8v12z"/><rect x="9" y="10" width="7" height="6"/></svg></div><h3>Hanghaus</h3><p>Untergeschoss zur Talseite freigelegt, mit Fenstern, Türen und integrierter Garage. Leitungen folgen dem Gelände.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22c4 0 6-3 6-6 0-4-3-6-4-10-2 3-3 4-3 6-1-1-2-2-2-4-2 2-3 5-3 8 0 3 2 6 6 6z"/></svg></div><h3>Heizkonzept</h3><p>Wärmepumpe, Sole mit Erdsonden, Gas, Öl mit Tank, Pellets oder Fernwärme; Fußbodenheizung oder Heizkörper je Raum, Kaminofen mit Schornstein, Heizlast und Energiekosten.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18"/></svg></div><h3>Gewerke-Modus</h3><p>Nur Sanitär, nur Heizung, nur Elektro oder nur Dach: Ansicht, Listen, Kosten und Pläne für genau ein Gewerk – ideal für Fachbetriebe.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></div><h3>Bauablauf und Budget</h3><p>Bauzeitenplan, Bautagebuch mit Fotos und Angebote je Gewerk im Vergleich mit Schätzung und Budget.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 12l2 2 4-4"/><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg></div><h3>Automatische Prüfung</h3><p>Warnt bei Wasserleitung über der Frosttiefe, zu wenig Gefälle zum Kanal, fehlendem Rückstauschutz, Grenzabständen und überlappenden Räumen.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="4"/><path d="M8 6l2-2h4l2 2"/></svg></div><h3>Fotos und Notizen</h3><p>Baustellenfotos einem Raum oder Anschluss zuordnen, mit Datum und Notiz, etwa die Lage der Hauseinführung vor dem Verfüllen.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2"/><path d="M12 7v6l-3 7M12 13l3 7M8 10h8"/></svg></div><h3>Rundgang</h3><p>Mit W A S D oder den Pfeiltasten durch jedes Geschoss gehen und die Räume aus Augenhöhe ansehen.</p></div>
-      <div class="card"><div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4z"/><path d="M4 9h16M9 9v11"/></svg></div><h3>Raumlisten aus Tabellen</h3><p>Raumlisten als CSV übernehmen, auch nur mit Flächen. Räume ohne Lage ordnet das Programm selbst an.</p></div>
+    <h2>Alles im Überblick</h2>
+    <p class="sub">Was sonst noch drinsteckt – zum Aufklappen.</p>
+    <div class="feat">
+      <details><summary>Planen und Gestalten<small>7</small></summary><ul><li>Grundstück mit freien Ecken, Baufenster, Lage und Himmelsrichtung</li><li>Freier Grundriss mit schrägen Wänden und Bögen, L-, U- und T-Formen</li><li>Sechs Dachformen, Dachgeschoss mit Gauben und Dachfenstern, Hanghaus</li><li>Fassade, Sockel, Fensterfarben, Rollläden und Dacheindeckung</li><li>Innengestaltung mit Wandfarben, Böden, Stilen und über 120 Möbeln</li><li>Einbauschränke nach Maß und eigene 3D-Möbel (glTF, OBJ)</li><li>Sechs Hausvorlagen, geführte Einführung, Rundgang durch jedes Geschoss</li></ul></details>
+      <details><summary>Haustechnik und Leitungen<small>7</small></summary><ul><li>Hausanschlüsse für Strom, Telekom, Wasser und Gas im Mehrspartengraben</li><li>Entwässerung mit Gefälle, Revisionsschacht, Regenwasser in Zisterne oder Rigole</li><li>Heizkonzepte: Wärmepumpe, Sole, Gas, Öl, Pellets, Fernwärme, Kaminofen</li><li>Fußbodenheizung oder Heizkörper je Raum, Heizlast und Energiekosten</li><li>Elektroplanung nach DIN 18015-2 mit Stromkreisen und Belegung</li><li>Photovoltaik auf allen Dachformen mit Jahresertrag</li><li>Gewerke-Modus: Ansicht, Listen und Pläne für genau ein Gewerk</li></ul></details>
+      <details><summary>Garten und Außenanlagen<small>7</small></summary><ul><li>Garage, Carport, Gartenhaus, Gästehaus und zweites Wohnhaus</li><li>Doppelhaus mit Nachbarhälfte</li><li>Teichrechner mit Zonen, Pool, Terrasse, Wege und Beete</li><li>82 Pflanzen mit Wuchs nach Jahren</li><li>Zäune und Tore, Außenbeleuchtung mit Nachtansicht</li><li>Sonnenstand und Schatten für jeden Tag des Jahres</li><li>Balkon, Wintergarten, Terrassendach, Vordach und Markise</li></ul></details>
+      <details><summary>Bauantrag, Kosten und Bauablauf<small>6</small></summary><ul><li>Flächen nach DIN 277, umbauter Raum, GRZ und GFZ</li><li>Abstandsflächen mit Grenzprüfung, Stellplätze, Barrierefreiheit</li><li>Umbau mit Bestand, Neu und Abbruch</li><li>Kostenschätzung, Varianten und Leistungsverzeichnis</li><li>Bauzeitenplan, Bautagebuch, Angebote und Budget</li><li>Bestand wie gebaut: verlegte Leitungen mit Tiefe und Foto einmessen</li></ul></details>
+      <details><summary>Import<small>4</small></summary><ul><li>PDF-Pläne, Scans und Fotos als maßstäbliche Unterlage</li><li>DXF und IFC vom Architekten</li><li>Flurstück aus Shapefile oder GeoJSON, Gelände aus DGM (XYZ)</li><li>Raumlisten als CSV, Baustellenfotos mit Datum und Notiz</li></ul></details>
+      <details><summary>Export und Teilen<small>4</small></summary><ul><li>Planmappe als PDF (A3) mit Lageplan, Grundrissen, Schnitten und Plankopf</li><li>Zeichnung als DXF, Gebäudemodell als IFC (BIM)</li><li>3D-Ansicht zum Teilen als HTML, 3D-Modell als glTF und OBJ</li><li>Schnitt als SVG, Ansichten als PNG, Listen als CSV</li></ul></details>
     </div>
     <ul class="media" aria-label="Leitungsarten">
       <li><i style="background:#e8b400"></i>Strom</li><li><i style="background:#2e9e4f"></i>Telekom/Glasfaser</li><li><i style="background:#1f6fd1"></i>Kaltwasser</li><li><i style="background:#e0302a"></i>Warmwasser</li><li><i style="background:#8e5bd0"></i>Gas</li><li><i style="background:#8a5a2b"></i>Schmutzwasser</li><li><i style="background:#5f8fa8"></i>Regenwasser</li><li><i style="background:#ee7d22"></i>Heizung</li>
     </ul>
-  </div>
-</section>
-
-<section class="alt" id="highlights">
-  <div class="wrap">
-    <div class="split">
-      <div>
-        <span class="tag">Schnitt</span>
-        <h2>Jede Leitung in der richtigen Tiefe</h2>
-        <p class="sub">Der maßstäbliche Schnitt zeigt Haus und Erdreich mit allen Anschlüssen, als SVG exportierbar mit nummerierter Legende.</p>
-        <ul>
-          <li><b>In der Straße:</b> Kanal, Wasser-, Gas-, Strom- und Telekomleitung mit Tiefe</li>
-          <li><b>Mehrspartengraben</b> mit Überdeckung je Leitung und Trassenwarnband</li>
-          <li><b>Im Haus:</b> Mehrsparten-Hauseinführung, Zählerplätze, Rückstauverschluss</li>
-          <li><b>Höhen:</b> Frosttiefe, Rückstauebene, Geschossböden und First</li>
-        </ul>
-        <div class="depths" aria-label="Tiefen im Beispielhaus">
-          <div class="depth"><span>Telekom</span><i style="width:17%;background:#2e9e4f"></i><span>0,60 m</span></div>
-          <div class="depth"><span>Strom</span><i style="width:20%;background:#e8b400"></i><span>0,70 m</span></div>
-          <div class="depth"><span>Frosttiefe</span><i style="width:23%;background:#5d6876"></i><span>0,80 m</span></div>
-          <div class="depth"><span>Wasser</span><i style="width:40%;background:#1f6fd1"></i><span>1,40 m</span></div>
-          <div class="depth"><span>Kanalsohle</span><i style="width:100%;background:#8a5a2b"></i><span>3,50 m</span></div>
-        </div>
-      </div>
-      <div><img class="shot" src="bilder/schnitt.webp" width="1220" height="999" alt="2D-Schnitt quer zur Straße: Kanal und Versorgungsleitungen unter der Straße, Graben bis zur Kellerwand, Grundleitung mit Gefälle und nummerierte Legende" loading="lazy"></div>
-    </div>
-    <div class="split rev">
-      <div>
-        <span class="tag">Import</span>
-        <h2>Den vorhandenen Plan einfach hineinziehen</h2>
-        <p class="sub">PDF-Pläne, Scans, Fotos und Raumlisten per Drag &amp; Drop, über die Dateiauswahl oder mit Strg+V. Das Programm erkennt, was es ist.</p>
-        <ul>
-          <li><b>PDF mit Maßstab:</b> Bei 1:100 liegt der Plan sofort in der richtigen Größe unter dem Modell</li>
-          <li><b>Scan oder Handyfoto:</b> zwei Punkte mit bekanntem Abstand anklicken, fertig</li>
-          <li><b>Weißes Papier wird durchsichtig</b>, damit das Modell sichtbar bleibt</li>
-          <li><b>Mehrseitige PDFs:</b> Seiten wählen, je Geschoss oder als Lageplan einlegen</li>
-        </ul>
-      </div>
-      <div><img class="shot" src="bilder/import.webp" width="1600" height="1000" alt="Dialog beim Ziehen eines PDF-Grundrisses: Auswahl Planunterlage oder Foto, Geschoss und Planmaßstab 1:100" loading="lazy"></div>
-    </div>
-    <div class="split">
-      <div>
-        <span class="tag">Grundriss</span>
-        <h2>Räume direkt auf dem Plan zeichnen</h2>
-        <p class="sub">Liegt der Plan richtig, ziehst du Rechtecke über die Räume. Sobald Name und Typ feststehen, sind Wände, Leitungen und Fußbodenheizung da.</p>
-        <ul>
-          <li><b>Werkzeuge:</b> Auswählen, Raum zeichnen, Unterlage verschieben, Maßstab</li>
-          <li><b>Lageplan:</b> Haus auf dem Grundstück verschieben oder als Umriss zeichnen</li>
-          <li><b>Rückgängig</b> für jeden Schritt, Raster 25 cm</li>
-        </ul>
-      </div>
-      <div><img class="shot" src="bilder/grundriss.webp" width="1220" height="680" alt="Draufsicht auf das Erdgeschoss mit eingelegtem PDF-Plan, Räumen, Fußbodenheizung und Stromkreisen" loading="lazy"></div>
-    </div>
-    <div class="split rev">
-      <div>
-        <span class="tag">Innen</span>
-        <h2>Jedes Geschoss offen von oben</h2>
-        <p class="sub">Die Innenansicht schneidet das Haus in Brüstungshöhe auf. Leitungen, Verteiler und Heizkreise bleiben sichtbar, darüber liegende Geschosse werden ausgeblendet.</p>
-        <ul>
-          <li>Steigleitungen im Installationsschacht, Unterverteilung und Heizkreisverteiler je Geschoss</li>
-          <li>Ein Klick auf einen Raum wählt ihn in der Seitenleiste aus</li>
-          <li>Jede Leitungsart einzeln ein- und ausblendbar</li>
-          <li><b>Fluss:</b> Strom gelb, Kaltwasser blau, Warmwasser rot fließen sichtbar durch die Leitungen</li>
-        </ul>
-      </div>
-      <div><img class="shot" src="bilder/innen.webp" width="1220" height="680" alt="Aufgeschnittenes Erdgeschoss in 3D mit Fußbodenheizung, Kalt- und Warmwasser, Strom und Raumbeschriftungen" loading="lazy"></div>
-    </div>
-    <div class="split">
-      <div>
-        <span class="tag">Innenausbau</span>
-        <h2>Einrichten, Elektro planen, Platz prüfen</h2>
-        <p class="sub">Möbel aus der Bibliothek in den Grundriss klicken, Steckdosen und Schalter rasten an der Wand ein. Ein Klick schlägt die Elektroausstattung für alle Räume vor.</p>
-        <ul>
-          <li><b>Bibliothek:</b> Sofa bis Doppelbett, Küchenzeile, Bad, Waschmaschine, Innentüren, Treppen</li>
-          <li><b>Elektro:</b> Vorschlag angelehnt an DIN 18015-2, Stromkreise mit Sicherungen und FI-Gruppen</li>
-          <li><b>Prüfung:</b> Überschneidungen, versperrte Türen, Bewegungsflächen, Treppenlänge, Rauchmelder</li>
-        </ul>
-      </div>
-      <div><img class="shot" src="bilder/einrichtung.webp" width="1220" height="680" alt="Grundriss Erdgeschoss von oben mit Möbeln, Steckdosen, Schaltern, Leuchten, Treppe und Fußbodenheizung" loading="lazy"></div>
-    </div>
-    <div class="split rev">
-      <div>
-        <span class="tag">Sonne</span>
-        <h2>Wo ist um 18 Uhr noch Sonne?</h2>
-        <p class="sub">Ort und Himmelsrichtung eingeben, dann Datum und Uhrzeit verschieben. Haus, Garage, Bäume und Zäune werfen echte Schatten.</p>
-        <ul>
-          <li><b>Tag ablaufen</b> lassen oder Uhrzeit direkt wählen</li>
-          <li><b>Sonnenstunden</b> für Terrasse, Teich und Garten an jedem Tag des Jahres</li>
-          <li><b>Photovoltaik:</b> Module je Dachfläche mit kWp und Ertrag im Jahr</li>
-        </ul>
-      </div>
-      <div><img class="shot" src="bilder/sonne.webp" width="1220" height="680" alt="Haus mit PV-Modulen auf dem Dach im Abendlicht, lange Schatten über dem Garten, unten die Leiste für Datum und Uhrzeit" loading="lazy"></div>
-    </div>
-    <div class="split">
-      <div>
-        <span class="tag">Außenanlagen</span>
-        <h2>Garage, Gästehaus, Zaun und Teich</h2>
-        <p class="sub">Alles auf dem Grundstück wird mitgeplant: frei verschieben, in der Größe ändern und drehen. Nebengebäude bekommen ihre eigenen Leitungen.</p>
-        <ul>
-          <li><b>Gebäude:</b> Garage, Doppelgarage, Carport, Gerätehaus, Gartenhaus, Gästehaus mit Räumen</li>
-          <li><b>Garten:</b> Teich mit Tiefe, Pool, Terrasse, Wege, Stellplätze, Beete, Bäume</li>
-          <li><b>Zäune:</b> sechs Arten, frei gezeichnet oder entlang der Grenze, mit Toren</li>
-          <li><b>Anschlüsse:</b> Strom mit Wallbox, Wasser, Telekom und Abwasser im Graben ums Haus</li>
-        </ul>
-      </div>
-      <div><img class="shot" src="bilder/aussen.webp" width="1220" height="680" alt="Haus mit Garage, Gartenteich, Bäumen und Doppelstabzaun auf dem Grundstück in 3D" loading="lazy"></div>
-    </div>
-    <div class="split rev">
-      <div>
-        <span class="tag">Export</span>
-        <h2>Fertig für den Architekten</h2>
-        <p class="sub">Ein Klick auf Exportieren erzeugt die komplette Planmappe als PDF im Format A3, eine Zeichnung als DXF oder das Gebäudemodell als IFC.</p>
-        <ul>
-          <li><b>PDF:</b> Lageplan, Grundrisse mit Einrichtung und Elektro, Schnitte, Bestandsplan, Elektro-Belegung, Kosten, Kennwerte</li>
-          <li><b>DXF:</b> eine Ebene je Bauteil und Leitungsart, Einheit Meter, in CAD als DWG speicherbar</li>
-          <li><b>IFC4 (BIM):</b> Wände mit Öffnungen, Decken, Dach, Räume, Treppen, Einrichtung, Elektro und Leitungen als Bauteile</li>
-          <li>Jedes Blatt mit Maßstab, Maßstabsleiste und Plankopf</li>
-        </ul>
-      </div>
-      <div><img class="shot" src="bilder/export.webp" width="1220" height="589" alt="Seiten der PDF-Planmappe: Deckblatt, Grundriss mit Einrichtung, Schnitt, Bestandsplan, Elektro-Belegung und Kostenschätzung" loading="lazy"></div>
-    </div>
-    <div class="split">
-      <div>
-        <span class="tag">Prüfung</span>
-        <h2>Probleme sehen, bevor der Bagger kommt</h2>
-        <p class="sub">Die Leitungsliste nennt Länge, Lage und Material jeder Leitung. Darunter prüft das Programm laufend die Planung.</p>
-        <ul>
-          <li><b>Frostfrei?</b> Wasserleitung unter der Frosttiefe</li>
-          <li><b>Freigefälle?</b> Gefälle vom Keller bis zum Kanal, sonst Hinweis auf Hebeanlage</li>
-          <li><b>Rückstau?</b> Abläufe im Keller unter der Straßenoberkante</li>
-          <li><b>Abstände:</b> Grenzabstand, Leitungen im Graben, überlappende Räume</li>
-        </ul>
-      </div>
-      <div><img class="shot" src="bilder/liste.webp" width="1220" height="760" alt="Leitungsliste mit Längen und Material sowie Prüfergebnissen" loading="lazy"></div>
-    </div>
-  </div>
-</section>
-
-<section id="ausgaben">
-  <div class="wrap">
-    <h2>Alles für Planer, Versorger und Baustelle</h2>
-    <p class="sub">Alle Ausgaben entstehen aus demselben Modell und sind damit immer auf dem aktuellen Stand.</p>
-    <div class="grid">
-      <div class="card"><h3>Planmappe als PDF</h3><p>A3-Mappe für den Architekten: Deckblatt, Lageplan, Grundrisse, Schnitte, Leitungsliste, Prüfung, Räume und Mengen, mit Maßstab und Plankopf.</p></div>
-      <div class="card"><h3>Gebäudemodell als IFC</h3><p>Offenes BIM-Format für ArchiCAD, Revit, Allplan, Vectorworks und kostenlose IFC-Viewer, mit Eigenschaften je Bauteil.</p></div>
-      <div class="card"><h3>Kosten und Bestand</h3><p>Kostenschätzung nach Gewerken und Bestandsliste der verlegten Leitungen als CSV für die Tabellenkalkulation.</p></div>
-      <div class="card"><h3>Zeichnung als DXF</h3><p>Für AutoCAD, ArchiCAD, Allplan, Vectorworks und LibreCAD, mit Ebenen je Leitungsart. Im CAD-Programm als DWG speicherbar.</p></div>
-      <div class="card"><h3>Schnitt als SVG</h3><p>Maßstäblicher Schnitt mit Legende, verlustfrei skalierbar, zum Drucken oder Weiterbearbeiten.</p></div>
-      <div class="card"><h3>3D-Ansicht als PNG</h3><p>Jede Ansicht als Bild, etwa für das Gespräch mit dem Versorger oder die Baudokumentation.</p></div>
-      <div class="card"><h3>Leitungs-, Raum- und Mengenlisten</h3><p>Als CSV für LibreOffice und Excel. Die Raumliste dient zugleich als Vorlage für den Import.</p></div>
-      <div class="card"><h3>Projektdatei .hausplan</h3><p>Eine Datei mit Modell, Plänen und Fotos, zum Sichern oder Weitergeben. Zusätzlich wird jede Änderung automatisch gesichert.</p></div>
-    </div>
-    <div style="margin-top:40px"><img class="shot" src="bilder/main.webp" width="1600" height="1000" alt="Hauptfenster von Hausplaner 3D im Schnittmodus mit 3D-Schnitt, Leitungsarten und Seitenleiste" loading="lazy"><p class="caption">Hauptfenster: Ansichten oben, 3D-Modell, darunter Schnitt und Leitungsliste, rechts Pläne, Fotos, Haus, Räume und Anschlüsse.</p></div>
   </div>
 </section>
 
@@ -471,32 +312,13 @@ flatpak run io.github.hausplaner</code></pre><button class="copy" type="button">
         <p class="meta">Der Installer ist nicht signiert. Windows zeigt beim ersten Start „Der Computer wurde durch Windows geschützt“: auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken. Neu und noch wenig erprobt – Rückmeldungen willkommen.</p>
       </div>
     </div>
-    <p class="note">Prüfsummen: <a href="https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a> · alle Dateien und frühere Versionen: <a href="https://github.com/Pr3mutoS88/hausplaner/releases">GitHub-Releases</a> · Systemvoraussetzungen: 64-Bit-Linux (x86_64) oder Windows 10/11 (64 Bit), OpenGL-fähige Grafik (integrierte Grafik reicht), 4 GB RAM, ca. 350 MB Speicherplatz. Getestet unter Ubuntu 24.04.</p>
-  </div>
-</section>
-
-<section id="einrichtung">
-  <div class="wrap">
-    <h2>Einrichtung</h2>
-    <p class="sub">In wenigen Minuten vom Download zum eigenen Haus.</p>
-    <div class="steps">
-      <div class="step">
-        <h3>Paket installieren</h3>
-        <p>Am einfachsten mit den zwei Befehlen oben. Alternativ die Datei <code>hausplaner-amd64.deb</code> im Dateimanager doppelt anklicken und <b>Paket installieren</b> wählen.</p>
-      </div>
-      <div class="step">
-        <h3>Starten</h3>
-        <p>Im Startmenü unter <b>Grafik → Hausplaner 3D</b> oder mit <code>hausplaner</code> im Terminal. Beim ersten Start öffnet sich ein Beispielhaus zum Ausprobieren.</p>
-      </div>
-      <div class="step">
-        <h3>Eigenes Haus anlegen</h3>
-        <p><b>Datei → Neues Projekt → Leer</b>, dann Grundstück, Hausmaße, Geschosse und Dach in der Seitenleiste eintragen. Den Grundriss als PDF ins Fenster ziehen und mit <b>Raum zeichnen</b> nachzeichnen.</p>
-      </div>
-      <div class="step">
-        <h3>Speichern und aktualisieren</h3>
-        <p>Mit <code>Strg+S</code> als <code>.hausplan</code>-Datei speichern. Updates kommen beim .deb über die Aktualisierungsverwaltung (die Paketquelle wird bei der Installation eingetragen), unter Windows lädt die App sie selbst. Projekte und die automatische Sicherung bleiben erhalten. Entfernen mit <code>sudo apt remove hausplaner</code>.</p>
-      </div>
+    <div class="mini">
+      <div><b>Installieren</b><span>Befehle oben kopieren oder die Datei doppelt anklicken.</span></div>
+      <div><b>Starten</b><span>Im Startmenü unter Grafik. Beim ersten Start führt eine kurze Tour durchs Programm.</span></div>
+      <div><b>Eigenes Haus</b><span>Datei → Neues Projekt: Vorlage wählen oder Grundriss als PDF hineinziehen.</span></div>
+      <div><b>Updates</b><span>Kommen automatisch – beim .deb über die Aktualisierungsverwaltung, unter Windows aus der App.</span></div>
     </div>
+    <p class="note">Prüfsummen: <a href="https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a> · alle Dateien und frühere Versionen: <a href="https://github.com/Pr3mutoS88/hausplaner/releases">GitHub-Releases</a> · Systemvoraussetzungen: 64-Bit-Linux (x86_64) oder Windows 10/11 (64 Bit), OpenGL-fähige Grafik (integrierte Grafik reicht), 4 GB RAM, ca. 350 MB Speicherplatz. Getestet unter Ubuntu 24.04.</p>
   </div>
 </section>
 
