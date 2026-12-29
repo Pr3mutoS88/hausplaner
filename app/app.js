@@ -8,7 +8,7 @@ import { objArea, KINDS, GROUPS, SURFACES, FENCES, GATES, CONN_N, floorY, isBuil
 import { PLANTS, PLANT_TYPES, plantSize, SWITCHING, pondCalc } from './garten.js';
 import { STANDARDS, GENS, EMIT, roomLoad, radiatorLen, energyBalance, PRICE_E } from './energie.js';
 import { IfcFile, str as ifcStr, real } from './ifc.js';
-import { WALLMAT, FLOORMAT, STYLES, SHADES, RAL, NCS, FURN_CATS, finishQty } from './einrichtung.js';
+import { WALLMAT, FLOORMAT, STYLES, SHADES, RAL, NCS, FURN_CATS, finishQty, FACADE, SOCKEL, ROOFMAT, WINCOL } from './einrichtung.js';
 import { stairSteps, LIB, LIBGROUPS, isWallEl, isWallMount, newItem, itemBox, frontDir, roomAt, OPKINDS, newOp, dinSuggest, DIN_NOTE, circuits, itemChecks, stairCalc, PRICES, priceOf, costs, RUNOFF, rainCalc, sunPos, deTime, sunVec, compass, pvRoof, MODULE, terrainY, excavation, refMeasure, polyLen } from './ausbau.js';
 
 const NATIVE = window.native || null;
@@ -130,7 +130,7 @@ function migrate(src) {
     if (K.g === 'flaeche') v.mat = SURFACES[q.mat] ? q.mat : b.mat;
     if (K.g === 'pflanze' && !K.plant) v.h = N(q.h, b.h, .5, 30);
     if (K.plant) { v.sp = PLANTS[q.sp] ? q.sp : 'feldahorn'; v.h = PLANTS[v.sp].h; if (Number.isFinite(+q.n) && +q.n > 1) v.n = Math.round(clamp(+q.n, 1, 500)); }
-    if (['garten', 'licht', 'bewaesserung'].includes(K.g)) v.h = N(q.h, b.h, .01, 6);
+    if (['garten', 'licht', 'bewaesserung', 'anbau'].includes(K.g)) v.h = N(q.h, b.h, .01, 8);
     if (K.g === 'licht') { v.circ = ['A', 'B', 'C', 'D'].includes(q.circ) ? q.circ : 'A'; v.sw = SWITCHING[q.sw] ? q.sw : 'daemmerung'; }
     if (q.k === 'teich') { if (q.zones === false) v.zones = false; v.tech = Object.fromEntries(['pumpe', 'filter', 'skimmer', 'uv', 'bachlauf', 'licht'].map(k => [k, !!q.tech?.[k]])); }
     if (K.g === 'flaeche' && PTS(q.poly, 3)) v.poly = PTS(q.poly, 3);
@@ -151,6 +151,7 @@ function migrate(src) {
   const wIds = new Set(o.walls.map(q => q.id));
   o.ops = Array.isArray(s.ops) ? s.ops.slice(0, 600).filter(q => q && OPKINDS[q.k] && (['front', 'back', 'left', 'right'].includes(q.side) || wIds.has(q.wall))).map(q => ({ id: ID(q.id) || uid('w'), f: Math.round(N(q.f, 0, -1, 2)), side: q.wall && wIds.has(q.wall) ? null : q.side, ...(wIds.has(q.wall) ? { wall: q.wall } : {}), k: q.k, pos: N(q.pos, 1, 0, 60), w: N(q.w, 1.2, .4, 8), h: N(q.h, 1.4, .3, 3), sill: N(q.sill, .9, 0, 2) })) : null;
   if (STYLES[s.style]) o.style = s.style;
+  if (s.facade && typeof s.facade === 'object') { const f = s.facade; o.facade = { mat: FACADE[f.mat] ? f.mat : 'putz', col: COL(f.col, FACADE[f.mat]?.col || '#efe9df'), sockel: SOCKEL[f.sockel] ? f.sockel : 'putz_dunkel', sockelH: N(f.sockelH, .5, 0, 1.5), win: COL(f.win, '#f4f4f2'), roll: !!f.roll, sill: !!f.sill, roofMat: ROOFMAT[f.roofMat] ? f.roofMat : null, upper: f.upper && FACADE[f.upper.mat] ? { mat: f.upper.mat, col: COL(f.upper.col, FACADE[f.upper.mat].col) } : null }; }
   o.prices = {}; for (const [k] of PRICES) if (Number.isFinite(s.prices?.[k])) o.prices[k] = N(s.prices[k], 0, 0, 1e7);
   const L0 = s.loc || {}; o.loc = { lat: N(L0.lat, 51.2, -66, 66), lon: N(L0.lon, 10.4, -180, 180), north: N(L0.north, 0, -360, 360), place: STR(L0.place, '', 80) };
   o.pv = { on: !!s.pv?.on, faces: [s.pv?.faces?.[0] !== false, s.pv?.faces?.[1] !== false] };
@@ -912,8 +913,8 @@ function buildSite() {
   for (const o of S.objects) {
     const K = KINDS[o.k], G = K.g;
     if (G === 'bau') buildBuilding(o, cut); else if (G === 'wasser') { buildWater(o); buildPondExtra(o); } else if (G === 'flaeche') { if (o.poly) buildPolySurface(o); else buildSurface(o); }
-    else if (K.plant) buildPlant(o); else if (G === 'garten') buildGardenEl(o); else if (G === 'bewaesserung') buildIrrigation(o); else if (G === 'licht') buildLight(o); else buildTree(o);
-    if (K.plant || G === 'licht' || G === 'bewaesserung' || (G === 'garten' && !['pergola', 'spielturm', 'hochbeet'].includes(o.k))) continue; // kleine Dinge ohne Schild
+    else if (K.plant) buildPlant(o); else if (G === 'anbau') buildAnbau(o); else if (G === 'garten') buildGardenEl(o); else if (G === 'bewaesserung') buildIrrigation(o); else if (G === 'licht') buildLight(o); else buildTree(o);
+    if (K.plant || G === 'licht' || G === 'bewaesserung' || G === 'anbau' || (G === 'garten' && !['pergola', 'spielturm', 'hochbeet'].includes(o.k))) continue; // kleine Dinge ohne Schild
     const top = G === 'bau' ? floorY(o) + o.h + .6 : G === 'pflanze' ? o.h + .3 : G === 'garten' ? o.h + .4 : .5;
     label(o.name, [o.x, top, o.z], '', { kind: 'obj' }, '#ff6a2b');
   }
@@ -1051,7 +1052,7 @@ function gardenCard(o) {
   if (K.g === 'licht') { const W = Math.round(K.lm / 100);
     return `<div class="g2"><label class="f">Stromkreis<select data-gd="circ">${opts(['A', 'B', 'C', 'D'].map(c => [c, 'Kreis ' + c]), o.circ)}</select></label><label class="f">Schaltung<select data-gd="sw">${opts(Object.entries(SWITCHING), o.sw)}</select></label></div>
     <p class="note" style="margin:0">${K.lm} lm, etwa ${W} W LED · Leitung im Erdreich (NYY-J 3 × 1,5 mm², 60 cm tief, mit Trassenband) vom Haus${o.sw === 'smart' ? ' · Smart Home: Aktor in der Verteilung vorsehen; Auswahl des Systems mit der Elektrofachkraft' : ''}.</p>`; }
-  if (K.g === 'garten' || K.g === 'bewaesserung') return `<div class="g2"><label class="f">Höhe m<input type="number" step=".05" data-o="h" value="${+(+o.h).toFixed(2)}"></label>${K.price ? `<p class="note" style="margin:0;align-self:end">Richtpreis ${eur(K.price)}${K.r ? ` · Wurfweite ${fmt(K.r)} m` : ''}</p>` : ''}</div>`;
+  if (K.g === 'garten' || K.g === 'bewaesserung' || K.g === 'anbau') return `${K.hint ? `<p class="note" style="margin:0">${esc(K.hint)}</p>` : ''}<div class="g2"><label class="f">Höhe m<input type="number" step=".05" data-o="h" value="${+(+o.h).toFixed(2)}"></label>${K.price ? `<p class="note" style="margin:0;align-self:end">Richtpreis ${eur(K.price)}${K.r ? ` · Wurfweite ${fmt(K.r)} m` : ''}</p>` : ''}</div>`;
   if (o.k === 'teich') { const c = pondCalc(o), t = o.tech || {};
     return `<label class="ck"><input type="checkbox" data-gd="zones" ${o.zones !== false ? 'checked' : ''}> mit Sumpf-, Flach- und Tiefwasserzone</label>
     <div style="display:flex;flex-wrap:wrap;gap:4px 14px">${[['pumpe', 'Pumpe'], ['filter', 'Filter'], ['skimmer', 'Skimmer'], ['uv', 'UV-Klärer'], ['bachlauf', 'Bachlauf'], ['licht', 'Beleuchtung']].map(([k, n]) => `<label class="ck"><input type="checkbox" data-tech="${k}" ${t[k] ? 'checked' : ''}> ${n}</label>`).join('')}</div>
@@ -1073,6 +1074,19 @@ function gardenSummary() {
   const by = {}; for (const o of L) { (by[o.circ || 'A'] ||= []).push(o); }
   return `<div class="h3">Außenbeleuchtung</div><table class="tbl"><thead><tr><th>Kreis</th><th>Leuchten</th><th>Leistung</th><th>Schaltung</th></tr></thead><tbody>${Object.entries(by).sort().map(([c, os]) => `<tr><td>${c}</td><td>${os.length}</td><td>ca. ${Math.round(os.reduce((a, o) => a + KINDS[o.k].lm / 100, 0))} W</td><td>${[...new Set(os.map(o => SWITCHING[o.sw]))].map(esc).join(', ')}</td></tr>`).join('')}</tbody></table>
   <p class="note" style="margin:0">Außenstromkreise mit FI-Schutzschalter (30 mA), Leuchten mindestens IP44, im Boden IP67. Smart-Home-Steuerung ist hier nur als Hinweis vermerkt. Nachtansicht: Knopf „Nacht“ oben rechts.</p>`;
+}
+// Anbauten: Balkon, Glasdach, Wintergarten, Vordach, Markise (lokal: vorn −z, Hausseite +z)
+function buildAnbau(o) {
+  const g = placed(o, { obj: o.id, anbau: 1 }), w = o.w, d = o.d, h = o.h, c = KINDS[o.k].col, B = (bw, bh, bd, x, y, z, col = c, m) => gbox(g, bw, bh, bd, col, x, y, z, m), glass = mat('#bcd6e3', { transparent: true, opacity: .35, roughness: .05 });
+  switch (o.k) {
+    case 'balkon': B(w, .2, d, 0, h - .1, 0, '#b9b4ab'); for (const sx of [-1, 1]) B(.12, h - .2, .12, sx * (w / 2 - .1), (h - .2) / 2, -d / 2 + .1, '#8d9399'); B(w, 1.0, .02, 0, h + .5, -d / 2 + .02, '', glass); for (const sx of [-1, 1]) B(.02, 1.0, d, sx * w / 2, h + .5, 0, '', glass); B(w, .05, .06, 0, h + 1.02, -d / 2 + .02, '#8d9399'); break;
+    case 'terrassendach': for (const sx of [-1, 1]) B(.12, h - .1, .12, sx * (w / 2 - .06), (h - .1) / 2, -d / 2 + .06); B(w, .16, .12, 0, h - .1, -d / 2 + .06); B(w, .16, .12, 0, h + .15, d / 2 - .06); { const roof = B(w, .02, d, 0, h + .03, 0, '', glass); roof.rotation.x = Math.atan2(.25, d); } for (let x = -w / 2; x <= w / 2 + .01; x += w / Math.max(2, Math.round(w / .8))) B(.06, .1, d, x, h + .05, 0); break;
+    case 'wintergarten': B(w, .15, d, 0, .075, 0, '#b9b4ab'); for (const [x, z, ww, dd] of [[0, -d / 2, w, .02], [-w / 2, 0, .02, d], [w / 2, 0, .02, d]]) B(ww, h - .15, dd, x, .15 + (h - .15) / 2, z, '', glass); for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(.08, h, .08, sx * (w / 2 - .04), h / 2, sz * (d / 2 - .04)); for (let x = -w / 2; x <= w / 2 + .01; x += 1) B(.05, .05, d, x, h, 0); { const roof = B(w, .02, d, 0, h + .1, 0, '', glass); roof.rotation.x = Math.atan2(.3, d); } break;
+    case 'vordach': B(w, .08, d, 0, h, 0, '', glass); B(w, .06, .06, 0, h - .03, -d / 2 + .03); for (const sx of [-1, 1]) { const s = B(.03, .03, d * 1.1, sx * (w / 2 - .1), h + .35, 0, '#8d9399'); s.rotation.x = -.45; } break;
+    case 'markise': B(w, .25, .25, 0, h, d / 2 - .12, '#e8e6e1'); { const tuch = B(w, .01, d, 0, h - .4, 0); tuch.rotation.x = -Math.atan2(.6, d); } B(w, .2, .03, 0, h - .9, -d / 2, c); break;
+    default: B(w, h, d, 0, h / 2, 0);
+  }
+  g.traverse(m => { if (m.isMesh) objPick.push(m); });
 }
 /* ---------- Innenausbau in 3D: Möbel, Elektro, Türen, Treppen ---------- */
 const tY = (x, z) => terrainY(S.terrain, S.plot, x, z);
@@ -1270,7 +1284,7 @@ function build() {
       label([r.name, fmt(roomArea(r), 1) + ' m²' + (n ? ` · ${n} Foto${n > 1 ? 's' : ''}` : '')], [h.x + r.x + r.w / 2, fy(f) + .1, h.z + r.z + r.d / 2], 'room', { kind: 'room', f });
     });
   });
-  if (!isFree()) { buildRoof(); buildWings(cut); } buildRoofOps(); buildPv(); buildItems(cut); buildFinishes(cut);
+  if (!isFree()) { buildRoof(); buildWings(cut); } buildRoofOps(); buildPv(); buildItems(cut); buildFinishes(cut); buildFacade(); if (FAC().roofMat) applyRoofCover(world);
   for (const ch of model.chs || []) { const w2 = ch.thin ? .2 : .45; box(w2, ch.top - ch.y0, w2, ch.thin ? '#b7bcc2' : '#9b8f84', ch.x, (ch.y0 + ch.top) / 2, ch.z, { chim: 1, f: ch.f }); if (!ch.thin) box(w2 + .1, .08, w2 + .1, '#6d655d', ch.x, ch.top + .04, ch.z, { chim: 1, roof: 1 }); label(ch.name, [ch.x, ch.top + .3, ch.z], '', { kind: 'dev', out: 1, m: 'heizung' }, '#8a6d55'); }
   const segs = {}, joints = {};
   model.rts.forEach(rt => {
@@ -1779,6 +1793,10 @@ function finTex(pat, col, tile = .3) {
   else if (pat === 'fliese') { size = tile * 2; g.strokeStyle = sh(.72, .9); g.lineWidth = 3; for (let i = 0; i <= 2; i++) { g.beginPath(); g.moveTo(i * N / 2, 0); g.lineTo(i * N / 2, N); g.moveTo(0, i * N / 2); g.lineTo(N, i * N / 2); g.stroke(); } for (let j = 0; j < 400; j++) { g.fillStyle = sh(.92 + R() * .12, .25); g.fillRect(R() * N, R() * N, 2, 2); } }
   else if (pat === 'ziegel') { size = 1; const rh = N / 14; for (let i = 0; i < 14; i++) for (let j = -1; j < 5; j++) { g.fillStyle = sh(.8 + R() * .3); g.fillRect(j * N / 4 + (i % 2) * N / 8 + 2, i * rh + 2, N / 4 - 4, rh - 4); } }
   else if (pat === 'paneel') { size = 1.2; for (let i = 0; i < 8; i++) { g.fillStyle = sh(.85 + R() * .25); g.fillRect(i * N / 8, 0, N / 8, N); g.fillStyle = sh(.55, .8); g.fillRect(i * N / 8, 0, 2, N); } }
+  else if (pat === 'dachziegel') { size = 1.2; const rows = 8, cols = 6; for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const x = j * N / cols, y = i * N / rows; g.fillStyle = sh(.85 + R() * .25); g.beginPath(); g.moveTo(x + 2, y); g.lineTo(x + N / cols - 2, y); g.lineTo(x + N / cols - 2, y + N / rows - 6); g.quadraticCurveTo(x + N / cols / 2, y + N / rows + 4, x + 2, y + N / rows - 6); g.fill(); g.fillStyle = sh(.55, .6); g.fillRect(x, y + N / rows - 3, N / cols, 3); } }
+  else if (pat === 'schiefer') { size = .9; for (let i = 0; i < 10; i++) for (let j = -1; j < 8; j++) { const x = j * 34 + (i % 2) * 17, y = i * 26; g.fillStyle = sh(.8 + R() * .35); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 32, y); g.lineTo(x + 32, y + 18); g.quadraticCurveTo(x + 16, y + 30, x, y + 22); g.fill(); g.strokeStyle = sh(.5, .6); g.stroke(); } }
+  else if (pat === 'stehfalz') { size = 2; for (let i = 0; i < 4; i++) { g.fillStyle = sh(.95 + R() * .08); g.fillRect(i * N / 4, 0, N / 4, N); g.fillStyle = sh(1.35); g.fillRect(i * N / 4, 0, 3, N); g.fillStyle = sh(.6); g.fillRect(i * N / 4 + 3, 0, 2, N); } }
+  else if (pat === 'gruen') { size = 1.5; for (let j = 0; j < 5000; j++) { g.fillStyle = ['#6f8f45', '#8aa35a', '#a7b56a', '#c98aa8', '#d9c36a'][j % 17 === 0 ? 3 + (j % 2) : j % 3]; g.fillRect(R() * N, R() * N, 2 + R() * 3, 2 + R() * 3); } }
   else if (pat === 'muster') { size = .53; g.fillStyle = sh(.82); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.beginPath(); g.ellipse(i * 64 + 32 + (j % 2) * 32, j * 64 + 32, 12, 22, 0, 0, Math.PI * 2); g.fill(); } }
   else if (pat === 'teppich' || pat === 'kork' || pat === 'putz' || pat === 'beton' || pat === 'kalk' || pat === 'vlies' || pat === 'terrazzo') {
     size = pat === 'beton' ? 2 : 1; const n = pat === 'terrazzo' ? 900 : pat === 'teppich' ? 6000 : 3000;
@@ -1802,7 +1820,7 @@ function openingsLocal(f) {
   if (isFree()) for (const w of wallsOf(f)) for (const o of wallOps(w)) { const q = pathAt(wallPath(w), o.pos); out.push({ c: q.p, d: q.d, w: o.w, sill: o.sill, h: o.h }); }
   else for (const side of ['front', 'back', 'left', 'right']) for (const o of openings(side, f)) {
     const c = (o.a + o.b) / 2, hor = side === 'front' || side === 'back';
-    out.push({ c: side === 'front' ? [c, T / 2] : side === 'back' ? [c, h.d - T / 2] : side === 'left' ? [T / 2, c] : [h.w - T / 2, c], d: hor ? [1, 0] : [0, 1], w: o.b - o.a, sill: o.y0, h: o.y1 - o.y0 });
+    out.push({ c: side === 'front' ? [c, T / 2] : side === 'back' ? [c, h.d - T / 2] : side === 'left' ? [T / 2, c] : [h.w - T / 2, c], d: hor ? [1, 0] : [0, 1], w: o.b - o.a, sill: o.y0, h: o.y1 - o.y0, garage: !!o.garage });
   }
   for (const it of S.items.filter(i => i.k === 'innentuer' && !i.b && i.f === f)) out.push({ c: [it.x, it.z], d: [Math.cos(it.rot * RAD), Math.sin(it.rot * RAD)], w: it.w, sill: 0, h: 2.01, door: 1 });
   return out;
@@ -1991,6 +2009,95 @@ function bindFinCard(el, r) {
   }));
   el.querySelector('[data-finall]')?.addEventListener('click', () => { push(); const src = JSON.stringify(r.fin || null); let n = 0; for (const q of S.rooms.filter(q => q.type === r.type && q !== r && !q.b)) { if (src === 'null') delete q.fin; else q.fin = JSON.parse(src); n++; } commit(); toast(`Oberflächen auf ${n} weitere Räume übertragen.`); });
   el.querySelector('[data-finreset]')?.addEventListener('click', () => { push(); delete r.fin; commit(); });
+}
+/* ---------- Fassade, Sockel, Fenster und Dacheindeckung (2.2) ---------- */
+const FAC0 = { mat: 'putz', col: '#efe9df', upper: null, sockel: 'putz_dunkel', sockelH: .5, win: '#f4f4f2', roll: true, sill: true, roofMat: null };
+const FAC = () => ({ ...FAC0, ...(S.facade || {}) });
+// Außenumriss eines Geschosses (Hauskoordinaten, gegen den Uhrzeigersinn): freier Grundriss oder Rechteck mit Flügeln
+function houseOutline(f) {
+  if (isFree()) return footprint(f);
+  const h = H(), rects = [[0, 0, h.w, h.d], ...S.wings.filter(q => wingOnFloor(q, f)).map(wingRect)];
+  if (rects.length === 1) return [[0, 0], [h.w, 0], [h.w, h.d], [0, h.d]];
+  const segs = rects.flatMap(([a, b, c, d]) => [[[a, b], [c, b]], [[c, b], [c, d]], [[c, d], [a, d]], [[a, d], [a, b]]]).map(([a, b]) => ({ a, b }));
+  const fs = wallFaces(segs).filter(q => q.area < -.5).sort((x, y) => x.area - y.area); return fs[0] ? [...fs[0].p].reverse() : [[0, 0], [h.w, 0], [h.w, h.d], [0, h.d]];
+}
+// Außenöffnungen eines Geschosses (ohne Innentüren)
+const extOpenings = f => openingsLocal(f).filter(o => !o.door || o.extDoor);
+function facadeStrips(f, y0, y1, ring) {
+  const P = polyArea(ring) < 0 ? [...ring].reverse() : ring, n = P.length, ops = extOpenings(f), out = [], deco = [];
+  for (let i = 0; i < n; i++) {
+    const a = P[i], b = P[(i + 1) % n], L = V2.dist(a, b); if (L < .05) continue; const u = V2.mul(V2.sub(b, a), 1 / L), nn = [u[1], -u[0]], A = V2.add(a, V2.mul(nn, .012)), cuts = [];
+    for (const o of ops) { if (Math.abs(u[0] * o.d[1] - u[1] * o.d[0]) > .25) continue; const v = V2.sub(o.c, a), s = v[0] * u[0] + v[1] * u[1], dd = Math.abs(v[0] * u[1] - v[1] * u[0]); if (dd > .7 || s < -.1 || s > L + .1) continue; const s0 = clamp(s - o.w / 2, 0, L), s1 = clamp(s + o.w / 2, 0, L); if (s1 - s0 > .05) { cuts.push([s0, s1, o]); deco.push({ p: V2.add(A, V2.mul(u, (s0 + s1) / 2)), u, nn, w: s1 - s0, o }); } }
+    cuts.sort((x, y) => x[0] - y[0]); let s = 0; const put = (p, q, ya, yb) => { if (q - p > .01 && yb - ya > .01) out.push({ a: V2.add(A, V2.mul(u, p)), b: V2.add(A, V2.mul(u, q)), s0: p, y0: ya, y1: () => yb }); };
+    for (const [s0, s1, o] of cuts) { if (s0 > s) put(s, s0, y0, y1); const oy0 = fy(f) + o.sill, oy1 = oy0 + o.h; put(s0, s1, y0, Math.min(y1, oy0)); put(s0, s1, Math.max(y0, oy1), y1); s = Math.max(s, s1); }
+    put(s, L, y0, y1);
+  }
+  return { strips: out, deco };
+}
+function facadeMat(key, col) { const F = FACADE[key] || FACADE.putz; return finMat(F.pat, col || F.col, F.tile || .3); }
+function buildFacade() {
+  if (ui.mode !== 'aussen' && ui.mode !== 'begehen' || isCut()) return;
+  const h = H(), F = FAC(), fl = FL().filter(f => f >= 0 && !isDG(f)); if (!fl.length) return; const grp = new THREE.Group(); grp.position.set(h.x, 0, h.z);
+  const S0 = SOCKEL[F.sockel] || SOCKEL.putz_dunkel, sTop = Math.max(fy(fl[0]) + .05, F.sockelH), winM = mat(F.win), alu = mat('#c8c8c3'), box3 = (w, hh, d, p, y, u, m) => { const o = new THREE.Mesh(boxG, m); o.scale.set(w, hh, d); o.position.set(p[0], y, p[1]); o.rotation.y = -Math.atan2(u[1], u[0]); o.castShadow = true; grp.add(o); };
+  fl.forEach((f, i) => {
+    const ring = houseOutline(f); if (!ring) return; const ya = i === 0 ? sTop : fy(f), yb = fy(f) + fH(f), { strips, deco } = facadeStrips(f, ya, yb, ring);
+    const upper = F.upper && i > 0, m = upper ? facadeMat(F.upper.mat, F.upper.col) : facadeMat(F.mat, F.col);
+    if (strips.length) grp.add(new THREE.Mesh(stripGeo(strips), m));
+    if (i === 0) { const sk = facadeStrips(f, -.25, sTop, ring); if (sk.strips.length) grp.add(new THREE.Mesh(stripGeo(sk.strips), finMat(S0.pat, S0.col))); }
+    for (const { p, u, nn, w, o } of deco) { // Rahmen, Fensterbank, Rollladenkasten
+      const y0 = fy(f) + o.sill, y1 = y0 + o.h, c = V2.sub(p, V2.mul(nn, .05));
+      box3(w, .06, .07, c, y1 - .03, u, winM); box3(.06, o.h, .07, V2.add(c, V2.mul(u, -w / 2 + .03)), (y0 + y1) / 2, u, winM); box3(.06, o.h, .07, V2.add(c, V2.mul(u, w / 2 - .03)), (y0 + y1) / 2, u, winM);
+      if (o.sill > .05) { box3(w, .06, .07, c, y0 + .03, u, winM); if (F.sill) box3(w + .1, .03, .2, V2.add(p, V2.mul(nn, .06)), y0 - .015, u, alu); }
+      if (F.roll && !o.garage) box3(w + .04, .2, .14, V2.add(p, V2.mul(nn, .05)), y1 + .1, u, winM);
+    }
+  });
+  add(grp, { facade: 1 });
+}
+// Dacheindeckung: Textur auf die Dachflächen legen (UV aus den Koordinaten der Fläche)
+function applyRoofCover(root) {
+  const R = ROOFMAT[FAC().roofMat]; if (!R) return; const m = finMat(R.pat, H().roofColor || R.col, .3);
+  root.traverse(o => { if (!o.isMesh || !o.geometry?.attributes.position || o.material?.userData?.keep) return; const c = o.material?.color; if (!c || c.getHexString() !== new THREE.Color(H().roofColor).getHexString()) return;
+    const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(), p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { uv[i * 2] = p.getX(i); uv[i * 2 + 1] = p.getZ(i); } g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); o.geometry = g; o.material = m; });
+}
+// Mengen für Fassade, Sockel, Fensterbänke, Rollläden und Dacheindeckung
+function facadeQty() {
+  const F = FAC(), fl = FL().filter(f => f >= 0 && !isDG(f)), rows = []; let area = 0, up = 0, sockel = 0, nWin = 0, nRoll = 0, sillLen = 0;
+  fl.forEach((f, i) => { const ring = houseOutline(f); if (!ring) return; const per = ring.reduce((s, q, k) => s + V2.dist(q, ring[(k + 1) % ring.length]), 0), hh = fH(f) - (i === 0 ? Math.max(0, F.sockelH - fy(f)) : 0), ops = extOpenings(f), opA = ops.reduce((s, o) => s + o.w * o.h, 0), net = Math.max(0, per * hh - opA);
+    if (F.upper && i > 0) up += net; else area += net; if (i === 0) sockel = per * (F.sockelH + .25); nWin += ops.filter(o => o.sill > .05).length; nRoll += ops.filter(o => !o.garage).length; sillLen += ops.filter(o => o.sill > .05).reduce((s, o) => s + o.w + .1, 0); });
+  const Fm = FACADE[F.mat] || FACADE.putz; rows.push({ n: Fm.n + (F.upper ? ' (Erdgeschoss)' : ''), q: area, u: 'm²', p: Fm.price });
+  if (F.upper) { const U = FACADE[F.upper.mat] || FACADE.putz; rows.push({ n: U.n + ' (Obergeschosse)', q: up, u: 'm²', p: U.price }); }
+  const So = SOCKEL[F.sockel] || SOCKEL.putz_dunkel; rows.push({ n: So.n, q: sockel, u: 'm²', p: So.price });
+  if (F.sill) rows.push({ n: 'Fensterbänke außen (Alu)', q: sillLen, u: 'm', p: 45 });
+  if (F.roll) rows.push({ n: 'Rollläden mit Kasten', q: nRoll, u: 'Stück', p: 480 });
+  const R = ROOFMAT[F.roofMat]; if (R) { const p = houseRoof(), b = polyBox(roofFootprint() || [[0, 0], [1, 1]]), A = (b[2] - b[0] + 2 * OV) * (b[3] - b[1] + 2 * OV) / Math.cos((H().roof === 'flach' ? 0 : H().pitch) * RAD); rows.push({ n: R.n, q: A, u: 'm²', p: R.price }); void p; }
+  return { rows, total: rows.reduce((s, r) => s + r.q * r.p, 0), nWin };
+}
+// Seitenleiste: Fassade und Dacheindeckung
+function facadeCard() {
+  const F = FAC(), o = (list, v) => list.map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${esc(n)}</option>`).join(''), q = facadeQty();
+  return `<details class="fac" ${ui.facOpen ? 'open' : ''}><summary class="h3" style="cursor:pointer">Fassade und Dacheindeckung</summary>
+  <div class="g2"><label class="f">Fassade<select data-fac="mat">${o(Object.entries(FACADE).map(([k, v]) => [k, v.n]), F.mat)}</select></label><label class="f">Farbe<span style="display:flex;gap:4px"><select data-fac="shade" style="flex:1">${shadeOpts(SHADES.find(s => s[2] === F.col)?.[0] || '')}</select><input type="color" data-fac="col" value="${F.col}" aria-label="Fassadenfarbe"></span></label></div>
+  <label class="ck"><input type="checkbox" data-fac="upperOn" ${F.upper ? 'checked' : ''}> Obergeschosse anders (z. B. Holz über Putz)</label>
+  ${F.upper ? `<div class="g2"><label class="f">Obergeschosse<select data-fac="upper.mat">${o(Object.entries(FACADE).map(([k, v]) => [k, v.n]), F.upper.mat)}</select></label><label class="f">Farbe<input type="color" data-fac="upper.col" value="${F.upper.col}"></label></div>` : ''}
+  <div class="g2"><label class="f">Sockel<select data-fac="sockel">${o(Object.entries(SOCKEL).map(([k, v]) => [k, v.n]), F.sockel)}</select></label><label class="f">Sockelhöhe m<input type="number" step=".05" min="0" max="1.5" data-fac="sockelH" value="${F.sockelH}"></label>
+  <label class="f">Fenster und Türen<select data-fac="win">${o(WINCOL, F.win)}</select></label><label class="f">Dacheindeckung<select data-fac="roofMat"><option value="">nur Farbe</option>${o(Object.entries(ROOFMAT).map(([k, v]) => [k, v.n]), F.roofMat)}</select></label></div>
+  <label class="ck"><input type="checkbox" data-fac="roll" ${F.roll ? 'checked' : ''}> Rollläden mit Kasten</label> <label class="ck"><input type="checkbox" data-fac="sill" ${F.sill ? 'checked' : ''}> Fensterbänke außen</label>
+  <table class="tbl"><tbody>${q.rows.map(r => `<tr><td>${esc(r.n)}</td><td style="text-align:right">${fmt(r.q, r.u === 'Stück' ? 0 : 1)} ${r.u}</td><td style="text-align:right">${eur(r.q * r.p)}</td></tr>`).join('')}</tbody></table>
+  <p class="note" style="margin:0">Richtpreise eingebaut. Fassade und Dach stecken in den Baukosten je m² schon mit einem Standard drin; nur Rollläden und Anbauten kommen in der Kostenschätzung dazu. Balkon, Terrassendach, Wintergarten, Vordach und Markise findest du unter Außenanlagen → Anbauten am Haus.</p></details>`;
+}
+function bindFacadeCard() {
+  const d = $('details.fac'); if (!d) return; d.ontoggle = () => { ui.facOpen = d.open; };
+  d.querySelectorAll('[data-fac]').forEach(inp => inp.addEventListener('change', () => {
+    push(); const F = S.facade = { ...FAC() }, k = inp.dataset.fac, v = inp.type === 'checkbox' ? inp.checked : inp.value;
+    if (k === 'mat') { F.mat = v; F.col = FACADE[v].col; } else if (k === 'shade') { const s = SHADES.find(q => q[0] === v); if (s) F.col = s[2]; }
+    else if (k === 'upperOn') F.upper = v ? { mat: 'holz_v', col: FACADE.holz_v.col } : null;
+    else if (k === 'upper.mat') F.upper = { mat: v, col: FACADE[v].col }; else if (k === 'upper.col') F.upper = { ...F.upper, col: v };
+    else if (k === 'sockelH') F.sockelH = clamp(+v || 0, 0, 1.5);
+    else if (k === 'roofMat') { F.roofMat = v || null; if (v) H().roofColor = ROOFMAT[v].col; }
+    else F[k] = v;
+    if (['mat', 'shade', 'col', 'upperOn', 'upper.mat', 'upper.col'].includes(k)) H().color = F.upper ? F.upper.col : F.col; // Giebel und Gauben passend
+    commit();
+  }));
 }
 /* ---------- Kamera / Modi ---------- */
 const walk = { yaw: 0, pitch: 0, pos: new THREE.Vector3(), keys: {} };
@@ -2465,6 +2572,7 @@ function renderHaus() {
     <label class="f">Neigung °<input type="number" step="1" data-q="pitch" value="${q.pitch}"></label><label class="f">First<select data-q="ridge"><option value="x">quer</option><option value="z" ${q.ridge === 'z' ? 'selected' : ''}>längs</option></select></label></div></div>`).join('')}
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="wgL">+ L-Form</button><button class="btn" id="wgU">+ U-Form</button><button class="btn" id="wgT">+ T-Form</button><button class="btn" id="wgAdd">+ Flügel</button></div>
   <p class="note" style="margin:0">Versatz = Lage entlang der Hausseite ab linker bzw. vorderer Ecke. Räume im Flügel zeichnest du im selben Geschoss wie im Haus; eine Innentür auf der Hauswand wird zum Durchgang.</p>${isFree() ? '-->' : ''}
+  ${facadeCard()}
   ${!simpleRoof() ? '<p class="note" style="margin:0">Gauben, Dachfenster und die PV-Belegung gibt es für Sattel-, Pult- und Flachdach über einer rechteckigen Grundfläche.</p>' : ''}${h.roof !== 'flach' && simpleRoof() ? `<div class="h3">Dachfenster und Gauben</div>
   ${S.roofOps.map((q, i) => `<div class="obj" data-ro="${i}"><div class="top"><b>${q.k === 'gaube' ? 'Gaube' : 'Dachfenster'}</b><button class="x" data-del aria-label="Löschen">×</button></div><div class="g4">
     <label class="f">Dachfläche<select data-q="face"><option value="0">${h.ridge === 'x' ? 'vorn (Straße)' : 'links'}</option>${h.roof === 'sattel' ? `<option value="1" ${q.face ? 'selected' : ''}>${h.ridge === 'x' ? 'hinten' : 'rechts'}</option>` : ''}</select></label>
@@ -2497,6 +2605,7 @@ function renderHaus() {
   const addW = list => { push(); S.wings.push(...list); commit(); toast('Flügel angelegt – Maße in der Seitenleiste anpassen, Räume im Grundriss zeichnen.'); };
   $('#freeOn')?.addEventListener('click', async () => { if (!await ask('Freien Grundriss beginnen', '<p>Haus, Flügel, Innenwände, Fenster und Türen werden in einzelne Wände umgewandelt. Danach kannst du jede Wand verschieben, schräg stellen oder als Bogen zeichnen.</p><p class="note">Das ausgebaute Dachgeschoss wird dabei vorerst ausgeschaltet; geneigte Dächer über freien Grundrissen folgen in der nächsten Vorabversion. Rückgängig mit Strg+Z.</p>', [['Abbrechen', ''], ['Umwandeln', 'ok', 1]])) return; push(); toFree(); commit(); toast('Grundriss umgewandelt – Wände im Grundriss anklicken und ziehen.'); });
   $('#freeOff')?.addEventListener('click', async () => { if (!await ask('Zurück zum Rechteck-Haus', '<p>Alle Wände werden entfernt, das Haus wird wieder ein Rechteck mit den heutigen Außenmaßen. Räume behalten ihr umschließendes Rechteck. Rückgängig mit Strg+Z.</p>', [['Abbrechen', ''], ['Zurück zum Rechteck', 'ok', 2]])) return; push(); delete h.mode; S.walls = []; S.ops = (S.ops || []).filter(o => !o.wall); if (!S.ops.length) S.ops = null; HR().forEach(r => delete r.poly); commit(); });
+  bindFacadeCard();
   if ($('#wgL')) $('#wgL').onclick = () => addW([wg('back', 0, Math.min(5, h.w / 2), 5, 'Flügel L')]);
   if ($('#wgU')) $('#wgU').onclick = () => addW([wg('back', 0, Math.min(4.5, h.w / 3), 5, 'Flügel links'), wg('back', h.w - Math.min(4.5, h.w / 3), Math.min(4.5, h.w / 3), 5, 'Flügel rechts')]);
   if ($('#wgT')) $('#wgT').onclick = () => addW([wg('back', h.w / 2 - 2.5, 5, 5, 'Flügel T')]);
@@ -2821,7 +2930,8 @@ function costMeasures() {
   add('wallbox', S.objects.filter(o => (o.k === 'garage' || o.k === 'doppelgarage') && o.conn?.strom).length);
   if (S.pv.on) add('pv', pvNow().kwp);
   const area = o => o.shape === 'oval' ? Math.PI * o.w * o.d / 4 : o.w * o.d;
-  for (const o of S.objects) { const K = KINDS[o.k]; if (K.g === 'bau') add('b_' + o.k, area(o)); else if (K.g === 'wasser') add(o.k, area(o)); else if (K.g === 'flaeche') add('f_' + (o.mat === 'beton' ? 'pflaster' : o.mat), objArea(o)); else if (K.plant) add('pflanzen', (PLANTS[o.sp]?.price || 0) * (o.n || 1)); else if (K.g === 'garten' || K.g === 'bewaesserung') add('garten_el', K.price || 0); else if (K.g === 'licht') add('aussenlicht', K.price || 0); else add('baum', 1); }
+  for (const o of S.objects) { const K = KINDS[o.k]; if (K.g === 'bau') add('b_' + o.k, area(o)); else if (K.g === 'wasser') add(o.k, area(o)); else if (K.g === 'flaeche') add('f_' + (o.mat === 'beton' ? 'pflaster' : o.mat), objArea(o)); else if (K.plant) add('pflanzen', (PLANTS[o.sp]?.price || 0) * (o.n || 1)); else if (K.g === 'garten' || K.g === 'bewaesserung') add('garten_el', K.price || 0); else if (K.g === 'licht') add('aussenlicht', K.price || 0); else if (K.g === 'anbau') add('anbau', K.price || 0); else add('baum', 1); }
+  if (S.facade?.roll) add('rolllaeden', facadeQty().rows.find(r => r.n.startsWith('Rollläden'))?.q || 0);
   for (const f of S.fences) { const L = fenceLength(f) - (f.gates || []).reduce((a, g) => a + g.w, 0); add('z_' + f.t, f.t === 'mauer' || f.t === 'gabione' ? L * f.h : L); for (const g of f.gates || []) add('t_' + g.k, 1); }
   return M;
 }
@@ -3354,7 +3464,7 @@ function sitePrims() {
   [[[0, mz], [h.x, mz]], [[h.x + h.w, mz], [P.w, mz]], [[mx, 0], [mx, h.z]], [[mx, h.z + h.d], [mx, P.d]]].forEach(([a, b]) => { const L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L < .2) return; pl('BEMASSUNG', [a, b]); tx('BEMASSUNG', (a[0] + b[0]) / 2 + .15, (a[1] + b[1]) / 2 + .15, fmt(L), .3, 'c'); });
   tx('BEMASSUNG', P.w / 2, P.d + .5, `Grundstück ${fmt(P.w)} × ${fmt(P.d)} m = ${fmt(P.w * P.d, 0)} m²`, .4, 'c');
   for (const o of S.objects) {
-    const K = KINDS[o.k], Lr = { bau: 'NEBENGEBAEUDE', wasser: 'WASSER', flaeche: 'FLAECHEN', pflanze: 'BAEUME', garten: 'FLAECHEN', bewaesserung: 'WASSER', licht: 'ELEKTRO' }[K.g];
+    const K = KINDS[o.k], Lr = { bau: 'NEBENGEBAEUDE', wasser: 'WASSER', flaeche: 'FLAECHEN', pflanze: 'BAEUME', garten: 'FLAECHEN', bewaesserung: 'WASSER', licht: 'ELEKTRO', anbau: 'NEBENGEBAEUDE' }[K.g];
     if (K.plant) { const s = plantSize(PLANTS[o.sp], ui.gy ?? 5); out.push({ L: Lr, t: 'ci', x: o.x, y: o.z, r: Math.max(.1, s.b / 2) }); if (s.b > 1.2) tx('TEXT', o.x, o.z - .3, PLANTS[o.sp].bot, .22, 'c'); continue; }
     if (K.g === 'licht') { out.push({ L: Lr, t: 'ci', x: o.x, y: o.z, r: .15 }); tx('TEXT', o.x + .25, o.z, `${o.circ || 'A'}`, .25); continue; }
     if (o.k === 'regner') { out.push({ L: Lr, t: 'ci', x: o.x, y: o.z, r: K.r }); continue; }

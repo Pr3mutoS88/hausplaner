@@ -210,3 +210,33 @@ export function finishQty(fin, geo) {
   }
   return rows;
 }
+
+// Fassade und Dacheindeckung (2.2); price: Richtpreis je m² eingebaut
+export const FACADE = {
+  putz: { n: 'Putz (WDVS)', pat: 'putz', col: '#efe9df', price: 140 },
+  putz_glatt: { n: 'Putz glatt (Edelputz)', pat: 'kalk', col: '#f2f0eb', price: 150 },
+  klinker: { n: 'Klinker', pat: 'ziegel', col: '#9a4a32', price: 190, tile: .3 },
+  klinker_hell: { n: 'Klinker hell', pat: 'ziegel', col: '#c9b28f', price: 190 },
+  holz_v: { n: 'Holzschalung senkrecht', pat: 'paneel', col: '#a07a52', price: 165 },
+  holz_grau: { n: 'Holzschalung vergraut', pat: 'paneel', col: '#8f8a80', price: 165 },
+  faserzement: { n: 'Faserzementplatten', pat: 'fliese', col: '#7d8186', price: 175, tile: 1.2 },
+  naturstein: { n: 'Naturstein-Verblender', pat: 'ziegel', col: '#a8a191', price: 230 },
+  sichtbeton: { n: 'Sichtbeton', pat: 'beton', col: '#a5a39e', price: 210 }
+};
+export const SOCKEL = {
+  putz_dunkel: { n: 'Sockelputz dunkel', pat: 'putz', col: '#6d6a66', price: 90 },
+  klinker: { n: 'Klinkersockel', pat: 'ziegel', col: '#6b3a2a', price: 190 },
+  naturstein: { n: 'Natursteinsockel', pat: 'ziegel', col: '#8b8578', price: 230 },
+  beton: { n: 'Sichtbetonsockel', pat: 'beton', col: '#9d9b96', price: 150 }
+};
+export const ROOFMAT = {
+  ziegel: { n: 'Tondachziegel', pat: 'dachziegel', col: '#a54a32', price: 65 },
+  ziegel_anthrazit: { n: 'Tondachziegel anthrazit', pat: 'dachziegel', col: '#3b3e42', price: 70 },
+  betonstein: { n: 'Betondachstein', pat: 'dachziegel', col: '#5d5f61', price: 45 },
+  schiefer: { n: 'Schiefer', pat: 'schiefer', col: '#3e4247', price: 130 },
+  blech: { n: 'Stehfalz (Zink/Alu)', pat: 'stehfalz', col: '#8d9399', price: 95 },
+  blech_dunkel: { n: 'Stehfalz anthrazit', pat: 'stehfalz', col: '#3b3f44', price: 95 },
+  gruen: { n: 'Gründach (extensiv)', pat: 'gruen', col: '#7d9a52', price: 80 },
+  bitumen: { n: 'Bitumen/Folie (Flachdach)', pat: 'beton', col: '#4a4d50', price: 55 }
+};
+export const WINCOL = [['#f4f4f2', 'Weiß'], ['#383e42', 'Anthrazit (RAL 7016)'], ['#0e0e10', 'Schwarz'], ['#8d9399', 'Alu/Silber'], ['#7a5236', 'Holz Nussbaum'], ['#c09668', 'Holz Eiche'], ['#4e5a4c', 'Tannengrün']];

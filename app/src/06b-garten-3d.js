@@ -125,7 +125,7 @@ function gardenCard(o) {
   if (K.g === 'licht') { const W = Math.round(K.lm / 100);
     return `<div class="g2"><label class="f">Stromkreis<select data-gd="circ">${opts(['A', 'B', 'C', 'D'].map(c => [c, 'Kreis ' + c]), o.circ)}</select></label><label class="f">Schaltung<select data-gd="sw">${opts(Object.entries(SWITCHING), o.sw)}</select></label></div>
     <p class="note" style="margin:0">${K.lm} lm, etwa ${W} W LED · Leitung im Erdreich (NYY-J 3 × 1,5 mm², 60 cm tief, mit Trassenband) vom Haus${o.sw === 'smart' ? ' · Smart Home: Aktor in der Verteilung vorsehen; Auswahl des Systems mit der Elektrofachkraft' : ''}.</p>`; }
-  if (K.g === 'garten' || K.g === 'bewaesserung') return `<div class="g2"><label class="f">Höhe m<input type="number" step=".05" data-o="h" value="${+(+o.h).toFixed(2)}"></label>${K.price ? `<p class="note" style="margin:0;align-self:end">Richtpreis ${eur(K.price)}${K.r ? ` · Wurfweite ${fmt(K.r)} m` : ''}</p>` : ''}</div>`;
+  if (K.g === 'garten' || K.g === 'bewaesserung' || K.g === 'anbau') return `${K.hint ? `<p class="note" style="margin:0">${esc(K.hint)}</p>` : ''}<div class="g2"><label class="f">Höhe m<input type="number" step=".05" data-o="h" value="${+(+o.h).toFixed(2)}"></label>${K.price ? `<p class="note" style="margin:0;align-self:end">Richtpreis ${eur(K.price)}${K.r ? ` · Wurfweite ${fmt(K.r)} m` : ''}</p>` : ''}</div>`;
   if (o.k === 'teich') { const c = pondCalc(o), t = o.tech || {};
     return `<label class="ck"><input type="checkbox" data-gd="zones" ${o.zones !== false ? 'checked' : ''}> mit Sumpf-, Flach- und Tiefwasserzone</label>
     <div style="display:flex;flex-wrap:wrap;gap:4px 14px">${[['pumpe', 'Pumpe'], ['filter', 'Filter'], ['skimmer', 'Skimmer'], ['uv', 'UV-Klärer'], ['bachlauf', 'Bachlauf'], ['licht', 'Beleuchtung']].map(([k, n]) => `<label class="ck"><input type="checkbox" data-tech="${k}" ${t[k] ? 'checked' : ''}> ${n}</label>`).join('')}</div>
@@ -147,4 +147,17 @@ function gardenSummary() {
   const by = {}; for (const o of L) { (by[o.circ || 'A'] ||= []).push(o); }
   return `<div class="h3">Außenbeleuchtung</div><table class="tbl"><thead><tr><th>Kreis</th><th>Leuchten</th><th>Leistung</th><th>Schaltung</th></tr></thead><tbody>${Object.entries(by).sort().map(([c, os]) => `<tr><td>${c}</td><td>${os.length}</td><td>ca. ${Math.round(os.reduce((a, o) => a + KINDS[o.k].lm / 100, 0))} W</td><td>${[...new Set(os.map(o => SWITCHING[o.sw]))].map(esc).join(', ')}</td></tr>`).join('')}</tbody></table>
   <p class="note" style="margin:0">Außenstromkreise mit FI-Schutzschalter (30 mA), Leuchten mindestens IP44, im Boden IP67. Smart-Home-Steuerung ist hier nur als Hinweis vermerkt. Nachtansicht: Knopf „Nacht“ oben rechts.</p>`;
+}
+// Anbauten: Balkon, Glasdach, Wintergarten, Vordach, Markise (lokal: vorn −z, Hausseite +z)
+function buildAnbau(o) {
+  const g = placed(o, { obj: o.id, anbau: 1 }), w = o.w, d = o.d, h = o.h, c = KINDS[o.k].col, B = (bw, bh, bd, x, y, z, col = c, m) => gbox(g, bw, bh, bd, col, x, y, z, m), glass = mat('#bcd6e3', { transparent: true, opacity: .35, roughness: .05 });
+  switch (o.k) {
+    case 'balkon': B(w, .2, d, 0, h - .1, 0, '#b9b4ab'); for (const sx of [-1, 1]) B(.12, h - .2, .12, sx * (w / 2 - .1), (h - .2) / 2, -d / 2 + .1, '#8d9399'); B(w, 1.0, .02, 0, h + .5, -d / 2 + .02, '', glass); for (const sx of [-1, 1]) B(.02, 1.0, d, sx * w / 2, h + .5, 0, '', glass); B(w, .05, .06, 0, h + 1.02, -d / 2 + .02, '#8d9399'); break;
+    case 'terrassendach': for (const sx of [-1, 1]) B(.12, h - .1, .12, sx * (w / 2 - .06), (h - .1) / 2, -d / 2 + .06); B(w, .16, .12, 0, h - .1, -d / 2 + .06); B(w, .16, .12, 0, h + .15, d / 2 - .06); { const roof = B(w, .02, d, 0, h + .03, 0, '', glass); roof.rotation.x = Math.atan2(.25, d); } for (let x = -w / 2; x <= w / 2 + .01; x += w / Math.max(2, Math.round(w / .8))) B(.06, .1, d, x, h + .05, 0); break;
+    case 'wintergarten': B(w, .15, d, 0, .075, 0, '#b9b4ab'); for (const [x, z, ww, dd] of [[0, -d / 2, w, .02], [-w / 2, 0, .02, d], [w / 2, 0, .02, d]]) B(ww, h - .15, dd, x, .15 + (h - .15) / 2, z, '', glass); for (const sx of [-1, 1]) for (const sz of [-1, 1]) B(.08, h, .08, sx * (w / 2 - .04), h / 2, sz * (d / 2 - .04)); for (let x = -w / 2; x <= w / 2 + .01; x += 1) B(.05, .05, d, x, h, 0); { const roof = B(w, .02, d, 0, h + .1, 0, '', glass); roof.rotation.x = Math.atan2(.3, d); } break;
+    case 'vordach': B(w, .08, d, 0, h, 0, '', glass); B(w, .06, .06, 0, h - .03, -d / 2 + .03); for (const sx of [-1, 1]) { const s = B(.03, .03, d * 1.1, sx * (w / 2 - .1), h + .35, 0, '#8d9399'); s.rotation.x = -.45; } break;
+    case 'markise': B(w, .25, .25, 0, h, d / 2 - .12, '#e8e6e1'); { const tuch = B(w, .01, d, 0, h - .4, 0); tuch.rotation.x = -Math.atan2(.6, d); } B(w, .2, .03, 0, h - .9, -d / 2, c); break;
+    default: B(w, h, d, 0, h / 2, 0);
+  }
+  g.traverse(m => { if (m.isMesh) objPick.push(m); });
 }

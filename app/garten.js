@@ -148,6 +148,15 @@ export const GKINDS = {
   teichleuchte: LI('Teich-/Unterwasserleuchte', .12, .12, .05, 250, 90),
   stufenleuchte: LI('Stufenleuchte', .12, .05, .25, 80, 70)
 };
+// Anbauten am Haus (2.2): frei im Lageplan platzieren und an die Hauswand schieben
+const A = (n, w, d, h, col, price, x = {}) => ({ n, g: 'anbau', w, d, h, col, price, ...x });
+Object.assign(GKINDS, {
+  balkon: A('Balkon', 4, 1.6, 2.95, '#9aa0a6', 6500, { hint: 'Höhe = Oberkante Balkonplatte über Gelände' }),
+  terrassendach: A('Terrassenüberdachung (Glas)', 5, 3.5, 2.6, '#3b3f44', 7500),
+  wintergarten: A('Wintergarten', 4, 3, 2.6, '#f4f4f2', 28000),
+  vordach: A('Vordach über der Haustür', 1.8, 1.0, 2.4, '#3b3f44', 1200),
+  markise: A('Markise', 4.5, 3, 2.5, '#c6584a', 2800)
+});
 export const SWITCHING = { schalter: 'Schalter im Haus', bewegung: 'Bewegungsmelder', daemmerung: 'Dämmerungsschalter', zeit: 'Zeitschaltuhr', smart: 'Smart Home (nur Hinweis)' };
 
 // Teich: Zonen, Folie, Vlies, Volumen und Technik

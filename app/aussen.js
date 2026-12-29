@@ -21,7 +21,7 @@ export const KINDS = {
   baum: { n: 'Baum', g: 'pflanze', w: 4, d: 4, h: 6 }
 };
 Object.assign(KINDS, GKINDS);
-export const GROUPS = [['bau', 'Gebäude'], ['wasser', 'Wasser'], ['flaeche', 'Flächen'], ['pflanze', 'Pflanzen'], ['garten', 'Gartenelemente und Möbel'], ['bewaesserung', 'Bewässerung'], ['licht', 'Außenbeleuchtung']];
+export const GROUPS = [['bau', 'Gebäude'], ['wasser', 'Wasser'], ['flaeche', 'Flächen'], ['pflanze', 'Pflanzen'], ['garten', 'Gartenelemente und Möbel'], ['bewaesserung', 'Bewässerung'], ['licht', 'Außenbeleuchtung'], ['anbau', 'Anbauten am Haus']];
 export const SURFACES = {
   pflaster: ['Pflaster', '#bdb8ae', 1], beton: ['Beton', '#c9c7c2', 1], holz: ['Holzdeck', '#a67c52', 1], kies: ['Kies', '#d8d0bf', 0],
   rasengitter: ['Rasengitter', '#8fae6b', 0], beet: ['Beet', '#6b4f36', 0]
@@ -50,7 +50,7 @@ export function newObject(k, x, z, extra = {}) {
   if (K.g === 'flaeche') o.mat = K.mat;
   if (K.g === 'pflanze') o.h = K.h;
   if (K.plant) { const p = PLANTS[extra.sp] || PLANTS.feldahorn; Object.assign(o, { sp: extra.sp in PLANTS ? extra.sp : 'feldahorn', name: p.de, w: p.b, d: p.b, h: p.h, y0: 0 }); }
-  if (['garten', 'licht', 'bewaesserung'].includes(K.g)) o.h = K.h;
+  if (['garten', 'licht', 'bewaesserung', 'anbau'].includes(K.g)) o.h = K.h;
   if (K.g === 'licht') Object.assign(o, { circ: 'A', sw: 'daemmerung' });
   if (K.can) o.conn = Object.fromEntries(K.can.map(m => [m, K.conn.includes(m)]));
   return Object.assign(o, extra);
@@ -198,7 +198,7 @@ export function quantities(S) {
     } else if (K.g === 'flaeche') { const sf = SURFACES[o.mat]; rows.push([o.name, sf[0], `${fmtN(A)} m²`]); if (sf[2]) sealed += A; }
     else if (K.plant) { const p = PLANTS[o.sp]; rows.push([o.name, p.bot, `Endgröße ${fmtN(p.h)} × ${fmtN(p.b)} m · ${p.licht}${o.n > 1 ? ` · ${o.n} Stück` : ''}`]); }
     else if (K.g === 'licht') rows.push([o.name, K.n, `${K.lm} lm · Kreis ${o.circ || 'A'}`]);
-    else if (K.g === 'garten' || K.g === 'bewaesserung') rows.push([o.name, K.n, `${fmtN(o.w)} × ${fmtN(o.d)} m`]);
+    else if (K.g === 'garten' || K.g === 'bewaesserung' || K.g === 'anbau') rows.push([o.name, K.n, `${fmtN(o.w)} × ${fmtN(o.d)} m`]);
     else rows.push([o.name, K.n, `Krone ${fmtN(o.w)} m, Höhe ${fmtN(o.h)} m`]);
   }
   for (const f of S.fences || []) {
