@@ -35,7 +35,8 @@ function buildPlot() {
 }
 function renderPlotCard() {
   const P = S.plot, B = P.bf || { on: false, front: 3, side: 3 }, c = plotCheck();
-  return `<label class="ck"><input type="checkbox" id="plotPoly" ${P.poly ? 'checked' : ''}> Grundstück mit freien Ecken (Vieleck)</label>
+  return `<div style="margin:0 0 6px"><button class="btn" id="geoBtn">Flurstück und Gelände aus amtlichen Daten …</button>${S.geo ? `<small class="note" style="display:block;margin-top:3px">Flurstück ${esc(S.geo.flst || '')} · UTM ${S.geo.zone}${S.geo.h0 !== undefined ? ` · 0,00 = ${fmt(S.geo.h0, 2)} m ü. NHN` : ''}</small>` : ''}</div>
+  <label class="ck"><input type="checkbox" id="plotPoly" ${P.poly ? 'checked' : ''}> Grundstück mit freien Ecken (Vieleck)</label>
   ${P.poly ? `<div class="pvList">${P.poly.map(([x, z], i) => `<div class="g4" data-pv="${i}"><label class="f">Ecke ${i + 1} x m<input type="number" step=".1" data-c="0" value="${x}"></label><label class="f">z m<input type="number" step=".1" data-c="1" value="${z}"></label><span></span><button class="x" data-del aria-label="Ecke löschen" ${P.poly.length < 4 ? 'disabled' : ''}>×</button></div>`).join('')}</div>
   <button class="btn" id="pvAdd">+ Ecke</button><p class="note" style="margin:0">x ab linker Ecke an der Straße, z von der Straße weg. Im Lageplan Ecken mit „Auswählen“ ziehen.</p>` : ''}
   <p class="kpi"><b>${fmt(plotArea(), 0)} m²</b><span>Grundstück · bebaut ${fmt(c.area, 1)} m² · GRZ ${fmt(c.grz, 2)}</span></p>
@@ -45,6 +46,7 @@ function renderPlotCard() {
 }
 function bindPlotCard() {
   const P = S.plot;
+  $('#geoBtn').onclick = geoHelp;
   $('#plotPoly').onchange = e => { push(); if (e.target.checked) P.poly = plotPoly().map(p => [...p]); else { delete P.poly; } plotNorm(); commit(); };
   document.querySelectorAll('[data-pv]').forEach(el => { const i = +el.dataset.pv;
     el.querySelectorAll('[data-c]').forEach(inp => inp.onchange = () => { push(); P.poly[i][+inp.dataset.c] = Math.max(0, +inp.value || 0); plotNorm(); commit(); });

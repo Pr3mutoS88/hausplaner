@@ -102,12 +102,13 @@ const isCad = f => /\.(dxf|ifc)$/i.test(f.name), isModel = f => /\.(glb|gltf|obj
 
 async function handleFiles(files) {
   files = [...files]; if (!files.length) return;
-  const proj = files.find(isProj); if (proj) return openProjectText(await proj.text(), null, proj.name);
+  const proj = files.find(isProj); if (proj) { const t = await proj.text(); if (/\.json$/i.test(proj.name) && /"type"\s*:\s*"Feature(Collection)?"/.test(t.slice(0, 4000))) { const g = geoFromGeoJson(t); return importParcel(g.feats, g.crs, proj.name); } return openProjectText(t, null, proj.name); }
   for (const f of files.filter(isCsv)) await importCsv(await f.text(), f.name);
+  if (files.some(isGeo)) await handleGeoFiles(files.filter(isGeo));
   for (const f of files.filter(isModel)) await importModel(f);
   for (const f of files.filter(isCad)) { const t = await f.text(); if (/\.ifc$/i.test(f.name)) await importIfc(t, f.name); else await importDxf(t, f.name); }
   const media = files.filter(f => isImg(f) || isPdf(f));
-  const other = files.filter(f => !isImg(f) && !isPdf(f) && !isCsv(f) && !isProj(f) && !isCad(f) && !isModel(f));
+  const other = files.filter(f => !isImg(f) && !isPdf(f) && !isCsv(f) && !isProj(f) && !isCad(f) && !isModel(f) && !isGeo(f));
   if (other.length) toast(`Nicht unterstützt: ${other.map(f => f.name).join(', ')}`);
   if (!media.length) return;
   const anyPdf = media.some(isPdf);

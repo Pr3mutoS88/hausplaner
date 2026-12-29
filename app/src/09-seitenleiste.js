@@ -1,15 +1,15 @@
 /* ---------- Overlays ---------- */
 function renderFloors() {
-  const fl = FL(); if (!fl.includes(ui.f)) ui.f = fl.includes(0) ? 0 : fl[0];
+  const fl = FL(), b = curBld(); if (b) ui.f = clamp(ui.f || 0, 0, (b.floors || 1) - 1); else if (!fl.includes(ui.f)) ui.f = fl.includes(0) ? 0 : fl[0];
   const show = ['innen', 'grundriss', 'begehen'].includes(ui.mode);
-  const blds = S.objects.filter(o => KINDS[o.k].rooms), b = curBld();
+  const blds = S.objects.filter(o => KINDS[o.k].rooms);
   if (!b) ui.bld = null;
   const chips = (ui.mode === 'grundriss' ? [`<button class="chip ${ui.site ? 'sel' : ''}" data-site="1">Lageplan</button>`] : [])
     .concat(fl.map(f => `<button class="chip ${f === ui.f && !ui.site && !b ? 'sel' : ''}" data-f="${f}">${fname(f)}</button>`))
-    .concat(ui.mode === 'begehen' ? [] : blds.map(o => `<button class="chip ${b === o && !ui.site ? 'sel' : ''}" data-b="${esc(o.id)}">${esc(o.name)}</button>`));
+    .concat(ui.mode === 'begehen' ? [] : blds.flatMap(o => Array.from({ length: o.floors || 1 }, (_, i) => `<button class="chip ${b === o && !ui.site && (o.floors > 1 ? ui.f === i : true) ? 'sel' : ''}" data-b="${esc(o.id)}" data-bf="${i}">${esc(o.name)}${o.floors > 1 ? ' ' + (i ? i + '. OG' : 'EG') : ''}</button>`)));
   $('#floors').innerHTML = show ? chips.join('') : '';
   $('#floors').querySelectorAll('button').forEach(b => b.onclick = () => {
-    if (b.dataset.site) { ui.site = true; ui.bld = null; } else if (b.dataset.b) { ui.site = false; ui.bld = b.dataset.b; ui.f = 0; } else { ui.site = false; ui.bld = null; ui.f = +b.dataset.f; }
+    if (b.dataset.site) { ui.site = true; ui.bld = null; } else if (b.dataset.b) { ui.site = false; ui.bld = b.dataset.b; ui.f = +b.dataset.bf || 0; } else { ui.site = false; ui.bld = null; ui.f = +b.dataset.f; }
     calib = []; drawFx(); renderRooms(); renderUnder(); setMode(ui.mode); if (ui.site) ui.site = true;
   });
 }
@@ -50,7 +50,7 @@ function renderHaus() {
   const h = H(), P = S.plot;
   $('#pHaus').innerHTML = `<div class="h3">Grundstück</div>${P.poly ? '' : `<div class="g2">${num('plot.w', 'Breite (an der Straße) m', P.w, .5, 8, 120)}${num('plot.d', 'Tiefe m', P.d, .5, 10, 200)}</div>`}${renderPlotCard()}
   <div class="h3">Lage des Hauses</div><div class="g2">${num('house.x', 'Abstand linke Grenze m', h.x, .25, 0)}${num('house.z', 'Abstand zur Straße m', h.z, .25, 0)}</div>
-  <div class="h3">Baukörper</div>${isFree() ? `<p class="kpi"><b>Freier Grundriss</b><span>${S.walls.length} Wände · Außenmaß ${fmt(h.w)} × ${fmt(h.d)} m${footprint(FL().find(f => f >= 0) ?? 0) ? ` · Grundfläche ${fmt(Math.abs(polyArea(footprint(FL().find(f => f >= 0) ?? 0))), 1)} m²` : ''}</span></p><p class="note" style="margin:0">Wände zeichnest du im Grundriss mit „Wand zeichnen“ und „Bogenwand“, Räume legt „Raum erkennen“ an.</p><button class="btn" id="freeOff">Zurück zum Rechteck-Haus</button>` : `<p class="note" style="margin:0">Schräge Wände, Rundungen und Vielecke: </p><button class="btn" id="freeOn">Freien Grundriss beginnen</button>`}<div class="g2">${isFree() ? '' : num('house.w', 'Breite m', h.w, .25, 4, 40) + num('house.d', 'Tiefe m', h.d, .25, 4, 40)}
+  <div class="h3">Baukörper</div>${S.objects.some(o => o.k === 'nachbarhaus') ? '' : '<div style="margin:0 0 8px"><button class="btn" id="nbAdd" title="Doppelhaus oder Reihenhaus: Nachbarhälfte als Bestand auf dem Nachbargrundstück">+ Nachbarhälfte (Doppelhaus)</button></div>'}${isFree() ? `<p class="kpi"><b>Freier Grundriss</b><span>${S.walls.length} Wände · Außenmaß ${fmt(h.w)} × ${fmt(h.d)} m${footprint(FL().find(f => f >= 0) ?? 0) ? ` · Grundfläche ${fmt(Math.abs(polyArea(footprint(FL().find(f => f >= 0) ?? 0))), 1)} m²` : ''}</span></p><p class="note" style="margin:0">Wände zeichnest du im Grundriss mit „Wand zeichnen“ und „Bogenwand“, Räume legt „Raum erkennen“ an.</p><button class="btn" id="freeOff">Zurück zum Rechteck-Haus</button>` : `<p class="note" style="margin:0">Schräge Wände, Rundungen und Vielecke: </p><button class="btn" id="freeOn">Freien Grundriss beginnen</button>`}<div class="g2">${isFree() ? '' : num('house.w', 'Breite m', h.w, .25, 4, 40) + num('house.d', 'Tiefe m', h.d, .25, 4, 40)}
   ${sel('house.floors', 'Vollgeschosse', String(h.floors), [['1', '1 (EG)'], ['2', '2 (EG + OG)'], ['3', '3']])}${num('house.fh', 'Geschosshöhe m', h.fh, .05, 2.4, 3.5)}</div>
   <label class="ck"><input type="checkbox" data-k="house.cellar" ${h.cellar ? 'checked' : ''}> Keller (KG, 2,60 m)</label>
   ${h.roof !== 'flach' ? `<div class="g2"><label class="ck" style="align-self:end"><input type="checkbox" data-k="house.dg" ${h.dg ? 'checked' : ''}> Dachgeschoss ausgebaut</label>${h.dg ? num('house.knee', 'Kniestock m', h.knee, .05, 0, 2) : '<span></span>'}</div>` : ''}
@@ -103,6 +103,7 @@ function renderHaus() {
   if ($('#wgL')) $('#wgL').onclick = () => addW([wg('back', 0, Math.min(5, h.w / 2), 5, 'Flügel L')]);
   if ($('#wgU')) $('#wgU').onclick = () => addW([wg('back', 0, Math.min(4.5, h.w / 3), 5, 'Flügel links'), wg('back', h.w - Math.min(4.5, h.w / 3), Math.min(4.5, h.w / 3), 5, 'Flügel rechts')]);
   if ($('#wgT')) $('#wgT').onclick = () => addW([wg('back', h.w / 2 - 2.5, 5, 5, 'Flügel T')]);
+  if ($('#nbAdd')) $('#nbAdd').onclick = addNeighbour;
   if ($('#wgAdd')) $('#wgAdd').onclick = () => addW([{ ...wg('right', 0, Math.min(5, h.d), 4, 'Anbau'), roof: 'flach', floors: 1 }]);
   const roAdd = k => { push(); const L = h.ridge === 'x' ? h.w : h.d; S.roofOps.push({ id: uid('d'), k, face: 0, u: Math.round(L / 2 * 4) / 4, v: k === 'gaube' ? .6 : 1.2, w: k === 'gaube' ? 2.2 : .78, h: k === 'gaube' ? 1.4 : 1.18 }); if (!h.dg && k === 'gaube') toast('Tipp: „Dachgeschoss ausgebaut“ einschalten, damit die Gaube Wohnfläche bringt.'); commit(); };
   $('#roAddW')?.addEventListener('click', () => roAdd('dachfenster')); $('#roAddG')?.addEventListener('click', () => roAdd('gaube'));
@@ -210,6 +211,8 @@ function renderSite() {
       body = `<div class="g4">${o2(o, 'x', 'Mitte x')}${o2(o, 'z', 'Mitte z')}${K.plant ? '' : K.g === 'pflanze' ? o2(o, 'w', 'Krone Ø') + o2(o, 'h', 'Höhe', .5) : o.poly ? '' : o2(o, 'w', 'Breite') + o2(o, 'd', 'Tiefe')}</div>`;
       body += gardenCard(o);
       if (K.g !== 'pflanze') body += `<label class="f">Drehung ${fmt(o.rot, 0)}°<input type="range" min="-180" max="180" step="5" data-o="rot" value="${o.rot}"></label>`;
+      if (K.floors) body += `<label class="f">Geschosse<select data-o="floors">${[1, 2, 3].map(n => `<option value="${n}" ${(o.floors || 1) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+      if (K.nb) body += `<p class="note" style="margin:0">Steht auf dem Nachbargrundstück: wird gezeichnet und im Schatten berücksichtigt, zählt aber nicht zu Kosten, GRZ und Grenzprüfung.</p>`;
       if (K.g === 'bau') body += `<div class="g2">${o2(o, 'h', 'Wandhöhe m', .1)}<label class="f">Dachform<select data-o="roof">${optsOf([['flach', 'Flachdach'], ['pult', 'Pultdach'], ['sattel', 'Satteldach']], o.roof)}</select></label>
         ${o2(o, 'pitch', 'Dachneigung °', 1)}<label class="f">First<select data-o="ridge">${optsOf([['x', 'entlang der Breite'], ['z', 'entlang der Tiefe']], o.ridge)}</select></label>
         <label class="f">Wände<input type="color" data-o="col" value="${o.col}"></label><label class="f">Dach<input type="color" data-o="roofCol" value="${o.roofCol}"></label></div>`;
@@ -261,6 +264,7 @@ function renderSite() {
       let v = inp.type === 'number' || inp.type === 'range' ? +inp.value : inp.value; if (inp.type === 'number' && !Number.isFinite(v)) return;
       if (k === 'name') v = String(v).slice(0, 60) || KINDS[o.k].n;
       if (['w', 'd', 'h', 'depth'].includes(k)) v = Math.max(k === 'depth' ? .2 : .3, v);
+      if (k === 'floors') { v = Math.round(clamp(+v || 1, 1, 3)); o.h = Math.round((v * BFH + .1) * 100) / 100; S.rooms.forEach(r => { if (r.b === o.id && r.f > v - 1) r.f = v - 1; }); S.items.forEach(i => { if (i.b === o.id && i.f > v - 1) i.f = v - 1; }); }
       o[k] = v; if (k === 'w' && KINDS[o.k].g === 'pflanze') o.d = v;
       if (inp.type === 'range') { inp.previousSibling.textContent = `Drehung ${fmt(v, 0)}°`; rebuildSoon(); save(); } else commit();
     }));
@@ -282,3 +286,9 @@ function renderSite() {
   });
 }
 
+// Doppelhaus: Nachbarhälfte an die Seite mit dem kleineren Grenzabstand, gleiche Kubatur und Dachform
+function addNeighbour() {
+  const h = H(), P = S.plot, side = h.x <= P.w - (h.x + h.w) ? -1 : 1, roof = ['sattel', 'pult', 'flach'].includes(h.roof) ? h.roof : 'sattel';
+  push(); const o = newObject('nachbarhaus', side < 0 ? h.x - h.w / 2 : h.x + h.w * 1.5, h.z + h.d / 2, { name: 'Nachbarhälfte', w: h.w, d: h.d, h: clamp(hTop() - (h.y0 || 0) - .1, 2, 10), roof, pitch: h.pitch, ridge: h.ridge, col: h.color, roofCol: h.roofColor });
+  if (umbauOn()) o.ph = 'b'; S.objects.push(o); ui.selObj = o.id; commit(); toast(`Nachbarhälfte ${side < 0 ? 'links' : 'rechts'} angebaut – Lage und Maße unter „Außenanlagen und Nebengebäude“.`);
+}

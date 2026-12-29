@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { toDxf, toSvg, bounds, chooseScale, offset, medLayer, LAYERS } from './export.js';
 import { objArea, KINDS, GROUPS, SURFACES, FENCES, GATES, CONN_N, floorY, isBuilding, newObject, newFence, o2w, w2o, corners, aabb, inside, edgePoint, houseRect, roofG, roofRise, objRoof, fenceSegs, fenceLength, fenceHit, routeAround, pathLen, siteChecks, quantities, cutInterval, pondDepth } from './aussen.js';
 import { PLANTS, PLANT_TYPES, plantSize, SWITCHING, pondCalc } from './garten.js';
@@ -12,7 +13,7 @@ import { WALLMAT, FLOORMAT, STYLES, SHADES, RAL, NCS, FURN_CATS, finishQty, FACA
 import { stairSteps, LIB, LIBGROUPS, isWallEl, isWallMount, newItem, itemBox, frontDir, roomAt, OPKINDS, newOp, dinSuggest, DIN_NOTE, circuits, itemChecks, stairCalc, PRICES, priceOf, costs, RUNOFF, rainCalc, sunPos, deTime, sunVec, compass, pvRoof, pvFactor, MODULE, terrainY, excavation, refMeasure, polyLen } from './ausbau.js';
 
 const NATIVE = window.native || null;
-const APP_VERSION = '2.4.0';
+const APP_VERSION = '2.5.0';
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n, d = 2) => Number(n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -138,7 +139,8 @@ function migrate(src) {
   o.objects = (Array.isArray(s.objects) ? s.objects : s.objects === undefined && s.house ? [newObject('weg', o.house.x + o.house.w / 2, o.house.z / 2, { name: 'Hauszugang', w: 1.6, d: Math.max(.5, o.house.z) })] : []).slice(0, 300).filter(q => q && KINDS[q.k]).map(q => {
     const K = KINDS[q.k], b = newObject(q.k, 0, 0);
     const v = { id: ID(q.id) || b.id, k: q.k, name: STR(q.name, K.n, 60) || K.n, x: N(q.x, 5, -50, 400), z: N(q.z, 5, -50, 400), w: N(q.w, b.w, .3, 60), d: N(q.d, b.d, .3, 60), rot: N(q.rot, 0, -360, 360) };
-    if (K.g === 'bau') Object.assign(v, { h: N(q.h, b.h, 1.8, 8), roof: ONE(q.roof, ['sattel', 'pult', 'flach'], b.roof), pitch: N(q.pitch, b.pitch, 2, 55), ridge: ONE(q.ridge, ['x', 'z'], 'x'), col: COL(q.col, b.col), roofCol: COL(q.roofCol, b.roofCol) });
+    if (K.floors) v.floors = Math.round(N(q.floors, K.floors, 1, 3));
+    if (K.g === 'bau') Object.assign(v, { h: N(q.h, b.h, 1.8, 10), roof: ONE(q.roof, ['sattel', 'pult', 'flach'], b.roof), pitch: N(q.pitch, b.pitch, 2, 55), ridge: ONE(q.ridge, ['x', 'z'], 'x'), col: COL(q.col, b.col), roofCol: COL(q.roofCol, b.roofCol) });
     if (K.g === 'wasser') Object.assign(v, { depth: N(q.depth, b.depth, .2, 3.5), shape: ONE(q.shape, ['oval', 'rect'], b.shape) });
     if (K.g === 'flaeche') v.mat = SURFACES[q.mat] ? q.mat : b.mat;
     if (K.g === 'pflanze' && !K.plant) v.h = N(q.h, b.h, .5, 30);
@@ -154,10 +156,10 @@ function migrate(src) {
   o.fences = (Array.isArray(s.fences) ? s.fences : []).slice(0, 100).map(f => f && ({ ...PHX(f), id: ID(f.id) || uid('z'), t: FENCES[f.t] ? f.t : 'doppelstab', h: N(f.h, 1.4, .3, 4), closed: !!f.closed,
     pts: (Array.isArray(f.pts) ? f.pts : []).slice(0, 200).map(PT).filter(Boolean),
     gates: (Array.isArray(f.gates) ? f.gates : []).slice(0, 50).map(g => g && ({ s: Math.round(N(g.s, 0, 0, 199)), pos: N(g.pos, 0, 0, 500), w: N(g.w, 1, .5, 8), k: GATES[g.k] ? g.k : 'tuer' })).filter(Boolean) })).filter(f => f && f.pts.length >= 2);
-  const bIds = new Set(o.objects.filter(q => KINDS[q.k].rooms).map(q => q.id));
-  o.rooms = (Array.isArray(s.rooms) ? s.rooms : []).slice(0, 400).map(r => r && ({ ...PHX(r), id: ID(r.id) || uid('r'), f: Math.round(N(r.f, 0, -1, 2)), ...(bIds.has(r.b) ? { b: r.b, f: 0 } : {}), name: STR(r.name, 'Raum', 60) || 'Raum', type: TYPES[r.type] ? r.type : 'wohnen', ...(EMIT[r.heat] ? { heat: r.heat } : {}), ...(PTS(r.poly, 3) ? { poly: PTS(r.poly, 3) } : {}), ...(FIN(r.fin) ? { fin: FIN(r.fin) } : {}), x: N(r.x, 0, -40, 80), z: N(r.z, 0, -40, 80), w: N(r.w, 3, .25, 60), d: N(r.d, 3, .25, 60) })).filter(Boolean);
+  const bIds = new Set(o.objects.filter(q => KINDS[q.k].rooms).map(q => q.id)), bFl = id => (o.objects.find(q => q.id === id)?.floors || 1) - 1;
+  o.rooms = (Array.isArray(s.rooms) ? s.rooms : []).slice(0, 400).map(r => r && ({ ...PHX(r), id: ID(r.id) || uid('r'), f: Math.round(N(r.f, 0, -1, 2)), ...(bIds.has(r.b) ? { b: r.b, f: Math.round(N(r.f, 0, 0, bFl(r.b))) } : {}), name: STR(r.name, 'Raum', 60) || 'Raum', type: TYPES[r.type] ? r.type : 'wohnen', ...(EMIT[r.heat] ? { heat: r.heat } : {}), ...(PTS(r.poly, 3) ? { poly: PTS(r.poly, 3) } : {}), ...(FIN(r.fin) ? { fin: FIN(r.fin) } : {}), x: N(r.x, 0, -40, 80), z: N(r.z, 0, -40, 80), w: N(r.w, 3, .25, 60), d: N(r.d, 3, .25, 60) })).filter(Boolean);
   const IT = q => { const L = LIB[q.k], v = { id: ID(q.id) || uid('i'), k: q.k, f: Math.round(N(q.f, 0, -1, 2)), name: STR(q.name, L.n, 60) || L.n, x: N(q.x, 0, -5, 80), z: N(q.z, 0, -5, 80), w: N(q.w, L.w || .16, .05, 12), d: N(q.d, L.d || .16, .05, 12), rot: N(q.rot, 0, -360, 360) };
-    if (bIds.has(q.b)) { v.b = q.b; v.f = 0; } if (q.auto) v.auto = true; if (COL(q.c, null)) v.c = q.c;
+    if (bIds.has(q.b)) { v.b = q.b; v.f = Math.round(N(q.f, 0, 0, bFl(q.b))); } if (q.auto) v.auto = true; if (COL(q.c, null)) v.c = q.c;
     if (L.adj) { v.h = N(q.h, L.h, .05, 6); if (L.slope) v.h2 = N(q.h2, Math.min(v.h, .9), .3, v.h); if (L.shape === 'einbau') v.doors = Math.round(N(q.doors, 0, 0, 12)); }
     if (q.k === 'eigen') { if (!ID(q.mdl) || !s.models?.[q.mdl]) return null; v.mdl = q.mdl; }
     return Object.assign(v, PHX(q)); };
@@ -200,6 +202,7 @@ function migrate(src) {
     if (!ID(k) || !m || !['glb', 'obj'].includes(m.kind) || typeof m.data !== 'string' || m.data.length > 40e6) continue; if (m.kind === 'glb' && !/^[A-Za-z0-9+/=]+$/.test(m.data.slice(0, 2000))) continue;
     o.models[k] = { name: STR(m.name, 'Modell', 80) || 'Modell', kind: m.kind, data: m.data, w: N(m.w, 1, .01, 50), d: N(m.d, 1, .01, 50), h: N(m.h, 1, .01, 50) };
   }
+  if (s.geo && typeof s.geo === 'object' && Number.isFinite(+s.geo.E0)) { const G = s.geo, n = k => Number.isFinite(+G[k]) ? +G[k] : 0; o.geo = { zone: G.zone === 33 ? 33 : 32, E0: n('E0'), N0: n('N0'), ux: n('ux'), uy: n('uy'), vx: n('vx'), vy: n('vy'), dx: n('dx'), flst: STR(G.flst, '', 60), ...(Number.isFinite(+G.h0) && G.h0 !== null ? { h0: +G.h0 } : {}) }; }
   umbauSplit(o, s);
   return o;
 }
@@ -873,7 +876,8 @@ function gbox(g, w, h, d, c, x, y, z, m) { const o = new THREE.Mesh(boxG, m || m
 const placed = (o, ud) => { const g = new THREE.Group(); g.position.set(o.x, tY(o.x, o.z), o.z); g.rotation.y = -o.rot * RAD; return add(g, ud); };
 let objPick = [];
 function buildBuilding(o, cut) {
-  const K = KINDS[o.k], fo = floorY(o), H0 = o.h, t = o.k === 'gaestehaus' ? .3 : .18, w = o.w, d = o.d, ud = { obj: o.id, f: 0 };
+  const K = KINDS[o.k], fo = floorY(o), H0 = o.h, t = K.rooms ? .3 : .18, w = o.w, d = o.d, ud = { obj: o.id, f: 0 };
+  const nf = o.floors || 1, selB = curBld() === o, bf = selB ? clamp(ui.f || 0, 0, nf - 1) : 0;
   const g = placed(o, ud), gr = placed(o, { roof: 1, obj: o.id });
   gbox(g, w + .1, fo, d + .1, '#a3a29d', 0, fo / 2, 0);
   if (K.open) {
@@ -881,7 +885,8 @@ function buildBuilding(o, cut) {
     xs.forEach(x => zs.forEach(z => gbox(g, .12, H0, .12, o.col, x, fo + H0 / 2, z)));
     gbox(gr, w + .3, .16, d + .3, o.roofCol, 0, fo + H0 + .08, 0);
   } else {
-    const Hw = cut && ui.f === 0 ? Math.min(H0, ui.cut) : H0, wc = mat(o.col);
+    const Hw = cut ? (nf > 1 && selB ? Math.min(H0, bf * BFH + Math.min(BFH, ui.cut)) : ui.f === 0 ? Math.min(H0, ui.cut) : H0) : H0, wc = mat(o.col);
+    for (let k = 1; k < nf; k++) if (!cut || k <= bf) gbox(g, w - 2 * t, .2, d - 2 * t, '#d9d4cc', 0, fo + k * BFH - .1, 0);
     gbox(g, w, Hw, t, o.col, 0, fo + Hw / 2, -d / 2 + t / 2, wc); gbox(g, w, Hw, t, o.col, 0, fo + Hw / 2, d / 2 - t / 2, wc);
     gbox(g, t, Hw, d - 2 * t, o.col, -w / 2 + t / 2, fo + Hw / 2, 0, wc); gbox(g, t, Hw, d - 2 * t, o.col, w / 2 - t / 2, fo + Hw / 2, 0, wc);
     const front = -d / 2 - .02, glass = mat('#9cc3dc', { transparent: true, opacity: .55, roughness: .1 });
@@ -889,25 +894,27 @@ function buildBuilding(o, cut) {
     if (K.door === 'tor2') [-1, 1].forEach(sx => gbox(g, Math.min(w / 2 - .4, 2.5), Math.min(2.1, H0 - .2), .05, '#c9ced3', sx * w / 4, fo + 1.05, front));
     if (K.door === 'tuer') gbox(g, Math.min(1, w - .4), Math.min(2, H0 - .1), .05, '#5b4636', w > 3 ? -w / 4 : 0, fo + Math.min(2, H0 - .1) / 2, front);
     if (K.win) {
-      const nw = Math.max(1, Math.floor(w / 2.6));
-      for (let i = 0; i < nw; i++) gbox(g, 1, 1.1, .05, '', -w / 2 + (i + .5) * w / nw, fo + 1.45, d / 2 + .02, glass);
-      if (w > 3) gbox(g, .9, 1.1, .05, '', w / 4, fo + 1.45, front, glass);
-      if (d > 3) [-1, 1].forEach(sx => gbox(g, .05, 1.1, .9, '', sx * (w / 2 + .02), fo + 1.45, 0, glass));
+      const nw = Math.max(1, Math.floor(w / 2.6)), rows = nf > 1 ? nf : Math.max(1, Math.floor((H0 + .3) / 2.7));
+      for (let k = 0; k < rows; k++) { const y = fo + k * (nf > 1 ? BFH : 2.7) + 1.45; if (y + .55 > fo + Hw + .01) continue;
+        for (let i = 0; i < nw; i++) gbox(g, 1, 1.1, .05, '', -w / 2 + (i + .5) * w / nw, y, d / 2 + .02, glass);
+        if (w > 3 && (k > 0 || K.door !== 'tuer' || w > 5)) gbox(g, .9, 1.1, .05, '', w / 4, y, front, glass);
+        if (d > 3) [-1, 1].forEach(sx => gbox(g, .05, 1.1, .9, '', sx * (w / 2 + .02), y, 0, glass)); }
     }
     const rg = roofGroup(objRoof(o), o.col, o.roofCol, t); rg.position.set(-w / 2, 0, -d / 2); gr.add(rg);
   }
   g.traverse(m => { if (m.isMesh) objPick.push(m); });
   // Räume im Nebengebäude
-  S.rooms.filter(q => q.b === o.id).forEach(q => {
-    const on = ui.sel === q.id, ty = TYPES[q.type] || TYPES.wohnen, lx = q.x - w / 2 + q.w / 2, lz = q.z - d / 2 + q.d / 2;
+  const FO = fo;
+  S.rooms.filter(q => q.b === o.id && (nf < 2 || (q.f || 0) === bf || !cut)).forEach(q => {
+    const on = ui.sel === q.id, ty = TYPES[q.type] || TYPES.wohnen, lx = q.x - w / 2 + q.w / 2, lz = q.z - d / 2 + q.d / 2, fo = FO + (q.f || 0) * BFH;
     const tile = gbox(g, Math.max(.05, q.w - .02), .03, Math.max(.05, q.d - .02), on ? '#ffb28f' : ty[1], lx, fo + .015, lz); tile.userData = { room: q.id }; pickables.push(tile);
-    const Hi = cut && ui.f === 0 ? Math.min(H0, ui.cut) : H0, wcol = on ? '#ff5a1f' : '#f3f1ed', e = .05;
+    const Hi = nf > 1 ? (cut ? Math.min(BFH, ui.cut) : BFH - .2) : cut && ui.f === 0 ? Math.min(H0, ui.cut) : H0, wcol = on ? '#ff5a1f' : '#f3f1ed', e = .05;
     [[q.x, q.z, q.x + q.w, q.z], [q.x, q.z + q.d, q.x + q.w, q.z + q.d], [q.x, q.z, q.x, q.z + q.d], [q.x + q.w, q.z, q.x + q.w, q.z + q.d]].forEach(([a, b, c2, d2]) => {
       const hor = b === d2; if (hor && (b < e || b > d - e)) return; if (!hor && (a < e || a > w - e)) return;
-      for (const [p0, q0, door] of splitSeg(hor ? a : b, hor ? c2 : d2, doorCuts(0, o.id, hor, hor ? b : a, hor ? a : b, hor ? c2 : d2))) { const y0 = door ? 2.01 : 0, hh = Hi - y0; if (hh <= .01 || q0 - p0 < .01) continue; if (hor) gbox(g, q0 - p0, hh, TI, wcol, (p0 + q0) / 2 - w / 2, fo + y0 + hh / 2, b - d / 2); else gbox(g, TI, hh, q0 - p0, wcol, a - w / 2, fo + y0 + hh / 2, (p0 + q0) / 2 - d / 2); }
+      for (const [p0, q0, door] of splitSeg(hor ? a : b, hor ? c2 : d2, doorCuts(q.f || 0, o.id, hor, hor ? b : a, hor ? a : b, hor ? c2 : d2))) { const y0 = door ? 2.01 : 0, hh = Hi - y0; if (hh <= .01 || q0 - p0 < .01) continue; if (hor) gbox(g, q0 - p0, hh, TI, wcol, (p0 + q0) / 2 - w / 2, fo + y0 + hh / 2, b - d / 2); else gbox(g, TI, hh, q0 - p0, wcol, a - w / 2, fo + y0 + hh / 2, (p0 + q0) / 2 - d / 2); }
     });
     const [X, Z] = o2w(o, lx, lz);
-    label([q.name, fmt(q.w * q.d, 1) + ' m²'], [X, fo + .1, Z], 'room', { kind: 'room', f: 0 });
+    label([q.name, fmt(q.w * q.d, 1) + ' m²'], [X, fo + .1, Z], 'room', { kind: 'room', f: q.f || 0 });
   });
 }
 function buildWater(o) {
@@ -1139,8 +1146,9 @@ function buildAnbau(o) {
 /* ---------- Innenausbau in 3D: Möbel, Elektro, Türen, Treppen ---------- */
 const tY = (x, z) => terrainY(S.terrain, S.plot, x, z);
 // Lage eines Elements im Modell: Haupthaus (Geschoss f) oder Nebengebäude b
+const BFH = 2.75; // Geschosshöhe in Nebengebäuden mit mehreren Geschossen
 function itemXf(it) {
-  if (it.b) { const o = S.objects.find(q => q.id === it.b); if (!o) return null; const [x, z] = o2w(o, it.x - o.w / 2, it.z - o.d / 2); return { x, z, y: tY(o.x, o.z) + floorY(o), rot: o.rot + it.rot, fh: o.h, ud: { bitem: o.id } }; }
+  if (it.b) { const o = S.objects.find(q => q.id === it.b); if (!o) return null; const [x, z] = o2w(o, it.x - o.w / 2, it.z - o.d / 2); return { x, z, y: tY(o.x, o.z) + floorY(o) + (it.f || 0) * BFH, rot: o.rot + it.rot, fh: o.floors > 1 ? BFH : o.h, ud: { bitem: o.id, ...(o.floors > 1 ? { bf: it.f || 0 } : {}) } }; }
   const h = H(); return { x: h.x + it.x, z: h.z + it.z, y: fy(it.f), rot: it.rot, fh: fH(it.f), ud: { f: it.f } };
 }
 function furnGroup(it, g, fh = 2.75) {
@@ -1333,7 +1341,7 @@ function build() {
       label([r.name, fmt(roomArea(r), 1) + ' m²' + (n ? ` · ${n} Foto${n > 1 ? 's' : ''}` : '')], [h.x + r.x + r.w / 2, fy(f) + .1, h.z + r.z + r.d / 2], 'room', { kind: 'room', f });
     });
   });
-  if (!isFree()) { buildRoof(); buildWings(cut); } buildRoofOps(); buildPv(); buildItems(cut); buildFinishes(cut); buildFacade(); buildAbst(); if (FAC().roofMat) applyRoofCover(world); buildUmbau();
+  if (!isFree()) { buildRoof(); buildWings(cut); } buildRoofOps(); buildPv(); buildItems(cut); buildFinishes(cut); buildFacade(); buildAbst(); if (FAC().roofMat) applyRoofCover(world); buildUmbau(); mergeStatic(world);
   for (const ch of model.chs || []) { const w2 = ch.thin ? .2 : .45; box(w2, ch.top - ch.y0, w2, ch.thin ? '#b7bcc2' : '#9b8f84', ch.x, (ch.y0 + ch.top) / 2, ch.z, { chim: 1, f: ch.f }); if (!ch.thin) box(w2 + .1, .08, w2 + .1, '#6d655d', ch.x, ch.top + .04, ch.z, { chim: 1, roof: 1 }); label(ch.name, [ch.x, ch.top + .3, ch.z], '', { kind: 'dev', out: 1, m: 'heizung' }, '#8a6d55'); }
   const segs = {}, joints = {};
   model.rts.forEach(rt => {
@@ -1374,6 +1382,7 @@ function applyVis() {
     if (u.m && !ui.layers[u.m]) v = false;
     if (u.secf) v = md === 'schnitt';
     if (u.under) v = u.uf === 'site' ? !cut : cut && u.uf === f;
+    if (cut && u.bf !== undefined) { const ob = curBld(); if (ob?.id === u.bitem ? u.bf !== ui.f : u.bf > 0) v = false; }
     if (cut) { if (u.roof || u.tree) v = false; if (u.f !== undefined && u.f > f) v = false; if (u.ceil !== undefined && u.ceil >= f) v = false; if (u.ymin !== undefined && u.ymin > lim && !u.out) v = false; }
     if (u.label) {
       if (!ui.labels) v = false;
@@ -1392,6 +1401,27 @@ function applyVis() {
   invalidate();
 }
 
+// Viele kleine Körper mit gleichem Material zu einem zusammenfassen: weniger Zeichenaufrufe, flüssiger auf schwacher Grafik
+function mergeStatic(root) {
+  const pick = new Set(pickables), opk = new Set(objPick); let saved = 0;
+  const visit = parent => {
+    const groups = new Map();
+    for (const o of parent.children) {
+      if (o.children.length && !o.isMesh) { visit(o); continue; }
+      if (!o.isMesh || o.isInstancedMesh || o.children.length || opk.has(o) || Array.isArray(o.material) || o.material.transparent || o.renderOrder || o.morphTargetInfluences) continue;
+      const g = o.geometry, sig = Object.keys(g.attributes).sort().join() + (g.index ? '|i' : '|n');
+      const key = o.material.uuid + sig + JSON.stringify(o.userData) + (o.castShadow ? 1 : 0) + (o.receiveShadow ? 1 : 0) + (o.visible ? 1 : 0);
+      (groups.get(key) || groups.set(key, []).get(key)).push(o);
+    }
+    for (const list of groups.values()) {
+      if (list.length < 3) continue;
+      const geos = list.map(o => { o.updateMatrix(); const g = o.geometry.clone(); g.clearGroups(); return g.applyMatrix4(o.matrix); }), mg = mergeGeometries(geos); geos.forEach(g => g.dispose()); if (!mg) continue;
+      const m = new THREE.Mesh(mg, list[0].material); m.userData = list[0].userData; m.castShadow = list[0].castShadow; m.receiveShadow = list[0].receiveShadow; m.visible = list[0].visible;
+      const wasPick = list.some(o => pick.has(o)); for (const o of list) parent.remove(o); parent.add(m); if (wasPick) pickables.push(m); saved += list.length - 1;
+    }
+  };
+  visit(root); if (saved) pickables = pickables.filter(o => o.parent);
+}
 /* ---------- Freier Grundriss (2.0): Wände als Linien und Bögen ---------- */
 // Wand: { id, f, a: [x, z], b: [x, z], m?: [x, z] (Punkt auf dem Bogen), k: Wandart, t: Dicke } in Hauskoordinaten
 const isFree = () => H().mode === 'frei';
@@ -1843,7 +1873,8 @@ function buildPlot() {
 }
 function renderPlotCard() {
   const P = S.plot, B = P.bf || { on: false, front: 3, side: 3 }, c = plotCheck();
-  return `<label class="ck"><input type="checkbox" id="plotPoly" ${P.poly ? 'checked' : ''}> Grundstück mit freien Ecken (Vieleck)</label>
+  return `<div style="margin:0 0 6px"><button class="btn" id="geoBtn">Flurstück und Gelände aus amtlichen Daten …</button>${S.geo ? `<small class="note" style="display:block;margin-top:3px">Flurstück ${esc(S.geo.flst || '')} · UTM ${S.geo.zone}${S.geo.h0 !== undefined ? ` · 0,00 = ${fmt(S.geo.h0, 2)} m ü. NHN` : ''}</small>` : ''}</div>
+  <label class="ck"><input type="checkbox" id="plotPoly" ${P.poly ? 'checked' : ''}> Grundstück mit freien Ecken (Vieleck)</label>
   ${P.poly ? `<div class="pvList">${P.poly.map(([x, z], i) => `<div class="g4" data-pv="${i}"><label class="f">Ecke ${i + 1} x m<input type="number" step=".1" data-c="0" value="${x}"></label><label class="f">z m<input type="number" step=".1" data-c="1" value="${z}"></label><span></span><button class="x" data-del aria-label="Ecke löschen" ${P.poly.length < 4 ? 'disabled' : ''}>×</button></div>`).join('')}</div>
   <button class="btn" id="pvAdd">+ Ecke</button><p class="note" style="margin:0">x ab linker Ecke an der Straße, z von der Straße weg. Im Lageplan Ecken mit „Auswählen“ ziehen.</p>` : ''}
   <p class="kpi"><b>${fmt(plotArea(), 0)} m²</b><span>Grundstück · bebaut ${fmt(c.area, 1)} m² · GRZ ${fmt(c.grz, 2)}</span></p>
@@ -1853,6 +1884,7 @@ function renderPlotCard() {
 }
 function bindPlotCard() {
   const P = S.plot;
+  $('#geoBtn').onclick = geoHelp;
   $('#plotPoly').onchange = e => { push(); if (e.target.checked) P.poly = plotPoly().map(p => [...p]); else { delete P.poly; } plotNorm(); commit(); };
   document.querySelectorAll('[data-pv]').forEach(el => { const i = +el.dataset.pv;
     el.querySelectorAll('[data-c]').forEach(inp => inp.onchange = () => { push(); P.poly[i][+inp.dataset.c] = Math.max(0, +inp.value || 0); plotNorm(); commit(); });
@@ -2480,7 +2512,7 @@ function drawFx() {
 // Bearbeitungsraum im Grundriss: Haupthaus (Geschoss ui.f) oder ein Nebengebäude mit Räumen
 function space() {
   const o = curBld();
-  if (o) return { b: o.id, f: 0, w: o.w, d: o.d, toL: (X, Z) => { const [lx, lz] = w2o(o, X, Z); return [lx + o.w / 2, lz + o.d / 2]; }, rooms: () => S.rooms.filter(r => r.b === o.id) };
+  if (o) { const bf = Math.min(ui.f || 0, (o.floors || 1) - 1); return { b: o.id, f: Math.max(0, bf), w: o.w, d: o.d, toL: (X, Z) => { const [lx, lz] = w2o(o, X, Z); return [lx + o.w / 2, lz + o.d / 2]; }, rooms: () => S.rooms.filter(r => r.b === o.id && (r.f || 0) === Math.max(0, bf)) }; }
   const h = H(), bb = houseBox(); return { b: null, f: ui.f, w: h.w, d: h.d, x0: bb[0], z0: bb[1], x1: bb[2], z1: bb[3], toL: (X, Z) => [X - h.x, Z - h.z], rooms: () => HR().filter(r => r.f === ui.f) };
 }
 // Punkt im Lageplan einrasten: 25-cm-Raster, Grundstücksecken und -grenzen
@@ -2787,16 +2819,16 @@ document.querySelectorAll('#walk button').forEach(b => { const k = b.dataset.k; 
 
 /* ---------- Overlays ---------- */
 function renderFloors() {
-  const fl = FL(); if (!fl.includes(ui.f)) ui.f = fl.includes(0) ? 0 : fl[0];
+  const fl = FL(), b = curBld(); if (b) ui.f = clamp(ui.f || 0, 0, (b.floors || 1) - 1); else if (!fl.includes(ui.f)) ui.f = fl.includes(0) ? 0 : fl[0];
   const show = ['innen', 'grundriss', 'begehen'].includes(ui.mode);
-  const blds = S.objects.filter(o => KINDS[o.k].rooms), b = curBld();
+  const blds = S.objects.filter(o => KINDS[o.k].rooms);
   if (!b) ui.bld = null;
   const chips = (ui.mode === 'grundriss' ? [`<button class="chip ${ui.site ? 'sel' : ''}" data-site="1">Lageplan</button>`] : [])
     .concat(fl.map(f => `<button class="chip ${f === ui.f && !ui.site && !b ? 'sel' : ''}" data-f="${f}">${fname(f)}</button>`))
-    .concat(ui.mode === 'begehen' ? [] : blds.map(o => `<button class="chip ${b === o && !ui.site ? 'sel' : ''}" data-b="${esc(o.id)}">${esc(o.name)}</button>`));
+    .concat(ui.mode === 'begehen' ? [] : blds.flatMap(o => Array.from({ length: o.floors || 1 }, (_, i) => `<button class="chip ${b === o && !ui.site && (o.floors > 1 ? ui.f === i : true) ? 'sel' : ''}" data-b="${esc(o.id)}" data-bf="${i}">${esc(o.name)}${o.floors > 1 ? ' ' + (i ? i + '. OG' : 'EG') : ''}</button>`)));
   $('#floors').innerHTML = show ? chips.join('') : '';
   $('#floors').querySelectorAll('button').forEach(b => b.onclick = () => {
-    if (b.dataset.site) { ui.site = true; ui.bld = null; } else if (b.dataset.b) { ui.site = false; ui.bld = b.dataset.b; ui.f = 0; } else { ui.site = false; ui.bld = null; ui.f = +b.dataset.f; }
+    if (b.dataset.site) { ui.site = true; ui.bld = null; } else if (b.dataset.b) { ui.site = false; ui.bld = b.dataset.b; ui.f = +b.dataset.bf || 0; } else { ui.site = false; ui.bld = null; ui.f = +b.dataset.f; }
     calib = []; drawFx(); renderRooms(); renderUnder(); setMode(ui.mode); if (ui.site) ui.site = true;
   });
 }
@@ -2837,7 +2869,7 @@ function renderHaus() {
   const h = H(), P = S.plot;
   $('#pHaus').innerHTML = `<div class="h3">Grundstück</div>${P.poly ? '' : `<div class="g2">${num('plot.w', 'Breite (an der Straße) m', P.w, .5, 8, 120)}${num('plot.d', 'Tiefe m', P.d, .5, 10, 200)}</div>`}${renderPlotCard()}
   <div class="h3">Lage des Hauses</div><div class="g2">${num('house.x', 'Abstand linke Grenze m', h.x, .25, 0)}${num('house.z', 'Abstand zur Straße m', h.z, .25, 0)}</div>
-  <div class="h3">Baukörper</div>${isFree() ? `<p class="kpi"><b>Freier Grundriss</b><span>${S.walls.length} Wände · Außenmaß ${fmt(h.w)} × ${fmt(h.d)} m${footprint(FL().find(f => f >= 0) ?? 0) ? ` · Grundfläche ${fmt(Math.abs(polyArea(footprint(FL().find(f => f >= 0) ?? 0))), 1)} m²` : ''}</span></p><p class="note" style="margin:0">Wände zeichnest du im Grundriss mit „Wand zeichnen“ und „Bogenwand“, Räume legt „Raum erkennen“ an.</p><button class="btn" id="freeOff">Zurück zum Rechteck-Haus</button>` : `<p class="note" style="margin:0">Schräge Wände, Rundungen und Vielecke: </p><button class="btn" id="freeOn">Freien Grundriss beginnen</button>`}<div class="g2">${isFree() ? '' : num('house.w', 'Breite m', h.w, .25, 4, 40) + num('house.d', 'Tiefe m', h.d, .25, 4, 40)}
+  <div class="h3">Baukörper</div>${S.objects.some(o => o.k === 'nachbarhaus') ? '' : '<div style="margin:0 0 8px"><button class="btn" id="nbAdd" title="Doppelhaus oder Reihenhaus: Nachbarhälfte als Bestand auf dem Nachbargrundstück">+ Nachbarhälfte (Doppelhaus)</button></div>'}${isFree() ? `<p class="kpi"><b>Freier Grundriss</b><span>${S.walls.length} Wände · Außenmaß ${fmt(h.w)} × ${fmt(h.d)} m${footprint(FL().find(f => f >= 0) ?? 0) ? ` · Grundfläche ${fmt(Math.abs(polyArea(footprint(FL().find(f => f >= 0) ?? 0))), 1)} m²` : ''}</span></p><p class="note" style="margin:0">Wände zeichnest du im Grundriss mit „Wand zeichnen“ und „Bogenwand“, Räume legt „Raum erkennen“ an.</p><button class="btn" id="freeOff">Zurück zum Rechteck-Haus</button>` : `<p class="note" style="margin:0">Schräge Wände, Rundungen und Vielecke: </p><button class="btn" id="freeOn">Freien Grundriss beginnen</button>`}<div class="g2">${isFree() ? '' : num('house.w', 'Breite m', h.w, .25, 4, 40) + num('house.d', 'Tiefe m', h.d, .25, 4, 40)}
   ${sel('house.floors', 'Vollgeschosse', String(h.floors), [['1', '1 (EG)'], ['2', '2 (EG + OG)'], ['3', '3']])}${num('house.fh', 'Geschosshöhe m', h.fh, .05, 2.4, 3.5)}</div>
   <label class="ck"><input type="checkbox" data-k="house.cellar" ${h.cellar ? 'checked' : ''}> Keller (KG, 2,60 m)</label>
   ${h.roof !== 'flach' ? `<div class="g2"><label class="ck" style="align-self:end"><input type="checkbox" data-k="house.dg" ${h.dg ? 'checked' : ''}> Dachgeschoss ausgebaut</label>${h.dg ? num('house.knee', 'Kniestock m', h.knee, .05, 0, 2) : '<span></span>'}</div>` : ''}
@@ -2890,6 +2922,7 @@ function renderHaus() {
   if ($('#wgL')) $('#wgL').onclick = () => addW([wg('back', 0, Math.min(5, h.w / 2), 5, 'Flügel L')]);
   if ($('#wgU')) $('#wgU').onclick = () => addW([wg('back', 0, Math.min(4.5, h.w / 3), 5, 'Flügel links'), wg('back', h.w - Math.min(4.5, h.w / 3), Math.min(4.5, h.w / 3), 5, 'Flügel rechts')]);
   if ($('#wgT')) $('#wgT').onclick = () => addW([wg('back', h.w / 2 - 2.5, 5, 5, 'Flügel T')]);
+  if ($('#nbAdd')) $('#nbAdd').onclick = addNeighbour;
   if ($('#wgAdd')) $('#wgAdd').onclick = () => addW([{ ...wg('right', 0, Math.min(5, h.d), 4, 'Anbau'), roof: 'flach', floors: 1 }]);
   const roAdd = k => { push(); const L = h.ridge === 'x' ? h.w : h.d; S.roofOps.push({ id: uid('d'), k, face: 0, u: Math.round(L / 2 * 4) / 4, v: k === 'gaube' ? .6 : 1.2, w: k === 'gaube' ? 2.2 : .78, h: k === 'gaube' ? 1.4 : 1.18 }); if (!h.dg && k === 'gaube') toast('Tipp: „Dachgeschoss ausgebaut“ einschalten, damit die Gaube Wohnfläche bringt.'); commit(); };
   $('#roAddW')?.addEventListener('click', () => roAdd('dachfenster')); $('#roAddG')?.addEventListener('click', () => roAdd('gaube'));
@@ -2997,6 +3030,8 @@ function renderSite() {
       body = `<div class="g4">${o2(o, 'x', 'Mitte x')}${o2(o, 'z', 'Mitte z')}${K.plant ? '' : K.g === 'pflanze' ? o2(o, 'w', 'Krone Ø') + o2(o, 'h', 'Höhe', .5) : o.poly ? '' : o2(o, 'w', 'Breite') + o2(o, 'd', 'Tiefe')}</div>`;
       body += gardenCard(o);
       if (K.g !== 'pflanze') body += `<label class="f">Drehung ${fmt(o.rot, 0)}°<input type="range" min="-180" max="180" step="5" data-o="rot" value="${o.rot}"></label>`;
+      if (K.floors) body += `<label class="f">Geschosse<select data-o="floors">${[1, 2, 3].map(n => `<option value="${n}" ${(o.floors || 1) === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+      if (K.nb) body += `<p class="note" style="margin:0">Steht auf dem Nachbargrundstück: wird gezeichnet und im Schatten berücksichtigt, zählt aber nicht zu Kosten, GRZ und Grenzprüfung.</p>`;
       if (K.g === 'bau') body += `<div class="g2">${o2(o, 'h', 'Wandhöhe m', .1)}<label class="f">Dachform<select data-o="roof">${optsOf([['flach', 'Flachdach'], ['pult', 'Pultdach'], ['sattel', 'Satteldach']], o.roof)}</select></label>
         ${o2(o, 'pitch', 'Dachneigung °', 1)}<label class="f">First<select data-o="ridge">${optsOf([['x', 'entlang der Breite'], ['z', 'entlang der Tiefe']], o.ridge)}</select></label>
         <label class="f">Wände<input type="color" data-o="col" value="${o.col}"></label><label class="f">Dach<input type="color" data-o="roofCol" value="${o.roofCol}"></label></div>`;
@@ -3048,6 +3083,7 @@ function renderSite() {
       let v = inp.type === 'number' || inp.type === 'range' ? +inp.value : inp.value; if (inp.type === 'number' && !Number.isFinite(v)) return;
       if (k === 'name') v = String(v).slice(0, 60) || KINDS[o.k].n;
       if (['w', 'd', 'h', 'depth'].includes(k)) v = Math.max(k === 'depth' ? .2 : .3, v);
+      if (k === 'floors') { v = Math.round(clamp(+v || 1, 1, 3)); o.h = Math.round((v * BFH + .1) * 100) / 100; S.rooms.forEach(r => { if (r.b === o.id && r.f > v - 1) r.f = v - 1; }); S.items.forEach(i => { if (i.b === o.id && i.f > v - 1) i.f = v - 1; }); }
       o[k] = v; if (k === 'w' && KINDS[o.k].g === 'pflanze') o.d = v;
       if (inp.type === 'range') { inp.previousSibling.textContent = `Drehung ${fmt(v, 0)}°`; rebuildSoon(); save(); } else commit();
     }));
@@ -3069,6 +3105,12 @@ function renderSite() {
   });
 }
 
+// Doppelhaus: Nachbarhälfte an die Seite mit dem kleineren Grenzabstand, gleiche Kubatur und Dachform
+function addNeighbour() {
+  const h = H(), P = S.plot, side = h.x <= P.w - (h.x + h.w) ? -1 : 1, roof = ['sattel', 'pult', 'flach'].includes(h.roof) ? h.roof : 'sattel';
+  push(); const o = newObject('nachbarhaus', side < 0 ? h.x - h.w / 2 : h.x + h.w * 1.5, h.z + h.d / 2, { name: 'Nachbarhälfte', w: h.w, d: h.d, h: clamp(hTop() - (h.y0 || 0) - .1, 2, 10), roof, pitch: h.pitch, ridge: h.ridge, col: h.color, roofCol: h.roofColor });
+  if (umbauOn()) o.ph = 'b'; S.objects.push(o); ui.selObj = o.id; commit(); toast(`Nachbarhälfte ${side < 0 ? 'links' : 'rechts'} angebaut – Lage und Maße unter „Außenanlagen und Nebengebäude“.`);
+}
 /* ---------- Innenausbau in der Seitenleiste ---------- */
 const spName = sp => sp.b ? S.objects.find(o => o.id === sp.b)?.name || 'Nebengebäude' : fname(sp.f);
 const spDoors = sp => spaceItems(sp).filter(i => i.k === 'innentuer').map(i => ({ x: i.x, z: i.z, w: i.w, rot: i.rot, name: i.name }))
@@ -3086,7 +3128,7 @@ function suggestElec(spaces) {
   return n;
 }
 const allSpaces = () => FL().map(f => ({ b: null, f, w: H().w, d: H().d, rooms: () => HR().filter(r => r.f === f) }))
-  .concat(S.objects.filter(o => KINDS[o.k].rooms).map(o => ({ b: o.id, f: 0, w: o.w, d: o.d, rooms: () => S.rooms.filter(r => r.b === o.id) })));
+  .concat(S.objects.filter(o => KINDS[o.k].rooms).flatMap(o => Array.from({ length: o.floors || 1 }, (_, f) => ({ b: o.id, f, w: o.w, d: o.d, rooms: () => S.rooms.filter(r => r.b === o.id && (r.f || 0) === f) }))));
 // Stromkreise je Gebäude
 function allCircuits() {
   const out = [], c = C(), h = H();
@@ -3292,7 +3334,7 @@ function costMeasures() {
   add('wallbox', S.objects.filter(o => (o.k === 'garage' || o.k === 'doppelgarage') && o.conn?.strom).length);
   if (S.pv.on) add('pv', pvNow().kwp);
   const area = o => o.shape === 'oval' ? Math.PI * o.w * o.d / 4 : o.w * o.d;
-  for (const o of S.objects) { const K = KINDS[o.k]; if (K.g === 'bau') add('b_' + o.k, area(o)); else if (K.g === 'wasser') add(o.k, area(o)); else if (K.g === 'flaeche') add('f_' + (o.mat === 'beton' ? 'pflaster' : o.mat), objArea(o)); else if (K.plant) add('pflanzen', (PLANTS[o.sp]?.price || 0) * (o.n || 1)); else if (K.g === 'garten' || K.g === 'bewaesserung') add('garten_el', K.price || 0); else if (K.g === 'licht') add('aussenlicht', K.price || 0); else if (K.g === 'anbau') add('anbau', K.price || 0); else add('baum', 1); }
+  for (const o of S.objects) { const K = KINDS[o.k]; if (K.g === 'bau') add('b_' + o.k, area(o) * (o.floors || 1)); else if (K.g === 'wasser') add(o.k, area(o)); else if (K.g === 'flaeche') add('f_' + (o.mat === 'beton' ? 'pflaster' : o.mat), objArea(o)); else if (K.plant) add('pflanzen', (PLANTS[o.sp]?.price || 0) * (o.n || 1)); else if (K.g === 'garten' || K.g === 'bewaesserung') add('garten_el', K.price || 0); else if (K.g === 'licht') add('aussenlicht', K.price || 0); else if (K.g === 'anbau') add('anbau', K.price || 0); else add('baum', 1); }
   if (S.facade?.roll) add('rolllaeden', facadeQty().rows.find(r => r.n.startsWith('Rollläden'))?.q || 0);
   for (const f of S.fences) { const L = fenceLength(f) - (f.gates || []).reduce((a, g) => a + g.w, 0); add('z_' + f.t, f.t === 'mauer' || f.t === 'gabione' ? L * f.h : L); for (const g of f.gates || []) add('t_' + g.k, 1); }
   return M;
@@ -3434,6 +3476,8 @@ function abstandsflaechen() {
     let gable = 0; for (let k = 0; k <= 10; k++) { const q = V2.add(V2.add(a, V2.mul(u, L * k / 10)), V2.mul(n, -.3)), y = roofG(p, q[0], q[1]); if (y != null) gable = Math.max(gable, y - eave); }
     const Hw = eave + Math.max(0, gable) / 3 - (h.y0 || 0) * 0, T = Math.max(min, fac * Hw), A = [a, b, V2.add(b, V2.mul(n, T)), V2.add(a, V2.mul(n, T))].map(([x, z]) => [h.x + x, h.z + z]);
     let over = 0; for (let k = 0; k <= 8; k++) for (const s of [0, .5, 1]) { const q = V2.add(V2.add(A[0], V2.mul(V2.sub(A[1], A[0]), k / 8)), V2.mul(V2.sub(A[3], A[0]), s)); if (!inPoly(q[0], q[1], ext)) over = Math.max(over, s * T); }
+    const mid = V2.add(V2.mul(V2.add(a, b), .5), [h.x, h.z]), wallTo = S.objects.some(o => KINDS[o.k].nb && inside(o, mid[0] + n[0] * .3, mid[1] + n[1] * .3, .15));
+    if (wallTo) continue; // an die Nachbarhälfte angebaut: keine Abstandsfläche
     out.push({ poly: A, T, H: Hw, over, L });
   }
   return { areas: out, bad: out.filter(q => q.over > .05).length };
@@ -3685,12 +3729,13 @@ const isCad = f => /\.(dxf|ifc)$/i.test(f.name), isModel = f => /\.(glb|gltf|obj
 
 async function handleFiles(files) {
   files = [...files]; if (!files.length) return;
-  const proj = files.find(isProj); if (proj) return openProjectText(await proj.text(), null, proj.name);
+  const proj = files.find(isProj); if (proj) { const t = await proj.text(); if (/\.json$/i.test(proj.name) && /"type"\s*:\s*"Feature(Collection)?"/.test(t.slice(0, 4000))) { const g = geoFromGeoJson(t); return importParcel(g.feats, g.crs, proj.name); } return openProjectText(t, null, proj.name); }
   for (const f of files.filter(isCsv)) await importCsv(await f.text(), f.name);
+  if (files.some(isGeo)) await handleGeoFiles(files.filter(isGeo));
   for (const f of files.filter(isModel)) await importModel(f);
   for (const f of files.filter(isCad)) { const t = await f.text(); if (/\.ifc$/i.test(f.name)) await importIfc(t, f.name); else await importDxf(t, f.name); }
   const media = files.filter(f => isImg(f) || isPdf(f));
-  const other = files.filter(f => !isImg(f) && !isPdf(f) && !isCsv(f) && !isProj(f) && !isCad(f) && !isModel(f));
+  const other = files.filter(f => !isImg(f) && !isPdf(f) && !isCsv(f) && !isProj(f) && !isCad(f) && !isModel(f) && !isGeo(f));
   if (other.length) toast(`Nicht unterstützt: ${other.map(f => f.name).join(', ')}`);
   if (!media.length) return;
   const anyPdf = media.some(isPdf);
@@ -4049,6 +4094,136 @@ async function importIfc(txt, name) {
     applyImport(joinWallEnds(ws.map(w => ({ a: w.a, b: w.b, t: w.t }))), texts, f, { replace: true, ops, origin }); first = false; });
   if (first) toast('Kein Geschoss gewählt.');
 }
+/* ---------- Flurstück und Gelände aus amtlichen Geodaten ---------- */
+// UTM (ETRS89, Zone 32 oder 33) ↔ geografische Koordinaten, Genauigkeit im Millimeterbereich
+const UTM_K0 = .9996, UTM_A = 6378137, UTM_F = 1 / 298.257222101, UTM_E2 = UTM_F * (2 - UTM_F), UTM_EP2 = UTM_E2 / (1 - UTM_E2);
+function utmToLL(E, N, zone) {
+  const x = E - 5e5, y = N, M = y / UTM_K0, mu = M / (UTM_A * (1 - UTM_E2 / 4 - 3 * UTM_E2 ** 2 / 64 - 5 * UTM_E2 ** 3 / 256)), e1 = (1 - Math.sqrt(1 - UTM_E2)) / (1 + Math.sqrt(1 - UTM_E2));
+  const p1 = mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * Math.sin(2 * mu) + (21 * e1 ** 2 / 16 - 55 * e1 ** 4 / 32) * Math.sin(4 * mu) + 151 * e1 ** 3 / 96 * Math.sin(6 * mu);
+  const C1 = UTM_EP2 * Math.cos(p1) ** 2, T1 = Math.tan(p1) ** 2, N1 = UTM_A / Math.sqrt(1 - UTM_E2 * Math.sin(p1) ** 2), R1 = UTM_A * (1 - UTM_E2) / (1 - UTM_E2 * Math.sin(p1) ** 2) ** 1.5, D = x / (N1 * UTM_K0);
+  const lat = p1 - N1 * Math.tan(p1) / R1 * (D ** 2 / 2 - (5 + 3 * T1 + 10 * C1 - 4 * C1 ** 2 - 9 * UTM_EP2) * D ** 4 / 24 + (61 + 90 * T1 + 298 * C1 + 45 * T1 ** 2 - 252 * UTM_EP2 - 3 * C1 ** 2) * D ** 6 / 720);
+  const lon = (D - (1 + 2 * T1 + C1) * D ** 3 / 6 + (5 - 2 * C1 + 28 * T1 - 3 * C1 ** 2 + 8 * UTM_EP2 + 24 * T1 ** 2) * D ** 5 / 120) / Math.cos(p1);
+  return [lat / RAD, (zone * 6 - 183) + lon / RAD];
+}
+function llToUtm(lat, lon, zone) {
+  const la = lat * RAD, l0 = (zone * 6 - 183) * RAD, N1 = UTM_A / Math.sqrt(1 - UTM_E2 * Math.sin(la) ** 2), T = Math.tan(la) ** 2, C = UTM_EP2 * Math.cos(la) ** 2, A = Math.cos(la) * (lon * RAD - l0);
+  const M = UTM_A * ((1 - UTM_E2 / 4 - 3 * UTM_E2 ** 2 / 64 - 5 * UTM_E2 ** 3 / 256) * la - (3 * UTM_E2 / 8 + 3 * UTM_E2 ** 2 / 32 + 45 * UTM_E2 ** 3 / 1024) * Math.sin(2 * la) + (15 * UTM_E2 ** 2 / 256 + 45 * UTM_E2 ** 3 / 1024) * Math.sin(4 * la) - 35 * UTM_E2 ** 3 / 3072 * Math.sin(6 * la));
+  const E = UTM_K0 * N1 * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T ** 2 + 72 * C - 58 * UTM_EP2) * A ** 5 / 120) + 5e5;
+  const Nn = UTM_K0 * (M + N1 * Math.tan(la) * (A ** 2 / 2 + (5 - T + 9 * C + 4 * C ** 2) * A ** 4 / 24 + (61 - 58 * T + T ** 2 + 600 * C - 330 * UTM_EP2) * A ** 6 / 720));
+  return [E, Nn];
+}
+
+/* --- Leser --- */
+// GeoJSON: Flächen mit Eigenschaften; Längen/Breiten werden später nach UTM umgerechnet
+function geoFromGeoJson(txt) {
+  const d = JSON.parse(txt), feats = d.type === 'FeatureCollection' ? d.features : d.type === 'Feature' ? [d] : [{ geometry: d, properties: {} }], out = [];
+  for (const f of feats || []) { const g = f?.geometry; if (!g) continue; const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    for (const p of polys) if (p?.[0]?.length >= 4) out.push({ ring: p[0].map(c => [+c[0], +c[1]]), props: f.properties || {} }); }
+  return { feats: out, crs: JSON.stringify(d.crs || '') };
+}
+// Shapefile (.shp mit .dbf): Flächen (Typ 5, 15, 25) und Sachdaten
+function geoFromShp(shp, dbf, cpg) {
+  const v = new DataView(shp), out = []; let o = 100;
+  while (o + 8 <= v.byteLength) {
+    const len = v.getInt32(o + 4, false) * 2, c = o + 8, type = v.getInt32(c, true);
+    if ([5, 15, 25].includes(type)) { const np = v.getInt32(c + 36, true), n = v.getInt32(c + 40, true), parts = [], pts = [];
+      for (let i = 0; i < np; i++) parts.push(v.getInt32(c + 44 + i * 4, true));
+      const p0 = c + 44 + np * 4; for (let i = 0; i < n; i++) pts.push([v.getFloat64(p0 + i * 16, true), v.getFloat64(p0 + i * 16 + 8, true)]);
+      out.push({ ring: pts.slice(parts[0], np > 1 ? parts[1] : n), props: {} }); } else out.push(null);
+    o = c + len;
+  }
+  if (dbf) { const d = new DataView(dbf), nRec = d.getUint32(4, true), hl = d.getUint16(8, true), rl = d.getUint16(10, true), fields = [];
+    const dec = new TextDecoder(/1252|latin/i.test(cpg || '') ? 'windows-1252' : 'utf-8'), u8 = new Uint8Array(dbf);
+    for (let p = 32; p < hl - 1 && u8[p] !== 0x0d; p += 32) fields.push({ name: dec.decode(u8.subarray(p, p + 11)).replace(/\0.*$/, '').trim(), len: u8[p + 16] });
+    for (let r = 0; r < Math.min(nRec, out.length); r++) { if (!out[r]) continue; let p = hl + r * rl + 1; for (const f of fields) { out[r].props[f.name] = dec.decode(u8.subarray(p, p + f.len)).trim(); p += f.len; } } }
+  return { feats: out.filter(Boolean) };
+}
+// Höhenpunkte: XYZ-Text (Rechtswert Hochwert Höhe) oder ESRI-ASCII-Raster
+function geoPoints(txt, keep) {
+  const pts = [];
+  if (/^\s*ncols/i.test(txt)) {
+    const lines = txt.split(/\r?\n/), H = {}; let i = 0; for (; i < 7 && i < lines.length; i++) { const m = lines[i].trim().match(/^([a-z_]+)\s+(-?[\d.eE+-]+)$/i); if (!m) break; H[m[1].toLowerCase()] = +m[2]; }
+    const cs = H.cellsize, x0 = (H.xllcorner ?? H.xllcenter - cs / 2) + cs / 2, y0 = (H.yllcorner ?? H.yllcenter - cs / 2) + cs / 2, nd = H.nodata_value ?? -9999;
+    for (let r = 0; r < H.nrows; r++) { const row = (lines[i + r] || '').trim().split(/\s+/); for (let c = 0; c < H.ncols; c++) { const z = +row[c]; if (z === nd || !Number.isFinite(z)) continue; const E = x0 + c * cs, N = y0 + (H.nrows - 1 - r) * cs; if (keep(E, N)) pts.push([E, N, z]); } }
+    return pts;
+  }
+  const re = /(-?\d+(?:[.,]\d+)?)[\s,;]+(-?\d+(?:[.,]\d+)?)[\s,;]+(-?\d+(?:[.,]\d+)?)/;
+  for (const ln of txt.split(/\r?\n/)) { const m = ln.match(re); if (!m) continue; const E = +m[1].replace(',', '.'), N = +m[2].replace(',', '.'), z = +m[3].replace(',', '.'); if (keep(E, N)) pts.push([E, N, z]); }
+  return pts;
+}
+// Zone aus Rechtswert mit Zonenkennung (z. B. 32 412 345,6) oder aus der Projektionsangabe
+const zoneOf = (E, hint) => E > 1e7 ? Math.floor(E / 1e6) : /25833|zone[ _]?33|UTM33/i.test(hint || '') ? 33 : 32;
+const stripZone = E => E > 1e7 ? E % 1e6 : E;
+
+/* --- Flurstück übernehmen --- */
+const FLST_KEYS = ['flurstueckskennzeichen', 'flstkennz', 'fsk', 'kennzeichen', 'flurstnr', 'flstnr', 'flurstueck', 'zaehler', 'label', 'name', 'id'];
+const flstLabel = p => { const k = Object.keys(p).find(k => FLST_KEYS.includes(k.toLowerCase())); const z = p.zaehler ?? p.ZAEHLER, n = p.nenner ?? p.NENNER; return z ? `${z}${n ? '/' + n : ''}` : k ? String(p[k]) : ''; };
+async function importParcel(feats, hint, name) {
+  if (!feats.length) return toast(`${name}: keine Flächen gefunden.`);
+  const ll = feats[0].ring.every(([x, y]) => Math.abs(x) <= 180 && Math.abs(y) <= 90);
+  const zone0 = ll ? (feats[0].ring[0][0] >= 12 ? 33 : 32) : zoneOf(feats[0].ring[0][0], hint);
+  const toUtm = ring => ring.map(([x, y]) => ll ? llToUtm(y, x, zone0) : [stripZone(x), y]);
+  const list = feats.map((f, i) => { const r = toUtm(f.ring); return { i, r, A: Math.abs(polyArea(r)), lab: flstLabel(f.props), props: f.props }; }).filter(q => q.A > 20 && q.A < 2e5);
+  if (!list.length) return toast(`${name}: keine passenden Flurstücke (20 m² bis 20 ha).`);
+  const show = q => `<label class="opt"><input type="radio" name="p" value="${q.i}"><span><b>${esc(q.lab || 'Fläche ' + (q.i + 1))}</b> – ${fmt(q.A, 0)} m²${Object.entries(q.props).filter(([k]) => /gemarkung|flur$|lage|strasse|adresse/i.test(k)).map(([k, v]) => ` · ${esc(String(v)).slice(0, 40)}`).join('')}</span></label>`;
+  const many = list.length > 30;
+  let r = await ask('Flurstück wählen', `<p class="note" style="margin-top:0">${list.length} Flächen in „${esc(name)}“${ll ? '' : ` · UTM-Zone ${zone0}`}.${many ? ' Flurstücksnummer eingeben, um die Liste einzugrenzen.' : ''}</p>
+    ${many ? '<label class="f">Flurstück (Nummer oder Teil davon)<input type="text" name="q" autofocus></label>' : list.map(show).join('')}`, [['Abbrechen', ''], [many ? 'Suchen' : 'Weiter', 'ok', 1]], true);
+  if (!r) return;
+  let pick = list.find(q => String(q.i) === r.p);
+  if (many) { const q = String(r.q || '').trim().toLowerCase(), hit = list.filter(x => !q || x.lab.toLowerCase().includes(q) || Object.values(x.props).some(v => String(v).toLowerCase() === q)).slice(0, 30);
+    if (!hit.length) return toast('Kein Flurstück gefunden.'); if (hit.length === 1) pick = hit[0];
+    else { r = await ask('Flurstück wählen', hit.map(show).join(''), [['Abbrechen', ''], ['Weiter', 'ok', 1]], true); if (!r) return; pick = hit.find(x => String(x.i) === r.p); } }
+  if (!pick) return toast('Kein Flurstück gewählt.');
+  // Ring ohne doppelten Schlusspunkt, gegen den Uhrzeigersinn; Kanten zur Auswahl der Straßenseite
+  let R = pick.r.slice(); if (V2.dist(R[0], R.at(-1)) < .01) R.pop(); if (polyArea(R) < 0) R.reverse();
+  const edges = R.map((a, i) => { const b = R[(i + 1) % R.length], L = V2.dist(a, b), out = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L], az = (Math.atan2(out[0], out[1]) / RAD + 360) % 360; return { i, L, az }; }).filter(e => e.L > 1);
+  const longest = edges.reduce((m, e) => e.L > m.L ? e : m, edges[0]);
+  r = await ask('Straßenseite', `<p class="note" style="margin-top:0">Welche Grenze liegt an der Straße? Im Programm liegt sie vorn, alles andere richtet sich danach aus.</p>
+    ${edges.map(e => `<label class="opt"><input type="radio" name="e" value="${e.i}" ${e === longest ? 'checked' : ''}><span><b>Kante ${e.i + 1}</b> – ${fmt(e.L, 1)} m, zeigt nach ${compass(e.az)}</span></label>`).join('')}`, [['Abbrechen', ''], ['Übernehmen', 'ok', 1]], true);
+  if (!r) return;
+  const k = +r.e, A = R[k], B = R[(k + 1) % R.length], u = V2.mul(V2.sub(B, A), 1 / V2.dist(A, B)), v = [-u[1], u[0]]; // innen liegt links der Kante (gegen den Uhrzeigersinn)
+  let loc = R.map(p => { const q = V2.sub(p, A); return [q[0] * u[0] + q[1] * u[1], q[0] * v[0] + q[1] * v[1]]; });
+  const dx = -Math.min(...loc.map(p => p[0])); loc = loc.map(([x, z]) => [Math.round((x + dx) * 100) / 100, Math.max(0, Math.round(z * 100) / 100)]);
+  const c = polyCentroid(R), [lat, lon] = utmToLL(c[0], c[1], zone0);
+  push(); S.plot.poly = loc.slice(k).concat(loc.slice(0, k)); plotNorm();
+  S.geo = { zone: zone0, E0: A[0], N0: A[1], ux: u[0], uy: u[1], vx: v[0], vy: v[1], dx, flst: pick.lab || '' };
+  S.loc.lat = Math.round(lat * 1e4) / 1e4; S.loc.lon = Math.round(lon * 1e4) / 1e4; S.loc.north = Math.round(((Math.atan2(v[0], v[1]) / RAD) + 360) % 360 * 10) / 10;
+  if (pick.lab) { S.pk ||= {}; S.pk.flst ||= pick.lab; }
+  const h = H(); h.x = clamp(h.x, 0, Math.max(0, S.plot.w - h.w)); h.z = clamp(h.z, 0, Math.max(0, S.plot.d - h.d));
+  commit(); toast(`Flurstück ${pick.lab || ''} übernommen: ${fmt(plotArea(), 0)} m², Rückseite nach ${compass(S.loc.north)}. Haus bitte auf dem Grundstück ausrichten.`);
+}
+// Gelände: Ebenen-Ansatz mit vier Eckhöhen (bilinear) nach kleinsten Quadraten; 0 = Gelände in Hausmitte
+function importTerrain(txt, name) {
+  const G = S.geo; if (!G) return toast('Bitte zuerst das Flurstück importieren – erst dann passt das Geländemodell an die richtige Stelle.');
+  const P = S.plot, toL = (E, N) => { const q = [stripZone(E) - G.E0, N - G.N0]; return [q[0] * G.ux + q[1] * G.uy + G.dx, q[0] * G.vx + q[1] * G.vy]; };
+  const m = 2, pts = geoPoints(txt, (E, N) => { const [x, z] = toL(E, N); return x > -m && x < P.w + m && z > -m && z < P.d + m; }).map(([E, N, h]) => [...toL(E, N), h]);
+  if (pts.length < 8) return toast(`${name}: keine Höhenpunkte auf dem Grundstück – passt die Kachel zum Flurstück?`);
+  // Normalgleichungen für h = a·(1-s)(1-t) + b·s(1-t) + c·(1-s)t + d·st
+  const M = Array.from({ length: 4 }, () => [0, 0, 0, 0, 0]);
+  for (const [x, z, h] of pts) { const s = clamp(x / P.w, 0, 1), t = clamp(z / P.d, 0, 1), f = [(1 - s) * (1 - t), s * (1 - t), (1 - s) * t, s * t]; for (let i = 0; i < 4; i++) { for (let j = 0; j < 4; j++) M[i][j] += f[i] * f[j]; M[i][4] += f[i] * h; } }
+  for (let i = 0; i < 4; i++) { let p = i; for (let r = i + 1; r < 4; r++) if (Math.abs(M[r][i]) > Math.abs(M[p][i])) p = r; [M[i], M[p]] = [M[p], M[i]]; for (let r = 0; r < 4; r++) if (r !== i) { const q = M[r][i] / M[i][i]; for (let c = i; c < 5; c++) M[r][c] -= q * M[i][c]; } }
+  const cf = M.map((r, i) => r[4] / r[i]), at = (x, z) => { const s = x / P.w, t = z / P.d; return cf[0] * (1 - s) * (1 - t) + cf[1] * s * (1 - t) + cf[2] * (1 - s) * t + cf[3] * s * t; };
+  const rms = Math.sqrt(pts.reduce((a, [x, z, h]) => a + (h - at(x, z)) ** 2, 0) / pts.length), h = H(), h0 = at(h.x + h.w / 2, h.z + h.d / 2), r2 = v => Math.round((v - h0) * 100) / 100;
+  push(); S.terrain = { on: true, vl: r2(cf[0]), vr: r2(cf[1]), hl: r2(cf[2]), hr: r2(cf[3]) }; S.geo.h0 = Math.round(h0 * 100) / 100; commit();
+  toast(`Gelände aus ${pts.length} Höhenpunkten: 0,00 = ${fmt(h0, 2)} m ü. NHN, Ecken ${[cf[0], cf[1], cf[2], cf[3]].map(r2).map(v => fmt(v, 2)).join(' / ')} m${rms > .3 ? ` · Abweichung ${fmt(rms, 2)} m – das Gelände ist unregelmäßiger als vier Ecken abbilden` : ''}.`);
+}
+const isGeo = f => /\.(geojson|shp|dbf|prj|cpg|shx|xyz|asc)$/i.test(f.name);
+async function handleGeoFiles(files) {
+  const by = ext => files.find(f => new RegExp('\\.' + ext + '$', 'i').test(f.name));
+  const shp = by('shp'), gj = files.find(f => /\.geojson$/i.test(f.name)), dgm = files.filter(f => /\.(xyz|asc)$/i.test(f.name));
+  if (shp) { const prj = by('prj'), cpg = by('cpg'), g = geoFromShp(await shp.arrayBuffer(), by('dbf') ? await by('dbf').arrayBuffer() : null, cpg ? await cpg.text() : ''); await importParcel(g.feats, prj ? await prj.text() : '', shp.name); }
+  else if (gj) { const g = geoFromGeoJson(await gj.text()); await importParcel(g.feats, g.crs, gj.name); }
+  else if (files.some(f => /\.(dbf|prj|cpg|shx)$/i.test(f.name)) && !dgm.length) toast('Zum Shapefile gehören .shp und .dbf – bitte beide zusammen ins Fenster ziehen.');
+  for (const f of dgm) importTerrain(await f.text(), f.name);
+}
+function geoHelp() {
+  ask('Flurstück und Gelände aus amtlichen Daten', `<p>Die Vermessungsverwaltungen der Länder bieten Liegenschaftskataster und Geländemodelle an, in vielen Ländern kostenlos als Open Data.</p>
+    <ol><li><b>Flurstücke</b> (ALKIS) als <b>Shapefile</b> (.shp mit .dbf) oder <b>GeoJSON</b> herunterladen und hier ins Fenster ziehen. Dann Flurstück und Straßenseite wählen.</li>
+    <li><b>Digitales Geländemodell</b> (DGM1) der passenden Kachel als <b>XYZ</b> oder <b>ASCII-Raster</b> (.asc) ins Fenster ziehen. Die Geländehöhen an den Grundstücksecken werden daraus berechnet.</li></ol>
+    <p class="note">Koordinaten in ETRS89/UTM Zone 32 oder 33 (auch mit vorangestellter Zone) oder in Längen- und Breitengraden. Ältere Gauß-Krüger-Daten bitte vorher umrechnen. Die Daten ersetzen keinen amtlichen Lageplan.</p>
+    ${S.geo ? `<p class="note">Übernommen: Flurstück ${esc(S.geo.flst || '–')}, UTM-Zone ${S.geo.zone}${S.geo.h0 !== undefined ? `, 0,00 = ${fmt(S.geo.h0, 2)} m ü. NHN` : ''}.</p>` : ''}`, [['Schließen', ''], ['Dateien wählen …', 'ok', 1]]).then(r => { if (r) $('#fileIn').click(); });
+}
 /* ---------- Pläne für Architekt und CAD: Lageplan, Grundrisse, Schnitte ---------- */
 const rectP = (x, z, w, d) => [[x, z], [x + w, z], [x + w, z + d], [x, z + d]];
 const ovalP = (o, n = 40) => Array.from({ length: n }, (_, i) => o2w(o, Math.cos(i / n * 2 * Math.PI) * o.w / 2, Math.sin(i / n * 2 * Math.PI) * o.d / 2));
@@ -4135,7 +4310,7 @@ function floorPrims(f, o) {
   if (o) {
     const t = o.k === 'gaestehaus' ? .3 : .18, W = (lx, lz) => o2w(o, lx - o.w / 2, lz - o.d / 2), fo = floorY(o);
     pl('WAENDE', [[0, 0], [o.w, 0], [o.w, o.d], [0, o.d]].map(p => W(...p)), 1); pl('WAENDE', [[t, t], [o.w - t, t], [o.w - t, o.d - t], [t, o.d - t]].map(p => W(...p)), 1);
-    const rs = S.rooms.filter(q => q.b === o.id), seen = new Set();
+    const rs = S.rooms.filter(q => q.b === o.id && (q.f || 0) === (f || 0)), seen = new Set();
     rs.forEach(q => {
       pl('RAEUME', rectP(q.x, q.z, q.w, q.d).map(p => W(...p)), 1);
       [[q.x, q.z, q.x + q.w, q.z], [q.x, q.z + q.d, q.x + q.w, q.z + q.d], [q.x, q.z, q.x, q.z + q.d], [q.x + q.w, q.z, q.x + q.w, q.z + q.d]].forEach(([a, b, c2, d2]) => {
@@ -4147,7 +4322,7 @@ function floorPrims(f, o) {
     });
     for (const rt of model.rts) if (rt.scope === 'site') { const p = projRoute(rt.pts.filter(q => inside(o, q[0], q[2], .1) && q[1] > fo - .5)); if (p.length > 1) pl(medLayer(rt.m), p); }
     for (const it of model.items) if (it.f === 'site' && inside(o, it.pos[0], it.pos[2], .1)) { pl('TECHNIK', rectP(it.pos[0] - .2, it.pos[2] - .12, .4, .24), 1); tx('TECHNIK', it.pos[0], it.pos[2] + .3, it.lab, .2); }
-    itemPrims(S.items.filter(i => i.b === o.id), W, o.h, out);
+    itemPrims(S.items.filter(i => i.b === o.id && (i.f || 0) === (f || 0)), W, o.floors > 1 ? BFH : o.h, out);
     tx('BEMASSUNG', ...W(o.w / 2, -.8), `${fmt(o.w)} m`, .3); tx('TEXT', ...W(o.w / 2, o.d + .8), `${o.name} · ${fmt(o.w * o.d, 1)} m² Grundfläche`, Math.min(.45, o.w / 14));
     return out;
   }
@@ -4226,9 +4401,9 @@ function allSheets() {
   const sheets0 = allSheets0(); for (const sh of sheets0) if (!sh.sec) sh.prims = sh.prims.filter(keep); return sheets0;
 }
 function allSheets0() {
-  const fl = FL(), sheets = [{ title: 'Lageplan', prims: [...sitePrims(), ...umbauPrims('site')] }];
+  const fl = FL(), sheets = [{ title: 'Lageplan', prims: [...sitePrims(), ...umbauPrims('site'), ...(S.geo?.h0 !== undefined ? [{ L: 'TEXT', t: 'tx', x: 0, y: -2.2, s: `Höhenbezug: ±0,00 = ${fmt(S.geo.h0, 2)} m ü. NHN · Lage ETRS89/UTM ${S.geo.zone}${S.geo.flst ? ' · Flurstück ' + S.geo.flst : ''}`, h: .35, a: 'l' }] : [])] }];
   fl.forEach(f => sheets.push({ title: 'Grundriss ' + fname(f), prims: [...floorPrims(f), ...umbauPrims(f)] }));
-  S.objects.filter(o => KINDS[o.k].rooms || KINDS[o.k].g === 'bau' && o.k !== 'carport').forEach(o => sheets.push({ title: 'Grundriss ' + o.name, prims: floorPrims(0, o) }));
+  S.objects.filter(o => (KINDS[o.k].rooms || KINDS[o.k].g === 'bau' && o.k !== 'carport') && !KINDS[o.k].nb).forEach(o => { for (let f = 0; f < (o.floors || 1); f++) sheets.push({ title: 'Grundriss ' + o.name + (o.floors > 1 ? ' ' + (f ? f + '. OG' : 'EG') : ''), prims: floorPrims(f, o) }); });
   const h = H(), sA = sectionFor('x', null, true), sB = sectionFor('z', h.z + h.d / 2, false);
   sheets.push({ title: sA.title, prims: sectionPrims(sA), sec: sA }, { title: sB.title, prims: sectionPrims(sB), sec: sB });
   if (S.asbuilt.length) sheets.push({ title: 'Bestandsplan', prims: bestandPrims() });
@@ -5035,7 +5210,7 @@ async function checkUpdate(manual) {
 // Beispielhaus mit Elektro-Vorschlag in allen Räumen
 function sampleFull() { S = sample(); suggestElec(allSpaces()); return S; }
 // Testzugang für automatische Prüfungen (nur mit ?selftest in der Adresse)
-if (new URLSearchParams(location.search).has('selftest')) window.__hp = { world, get ui() { return ui; }, get draft() { return draft; }, buildReport, sitePrims, floorPrims, allSheets, toDxf, buildIfc, costs: () => costs(S, costMeasures()), costsU: () => costs(S, costMeasuresU()), setPhase, umbauMeasures, umbauPrims, migrate, importModel, fitAdj, itemPrice, pvNow, pack: () => JSON.parse(JSON.stringify(S)), buildGlb, buildObj, buildViewer, lvData, lvXlsx, lvGaeb, lvHtml, exportGroup, set S(v) { S = v; }, get S() { return S; }, scr(x, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, fy(ui.f), z).applyMatrix4(world.matrixWorld).project(ocam); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, wallFaces, footprint, houseRoof, plotCheck, wallPath, LIB, finishTable, roomSurfaces, KINDS, PLANTS, importDxf, importIfc, ifcModel, parseDxf, floorPrimsF: f => floorPrims(f), din277, abstandsflaechen, barrierefrei, facadeQty, TEMPLATES };
+if (new URLSearchParams(location.search).has('selftest')) window.__hp = { world, get ui() { return ui; }, get draft() { return draft; }, buildReport, sitePrims, floorPrims, allSheets, toDxf, buildIfc, costs: () => costs(S, costMeasures()), costsU: () => costs(S, costMeasuresU()), setPhase, umbauMeasures, umbauPrims, migrate, geoFromGeoJson, importParcel, importTerrain, llToUtm, utmToLL, build, get renderer() { return renderer; }, get scene() { return scene; }, get cam() { return cam; }, importModel, fitAdj, itemPrice, pvNow, pack: () => JSON.parse(JSON.stringify(S)), buildGlb, buildObj, buildViewer, lvData, lvXlsx, lvGaeb, lvHtml, exportGroup, set S(v) { S = v; }, get S() { return S; }, scr(x, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, fy(ui.f), z).applyMatrix4(world.matrixWorld).project(ocam); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, wallFaces, footprint, houseRoof, plotCheck, wallPath, LIB, finishTable, roomSurfaces, KINDS, PLANTS, importDxf, importIfc, ifcModel, parseDxf, floorPrimsF: f => floorPrims(f), din277, abstandsflaechen, barrierefrei, facadeQty, TEMPLATES };
 
 /* ---------- Start ---------- */
 async function boot() {

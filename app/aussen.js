@@ -11,6 +11,8 @@ export const KINDS = {
   carport: { n: 'Carport', g: 'bau', w: 3.5, d: 5.5, h: 2.4, roof: 'flach', pitch: 3, col: '#8a6b4a', roofCol: '#7a7f86', open: 1, conn: [], can: ['strom'] },
   schuppen: { n: 'Gerätehaus', g: 'bau', w: 2.5, d: 2, h: 2.0, roof: 'pult', pitch: 10, col: '#9b7652', roofCol: '#4d5157', door: 'tuer', conn: [], can: ['strom'] },
   gartenhaus: { n: 'Gartenhaus', g: 'bau', w: 4, d: 3, h: 2.2, roof: 'sattel', pitch: 30, col: '#a7825b', roofCol: '#5a3a2a', door: 'tuer', win: 1, conn: ['strom'], can: ['strom', 'wasser', 'abwasser', 'telekom'] },
+  wohnhaus: { n: 'Zweites Wohnhaus', g: 'bau', w: 9, d: 8, h: 5.5, floors: 2, roof: 'sattel', pitch: 35, col: '#ece7df', roofCol: '#8a3b2b', door: 'tuer', win: 1, rooms: 1, conn: ['strom', 'wasser', 'abwasser', 'telekom'], can: ['strom', 'wasser', 'abwasser', 'telekom', 'gas'] },
+  nachbarhaus: { n: 'Nachbarhaus / Nachbarhälfte', g: 'bau', w: 7, d: 10, h: 5.8, roof: 'sattel', pitch: 38, col: '#e3ddd2', roofCol: '#7a3a2c', door: 'tuer', win: 1, nb: 1, conn: [], can: [] },
   gaestehaus: { n: 'Gästehaus', g: 'bau', w: 8, d: 6, h: 2.6, roof: 'sattel', pitch: 35, col: '#ece7df', roofCol: '#8a3b2b', door: 'tuer', win: 1, rooms: 1, conn: ['strom', 'wasser', 'abwasser', 'telekom'], can: ['strom', 'wasser', 'abwasser', 'telekom'] },
   teich: { n: 'Teich', g: 'wasser', w: 4, d: 3, depth: 1.0, shape: 'oval', conn: ['strom'], can: ['strom'] },
   pool: { n: 'Pool', g: 'wasser', w: 7, d: 3.5, depth: 1.5, shape: 'rect', conn: ['strom', 'wasser'], can: ['strom', 'wasser', 'abwasser'] },
@@ -45,7 +47,7 @@ const id = p => p + Date.now().toString(36) + (n++).toString(36);
 export function newObject(k, x, z, extra = {}) {
   const K = KINDS[k];
   const o = { id: id('o'), k, name: K.n, x, z, w: K.w, d: K.d, rot: 0 };
-  if (K.g === 'bau') Object.assign(o, { h: K.h, roof: K.roof, pitch: K.pitch, ridge: 'x', col: K.col, roofCol: K.roofCol });
+  if (K.g === 'bau') Object.assign(o, { h: K.h, roof: K.roof, pitch: K.pitch, ridge: 'x', col: K.col, roofCol: K.roofCol, ...(K.floors ? { floors: K.floors } : {}) });
   if (K.g === 'wasser') Object.assign(o, { depth: K.depth, shape: K.shape });
   if (K.g === 'flaeche') o.mat = K.mat;
   if (K.g === 'pflanze') o.h = K.h;
@@ -149,13 +151,14 @@ export const pathLen = p => p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i 
 const toBorder = (P, x, z) => Math.min(x, P.w - x, z, P.d - z);
 export function siteChecks(S, fmt) {
   const out = [], P = S.plot, h = S.house, objs = S.objects || [];
-  const blds = objs.filter(isBuilding), solid = objs.filter(o => isBuilding(o) || KINDS[o.k]?.g === 'wasser');
+  const blds = objs.filter(isBuilding), solid = objs.filter(o => (isBuilding(o) && !KINDS[o.k].nb) || KINDS[o.k]?.g === 'wasser');
   for (const o of objs) {
+    if (KINDS[o.k]?.nb) continue;
     const c = corners(o), minB = Math.min(...c.map(p => toBorder(P, ...p)));
     if (minB < -.01) out.push(['warn', `„${o.name}“ ragt über die Grundstücksgrenze.`]);
     else if (isBuilding(o)) {
       const L = Math.max(o.w, o.d), K = KINDS[o.k];
-      if (o.k === 'gaestehaus') { if (minB < 3) out.push(['warn', `„${o.name}“: nur ${fmt(minB)} m zur Grenze – Abstandsfläche nach Landesbauordnung meist mind. 3 m.`]); }
+      if (o.k === 'gaestehaus' || o.k === 'wohnhaus') { if (minB < 3) out.push(['warn', `„${o.name}“: nur ${fmt(minB)} m zur Grenze – Abstandsfläche nach Landesbauordnung meist mind. 3 m.`]); }
       else if (minB < 3) {
         if (L > 9 || o.h > 3) out.push(['warn', `„${o.name}“ steht ${fmt(minB)} m vor der Grenze, ist aber ${fmt(L)} m lang bzw. ${fmt(o.h)} m hoch. An der Grenze sind Garagen und Nebengebäude meist nur bis ca. 9 m Länge und 3 m Wandhöhe zulässig.`]);
         else out.push(['info', `„${o.name}“ (${K.n}) steht ${fmt(Math.max(0, minB))} m vor der Grenze – als Grenzbebauung meist zulässig (Landesbauordnung und Bebauungsplan prüfen).`]);
@@ -190,6 +193,7 @@ export function quantities(S) {
   let built = h.w * h.d + (S.wings || []).reduce((s, q) => s + q.w * q.d, 0), sealed = 0;
   for (const o of objs) {
     const K = KINDS[o.k], A = area(o);
+    if (K.nb) continue;
     if (K.g === 'bau') { built += o.k === 'carport' ? 0 : A; sealed += o.k === 'carport' ? A : 0; rows.push([o.name, K.n, `${fmtN(A)} m² Grundfläche`]); }
     else if (K.g === 'wasser') {
       const vol = o.k === 'teich' ? A * o.depth * .55 : A * o.depth;

@@ -25,6 +25,8 @@ function abstandsflaechen() {
     let gable = 0; for (let k = 0; k <= 10; k++) { const q = V2.add(V2.add(a, V2.mul(u, L * k / 10)), V2.mul(n, -.3)), y = roofG(p, q[0], q[1]); if (y != null) gable = Math.max(gable, y - eave); }
     const Hw = eave + Math.max(0, gable) / 3 - (h.y0 || 0) * 0, T = Math.max(min, fac * Hw), A = [a, b, V2.add(b, V2.mul(n, T)), V2.add(a, V2.mul(n, T))].map(([x, z]) => [h.x + x, h.z + z]);
     let over = 0; for (let k = 0; k <= 8; k++) for (const s of [0, .5, 1]) { const q = V2.add(V2.add(A[0], V2.mul(V2.sub(A[1], A[0]), k / 8)), V2.mul(V2.sub(A[3], A[0]), s)); if (!inPoly(q[0], q[1], ext)) over = Math.max(over, s * T); }
+    const mid = V2.add(V2.mul(V2.add(a, b), .5), [h.x, h.z]), wallTo = S.objects.some(o => KINDS[o.k].nb && inside(o, mid[0] + n[0] * .3, mid[1] + n[1] * .3, .15));
+    if (wallTo) continue; // an die Nachbarhälfte angebaut: keine Abstandsfläche
     out.push({ poly: A, T, H: Hw, over, L });
   }
   return { areas: out, bad: out.filter(q => q.over > .05).length };
