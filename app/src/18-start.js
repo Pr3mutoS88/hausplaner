@@ -20,7 +20,7 @@ $('#undo').onclick = undo;
 if (NATIVE) {
   NATIVE.onMenu(a => {
     if (a.startsWith('mode:')) return setMode(['aussen', 'innen', 'grundriss', 'schnitt', 'begehen'][+a.slice(5)]);
-    ({ new: newProject, open: openProject, save: () => saveProject(false), saveAs: () => saveProject(true), import: () => $('#fileIn').click(),
+    ({ tour: () => tour(0), shortcuts: showShortcuts, new: newProject, open: openProject, save: () => saveProject(false), saveAs: () => saveProject(true), import: () => $('#fileIn').click(),
       undo: () => { const t = document.activeElement; if (t && /INPUT|TEXTAREA/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox') document.execCommand('undo'); else undo(); }, importCsv: () => { $('#fileIn').accept = '.csv,.txt,.tsv'; $('#fileIn').click(); setTimeout(() => $('#fileIn').accept = '.pdf,image/*,.csv,.txt,.json,.hausplan', 500); }, exportSvg, exportPng, exportLines, exportIfc, exportCosts: () => exportCosts(), exportAsbuilt, updateCheck: () => checkUpdate(true), updateAutoOn: () => NATIVE.updateAuto(true).then(() => toast('Update-Prüfung beim Start ist an.')), updateAutoOff: () => NATIVE.updateAuto(false).then(() => toast('Update-Prüfung beim Start ist aus.')), exportRooms, exportPdf, exportDxf, exportSite, exportMenu, licenses: showLicenses })[a]?.();
   });
   NATIVE.onOpenFile(f => openProjectText(f.content, f.path, f.path));
@@ -67,7 +67,9 @@ async function boot() {
   dirty = wasDirty; setTitle();
   loop();
   setTimeout(() => checkUpdate(false), 5000);
-  if (!restored) setTimeout(() => toast('Tipp: Grundriss (PDF/Bild), Fotos oder eine Raumliste einfach ins Fenster ziehen.'), 900);
+  let toured = false; try { toured = !!localStorage.getItem('hp_tour'); } catch (e) { toured = true; }
+  if (!restored && !toured && !new URLSearchParams(location.search).has('selftest')) setTimeout(() => tour(0), 1200);
+  else if (!restored) setTimeout(() => toast('Tipp: Grundriss (PDF/Bild), Fotos oder eine Raumliste einfach ins Fenster ziehen.'), 900);
 }
 boot();
 

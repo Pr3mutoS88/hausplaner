@@ -181,6 +181,29 @@ function migrate(src) {
   return o;
 }
 
+/* ---------- Hausvorlagen (2.2) ---------- */
+// Räume je Geschoss als [Name, Typ, x, z, Breite, Tiefe] in Hauskoordinaten (ab linker vorderer Außenecke)
+const tplRooms = (fl) => Object.entries(fl).flatMap(([f, list]) => list.map(([n, t, x, z, w, d], i) => R(`t${f}${i}`, +f, n, t, x, z, w, d)));
+const tplSite = (p, garage) => { const h = p.house; p.objects = [newObject('weg', h.x + Math.min(2.5, h.w / 3), h.z / 2, { name: 'Hauszugang', w: 1.4, d: h.z }), ...(garage ? [newObject(garage, h.x + h.w + 2.6, h.z + 3, { name: garage === 'carport' ? 'Carport' : 'Garage' }), newObject('weg', h.x + h.w + 2.6, h.z / 2, { name: 'Zufahrt', w: 3.2, d: h.z, mat: 'pflaster' })] : []), newObject('terrasse', h.x + h.w / 2, h.z + h.d + 2, { name: 'Terrasse', w: Math.min(6, h.w - 1), d: 3.5 })]; return p; };
+const TEMPLATES = {
+  stadtvilla: { n: 'Stadtvilla', d: '10 × 10 m, zwei Vollgeschosse, Walmdach, ca. 150 m² Wohnfläche', make: () => tplSite({ ...baseProject(), name: 'Stadtvilla', plot: { w: 20, d: 30 },
+    house: { ...baseProject().house, x: 4, z: 6, w: 10, d: 10, cellar: false, floors: 2, roof: 'walm', pitch: 22, color: '#f2f0eb', roofColor: '#3b3e42' }, facade: { ...FAC0, col: '#f2f0eb', win: '#383e42', roofMat: 'ziegel_anthrazit' },
+    rooms: tplRooms({ 0: [['Diele', 'flur', 0, 0, 3.5, 4.5], ['WC', 'wc', 3.5, 0, 1.8, 2.2], ['HWR', 'hwr', 3.5, 2.2, 1.8, 2.3], ['Arbeiten', 'arbeit', 5.3, 0, 4.7, 4.5], ['Wohnen', 'wohnen', 0, 4.5, 6, 5.5], ['Küche / Essen', 'kueche', 6, 4.5, 4, 5.5]],
+      1: [['Kind 2', 'kind', 0, 0, 4, 5.5], ['Bad', 'bad', 4, 0, 3, 3], ['Ankleide', 'abstell', 4, 3, 3, 2.5], ['Flur', 'flur', 7, 0, 3, 5.5], ['Eltern', 'schlafen', 0, 5.5, 5, 4.5], ['Kind 1', 'kind', 5, 5.5, 5, 4.5]] }) }, 'garage') },
+  bungalow: { n: 'Bungalow', d: '14 × 11 m, ebenerdig und barrierearm, Walmdach, ca. 135 m²', make: () => tplSite({ ...baseProject(), name: 'Bungalow', plot: { w: 24, d: 30 },
+    house: { ...baseProject().house, x: 4, z: 6, w: 14, d: 11, cellar: false, floors: 1, roof: 'walm', pitch: 25, color: '#efe9df', roofColor: '#a54a32' }, facade: { ...FAC0, roofMat: 'ziegel' },
+    rooms: tplRooms({ 0: [['Küche', 'kueche', 0, 0, 4, 5], ['Diele', 'flur', 4, 0, 2.5, 5], ['WC', 'wc', 6.5, 0, 2, 2.5], ['HWR', 'hwr', 6.5, 2.5, 2, 2.5], ['Bad', 'bad', 8.5, 0, 2.5, 5], ['Gast / Büro', 'arbeit', 11, 0, 3, 5], ['Wohnen / Essen', 'wohnen', 0, 5, 8, 6], ['Schlafen', 'schlafen', 8, 5, 6, 6]] }) }, 'carport') },
+  dhh: { n: 'Doppelhaushälfte', d: '6,5 × 11 m, zwei Geschosse, Satteldach, schmales Grundstück', make: () => tplSite({ ...baseProject(), name: 'Doppelhaushälfte', plot: { w: 9, d: 32 },
+    house: { ...baseProject().house, x: 0, z: 6, w: 6.5, d: 11, cellar: true, floors: 2, roof: 'sattel', pitch: 40, ridge: 'z', color: '#efe9df', roofColor: '#8a3b2b' },
+    rooms: tplRooms({ '-1': [['Technik', 'technik', 0, 0, 3.2, 4.5], ['Keller', 'abstell', 3.2, 0, 3.3, 4.5], ['Hobby', 'hobby', 0, 4.5, 6.5, 6.5]],
+      0: [['Diele', 'flur', 0, 0, 2.5, 4.5], ['WC', 'wc', 2.5, 0, 1.6, 2], ['HWR', 'hwr', 2.5, 2, 1.6, 2.5], ['Küche', 'kueche', 4.1, 0, 2.4, 4.5], ['Wohnen / Essen', 'wohnen', 0, 4.5, 6.5, 6.5]],
+      1: [['Kind 1', 'kind', 0, 0, 3.25, 4.5], ['Kind 2', 'kind', 3.25, 0, 3.25, 4.5], ['Bad', 'bad', 0, 4.5, 3, 3], ['Flur', 'flur', 3, 4.5, 3.5, 3], ['Eltern', 'schlafen', 0, 7.5, 6.5, 3.5]] }) }, null) },
+  hanghaus: { n: 'Haus am Hang', d: 'Gelände hinten 3 m höher, Untergeschoss zur Talseite offen, Satteldach', make: () => { const p = sample(); p.name = 'Haus am Hang'; p.terrain = { on: true, vl: 0, vr: 0, hl: 3, hr: 3 }; return p; } },
+  lhaus: { n: 'Winkelhaus (L-Form)', d: '11 × 9 m mit Flügel 5 × 5 m, Satteldächer', make: () => { const p = tplSite({ ...baseProject(), name: 'Winkelhaus', plot: { w: 24, d: 32 },
+    house: { ...baseProject().house, x: 4, z: 6, w: 11, d: 9, cellar: false, floors: 2, roof: 'sattel', pitch: 38, color: '#efe9df', roofColor: '#8a3b2b' },
+    rooms: tplRooms({ 0: [['Diele', 'flur', 0, 0, 3, 4], ['WC', 'wc', 3, 0, 1.8, 2], ['Küche', 'kueche', 4.8, 0, 6.2, 4], ['Wohnen / Essen', 'wohnen', 0, 4, 11, 5], ['Arbeiten', 'arbeit', 6, 9, 5, 5]], 1: [['Bad', 'bad', 0, 0, 3, 4], ['Flur', 'flur', 3, 0, 2, 9], ['Kind 1', 'kind', 5, 0, 6, 4], ['Eltern', 'schlafen', 0, 4, 5, 5], ['Kind 2', 'kind', 5, 4, 6, 5]] }) }, 'garage');
+    p.wings = [{ id: 'wl', name: 'Flügel', side: 'back', off: 6, w: 5, d: 5, floors: 1, roof: 'sattel', pitch: 38, ridge: 'z' }]; return p; } }
+};
 /* ---------- Zustand, Speichern ---------- */
 let S, filePath = null, dirty = false;
 const ui = { mode: 'aussen', f: 0, site: false, tool: 'select', axis: 'x', s: null, detail: true, labels: true, soilT: false, sel: null, cut: 1.25, phFilter: 'all', layers: Object.fromEntries(Object.keys(MED).map(k => [k, true])) };
@@ -3382,9 +3405,11 @@ async function saveProject(as) {
 async function newProject() {
   const r = await ask('Neues Projekt', `<label class="f">Name<input name="n" value="Mein Haus" autofocus></label>
     <label class="opt"><input type="radio" name="t" value="empty" checked><span><b>Leer</b> – Grundstück und Haus mit Standardmaßen, keine Räume. Ideal, um einen Plan zu importieren und nachzuzeichnen.</span></label>
-    <label class="opt"><input type="radio" name="t" value="sample"><span><b>Beispielhaus</b> – zweigeschossig mit Keller und allen Anschlüssen.</span></label>`, [['Abbrechen', ''], ['Anlegen', 'ok', 1]]);
+    <label class="opt"><input type="radio" name="t" value="sample"><span><b>Beispielhaus</b> – zweigeschossig mit Keller und allen Anschlüssen.</span></label>
+    ${Object.entries(TEMPLATES).map(([k, t]) => `<label class="opt"><input type="radio" name="t" value="${k}"><span><b>${esc(t.n)}</b> – ${esc(t.d)}</span></label>`).join('')}
+    <p class="note" style="margin:0">Vorlagen enthalten Räume, Zuweg und Terrasse; Elektro wird nach DIN 18015 vorgeschlagen. Alles lässt sich danach ändern.</p>`, [['Abbrechen', ''], ['Anlegen', 'ok', 1]], true);
   if (!r) return;
-  hist = []; S = r.t === 'sample' ? sampleFull() : baseProject(); S.name = r.n || S.name; filePath = null; ui.s = null; ui.sel = null; commit();
+  hist = []; if (TEMPLATES[r.t]) { S = migrate(JSON.parse(JSON.stringify(TEMPLATES[r.t].make()))); suggestElec(allSpaces()); } else S = r.t === 'sample' ? sampleFull() : baseProject(); S.name = r.n && r.n !== 'Mein Haus' ? r.n : TEMPLATES[r.t]?.n || r.n || S.name; filePath = null; ui.s = null; ui.sel = null; commit();
   if (r.t === 'empty') toast('Tipp: Grundriss als PDF oder Bild ins Fenster ziehen.');
 }
 function download(name, data, mime) {
@@ -4111,7 +4136,7 @@ $('#undo').onclick = undo;
 if (NATIVE) {
   NATIVE.onMenu(a => {
     if (a.startsWith('mode:')) return setMode(['aussen', 'innen', 'grundriss', 'schnitt', 'begehen'][+a.slice(5)]);
-    ({ new: newProject, open: openProject, save: () => saveProject(false), saveAs: () => saveProject(true), import: () => $('#fileIn').click(),
+    ({ tour: () => tour(0), shortcuts: showShortcuts, new: newProject, open: openProject, save: () => saveProject(false), saveAs: () => saveProject(true), import: () => $('#fileIn').click(),
       undo: () => { const t = document.activeElement; if (t && /INPUT|TEXTAREA/.test(t.tagName) && t.type !== 'range' && t.type !== 'checkbox') document.execCommand('undo'); else undo(); }, importCsv: () => { $('#fileIn').accept = '.csv,.txt,.tsv'; $('#fileIn').click(); setTimeout(() => $('#fileIn').accept = '.pdf,image/*,.csv,.txt,.json,.hausplan', 500); }, exportSvg, exportPng, exportLines, exportIfc, exportCosts: () => exportCosts(), exportAsbuilt, updateCheck: () => checkUpdate(true), updateAutoOn: () => NATIVE.updateAuto(true).then(() => toast('Update-Prüfung beim Start ist an.')), updateAutoOff: () => NATIVE.updateAuto(false).then(() => toast('Update-Prüfung beim Start ist aus.')), exportRooms, exportPdf, exportDxf, exportSite, exportMenu, licenses: showLicenses })[a]?.();
   });
   NATIVE.onOpenFile(f => openProjectText(f.content, f.path, f.path));
@@ -4158,7 +4183,45 @@ async function boot() {
   dirty = wasDirty; setTitle();
   loop();
   setTimeout(() => checkUpdate(false), 5000);
-  if (!restored) setTimeout(() => toast('Tipp: Grundriss (PDF/Bild), Fotos oder eine Raumliste einfach ins Fenster ziehen.'), 900);
+  let toured = false; try { toured = !!localStorage.getItem('hp_tour'); } catch (e) { toured = true; }
+  if (!restored && !toured && !new URLSearchParams(location.search).has('selftest')) setTimeout(() => tour(0), 1200);
+  else if (!restored) setTimeout(() => toast('Tipp: Grundriss (PDF/Bild), Fotos oder eine Raumliste einfach ins Fenster ziehen.'), 900);
 }
 boot();
 
+/* ---------- Einführung und Tastenkürzel (2.2) ---------- */
+const SHORTCUTS = [
+  ['Strg + N / O / S', 'Neues Projekt, öffnen, speichern (Strg + Umschalt + S: speichern unter)'], ['Strg + Z / Strg + Y', 'Rückgängig / wiederholen'], ['Strg + I', 'Pläne, Bilder und Fotos importieren'],
+  ['Strg + E / Strg + P', 'Planmappe als PDF / 3D-Ansicht als PNG'], ['Strg + 1 … 5', 'Außen, Innen, Grundriss, Schnitt, Rundgang'],
+  ['Entf', 'Ausgewähltes löschen (Element, Fenster, Wand, Objekt)'], ['R', 'Ausgewähltes drehen'], ['Esc', 'Zeichnen abbrechen, Werkzeug verlassen'], ['Enter / Doppelklick', 'Wandzug, Zaun oder Fläche beenden'],
+  ['L', 'beim Wandzeichnen: Länge und Richtung eingeben'], ['Umschalt', 'beim Zeichnen: ohne Winkelraster'], ['W A S D / Pfeiltasten', 'im Rundgang gehen'],
+  ['Maus ziehen', 'Ansicht drehen; rechte Maustaste: verschieben; Rad: zoomen'], ['?', 'diese Übersicht']
+];
+function showShortcuts() { ask('Tastenkürzel', `<table class="tbl"><tbody>${SHORTCUTS.map(([k, t]) => `<tr><td style="white-space:nowrap"><b>${esc(k)}</b></td><td>${esc(t)}</td></tr>`).join('')}</tbody></table>`, [['Schließen', 'ok', 1]], true); }
+const TOUR = [
+  ['#modes', 'Ansichten', 'Hier wechselst du zwischen Außenansicht, Innenansicht mit Schnitthöhe, Grundriss und Lageplan, Schnitt und Rundgang (Strg + 1 bis 5).'],
+  ['#view', '3D-Ansicht', 'Mit der Maus drehen, mit der rechten Maustaste verschieben, mit dem Rad zoomen. Klick auf Räume, Möbel oder Objekte wählt sie aus.'],
+  ['#tools', 'Werkzeuge', 'Im Grundriss: Räume oder freie Wände zeichnen, Fenster und Türen setzen, Möbel und Elektro platzieren. Im Lageplan: Zäune, Gartenflächen und Objekte.'],
+  ['#dHaus', 'Grundstück und Haus', 'Grundstück, Baukörper, Geschosse, Dachform, Fassade und den freien Grundriss stellst du hier ein.'],
+  ['#dRooms', 'Räume', 'Raumliste mit Flächen, Oberflächen und Einrichtungsstil. Ein PDF-Grundriss lässt sich ins Fenster ziehen und nachzeichnen.'],
+  ['#dSite', 'Außenanlagen', 'Garage, Garten, Pflanzen, Teich, Außenbeleuchtung und Anbauten wie Balkon oder Wintergarten.'],
+  ['#layers', 'Leitungen', 'Strom, Wasser, Gas, Telekom, Abwasser, Heizung: hier ein- und ausblenden. Die Leitungen plant das Programm automatisch vom Hausanschluss bis in die Räume.'],
+  ['#side', 'Kosten, Energie und Pläne', 'Weiter unten in der Seitenleiste: Kostenschätzung, Heizlast, Bauablauf, Nachweise für den Bauantrag und Exporte (PDF-Planmappe, DXF, IFC).']
+];
+let tourI = -1;
+function tour(i = 0) {
+  document.querySelector('#tourBox')?.remove(); document.querySelectorAll('.tourHi').forEach(e => e.classList.remove('tourHi'));
+  if (i < 0 || i >= TOUR.length) { tourI = -1; try { localStorage.setItem('hp_tour', '1'); } catch (e) { /* ohne Speicher */ } return; }
+  tourI = i; const [sel, t, txt] = TOUR[i], el = document.querySelector(sel); if (el?.tagName === 'DETAILS') el.open = true; el?.scrollIntoView({ block: 'nearest' }); el?.classList.add('tourHi');
+  const r = el?.getBoundingClientRect(), box = document.createElement('div'); box.id = 'tourBox'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Einführung');
+  box.innerHTML = `<small>${i + 1} von ${TOUR.length}</small><h3>${esc(t)}</h3><p>${esc(txt)}</p><div><button class="btn" data-t="end">Beenden</button>${i ? '<button class="btn" data-t="prev">Zurück</button>' : ''}<button class="btn primary" data-t="next">${i === TOUR.length - 1 ? 'Fertig' : 'Weiter'}</button></div>`;
+  document.body.appendChild(box);
+  const bw = box.offsetWidth, bh = box.offsetHeight; let x = r ? r.left + Math.min(r.width, 340) / 2 - bw / 2 : innerWidth / 2 - bw / 2, y = r ? (r.bottom + bh + 12 < innerHeight ? r.bottom + 10 : Math.max(10, r.top - bh - 10)) : innerHeight / 2;
+  if (r && r.height > innerHeight * .6) { y = Math.min(innerHeight - bh - 20, r.top + 60); x = r.left > innerWidth / 2 ? r.left - bw - 14 : r.left + 40; }
+  box.style.left = clamp(x, 10, innerWidth - bw - 10) + 'px'; box.style.top = clamp(y, 10, innerHeight - bh - 10) + 'px';
+  box.querySelectorAll('[data-t]').forEach(b => b.onclick = () => tour(b.dataset.t === 'end' ? -1 : b.dataset.t === 'prev' ? i - 1 : i + 1)); box.querySelector('[data-t=next]').focus();
+}
+addEventListener('keydown', e => {
+  if (tourI >= 0 && e.key === 'Escape') { e.preventDefault(); tour(-1); return; }
+  if (e.key === '?' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') && !$('#dlg')?.open) { e.preventDefault(); showShortcuts(); }
+});
