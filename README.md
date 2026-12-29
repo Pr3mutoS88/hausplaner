@@ -1,8 +1,8 @@
 # Hausplaner 3D
 
-Hausplaner 3D ist ein Programm für Linux, Windows und Mac, mit dem du Haus, Grundstück, Räume, Einrichtung und Garten in 3D planst. Schnitte zeigen dabei alle Hausanschlüsse und Leitungen: Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser und Heizung.
+Hausplaner 3D ist ein Programm für Linux und Windows (Mac in Vorbereitung), mit dem du Haus, Grundstück, Räume, Einrichtung und Garten in 3D planst. Schnitte zeigen dabei alle Hausanschlüsse und Leitungen: Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser und Heizung.
 
-**Produktseite:** https://pr3mutos88.github.io/hausplaner/ · aktuelle Version **2.5.0**
+**Produktseite:** https://pr3mutos88.github.io/hausplaner/ · aktuelle Version **2.6.0**
 
 ![Hausplaner 3D – Haus mit Garage, Teich und Zaun auf dem Grundstück](docs/bilder/hero.webp)
 
@@ -13,12 +13,10 @@ Hausplaner 3D ist ein Programm für Linux, Windows und Mac, mit dem du Haus, Gru
 | [hausplaner-amd64.deb](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-amd64.deb) | Ubuntu, Linux Mint, Debian und verwandte Systeme. Wird über die Paketverwaltung installiert und erhält einen Eintrag im Startmenü. |
 | [hausplaner-x86_64.flatpak](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-x86_64.flatpak) | Linux-Systeme mit Flatpak (z. B. Fedora, Arch, openSUSE). Installation: `flatpak install --user ./hausplaner-x86_64.flatpak` (Flathub muss eingerichtet sein), Start: `flatpak run io.github.hausplaner`. Noch wenig erprobt. |
 | [hausplaner-setup-x64.exe](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-setup-x64.exe) | Windows 10 und 11 (64 Bit). Installer ohne Administratorrechte. Er ist nicht signiert, deshalb zeigt Windows beim ersten Start „Der Computer wurde durch Windows geschützt“: auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken. |
-| [hausplaner-mac-arm64.dmg](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-mac-arm64.dmg) | Mac mit Apple-Chip (M1 und neuer), macOS 11 oder neuer. Neu und noch nicht auf echten Macs erprobt. |
-| [hausplaner-mac-x64.dmg](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-mac-x64.dmg) | Mac mit Intel-Prozessor, macOS 11 oder neuer. Neu und noch nicht auf echten Macs erprobt. |
 | [SHA256SUMS.txt](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/SHA256SUMS.txt) | Prüfsummen zum Kontrollieren der Downloads |
 | [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | Lizenzen der enthaltenen Bausteine Dritter |
 
-**Systemvoraussetzungen:** Linux 64 Bit (x86_64) mit grafischer Oberfläche und OpenGL, getestet unter Ubuntu 24.04. Windows 10/11 64 Bit; der Windows-Installer wird automatisch gebaut und auf einem Windows-Server gestartet, ist aber noch nicht auf echten PCs erprobt. macOS 11 oder neuer; die DMG-Dateien werden ebenso automatisch gebaut und gestartet, sind aber noch nicht auf echten Macs erprobt.
+**Systemvoraussetzungen:** Linux 64 Bit (x86_64) mit grafischer Oberfläche und OpenGL, getestet unter Ubuntu 24.04. Windows 10/11 64 Bit; der Windows-Installer wird automatisch gebaut und auf einem Windows-Server gestartet, ist aber noch nicht auf echten PCs erprobt. Eine Mac-Version (DMG) ist in Vorbereitung; der Bau im Release-Workflow ist eingerichtet, lief aber noch nicht durch.
 
 ## Installation und Update
 
@@ -34,8 +32,6 @@ Ab Version 2.1.0 trägt das .deb bei der Installation eine signierte Paketquelle
 Fingerabdruck des Signierschlüssels: `A8F8 FE64 7C7D 9CB7 502D  F16D B894 490B 3A47 84C4` (öffentlicher Schlüssel: [hausplaner-archive-keyring.asc](docs/hausplaner-archive-keyring.asc)).
 
 **Windows:** Das Programm lädt neue Versionen nach Rückfrage selbst herunter und installiert sie beim Beenden. Die Datei wird dabei über ihre SHA-512-Prüfsumme kontrolliert.
-
-**Mac:** Das Programm ist nicht bei Apple beglaubigt. Beim ersten Öffnen meldet macOS, dass es nicht geprüft werden kann: dann unter Systemeinstellungen → Datenschutz & Sicherheit „Dennoch öffnen“ wählen. Neue Versionen meldet die App; die neue DMG lädst du von der Download-Seite.
 
 **Flatpak:** Die App meldet neue Versionen; das neue Flatpak lädst du von der Download-Seite.
 
@@ -71,11 +67,16 @@ Projekte, die du nicht ausdrücklich speicherst, sichert die App automatisch in 
 - **Anschlüsse**: Nebengebäude an Strom (mit Wallbox in der Garage), Wasser, Telekom und Abwasser anschließen. Die Leitungen laufen im Graben ums Haus, das Gefälle zum Revisionsschacht wird geprüft.
 - **Prüfung und Mengen**: Grenzbebauung, Abstände, Überschneidungen; überbaute und versiegelte Fläche mit Grundflächenzahl
 
+### Neu in 2.6
+
+- **Englische Oberfläche** (English user interface): unter „Projekt und Export“ → „Sprache / Language“ umschalten, auch das Programmmenü. Pläne, Leistungsverzeichnis und Nachweise bleiben deutsch, weil sie sich auf deutsche Normen und Ämter beziehen.
+- **Produktseite** mit den Neuerungen der Versionen 2.3 bis 2.6; die 3D-Ansicht zum Teilen passt sich hochkant ans Handy an.
+
 ### Neu in 2.5
 
 - **Flurstück und Gelände aus amtlichen Daten**: Flurstücke als Shapefile oder GeoJSON, Geländemodell (DGM) als XYZ oder ASCII-Raster; Lage, Nordrichtung und Höhen über NHN werden übernommen.
 - **Doppelhaus und zweites Wohnhaus**: Nachbarhälfte mit einem Klick, Einliegerhaus mit bis zu drei Geschossen, Räumen und Plänen je Geschoss.
-- **Schnellere 3D-Ansicht** bei großen Projekten und eine **Mac-Version** (DMG für Apple-Chip und Intel, noch nicht auf echten Macs erprobt).
+- **Schnellere 3D-Ansicht** bei großen Projekten; der Bau einer **Mac-Version** ist eingerichtet, aber noch nicht erfolgreich durchgelaufen.
 
 ### Neu in 2.4
 

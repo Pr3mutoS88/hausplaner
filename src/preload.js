@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('native', {
   setTitle: (t) => ipcRenderer.send('win:title', t),
   checkUpdate: (manual) => ipcRenderer.invoke('update:check', !!manual),
   updateAuto: (on) => ipcRenderer.invoke('update:auto', on),
+  setLang: (l) => ipcRenderer.invoke('lang:set', l),
   openDownload: () => ipcRenderer.invoke('update:open'),
   downloadUpdate: () => ipcRenderer.invoke('update:download'),
   restartUpdate: () => ipcRenderer.invoke('update:restart'),

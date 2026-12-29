@@ -1,5 +1,13 @@
 # Änderungen
 
+## 2.6.0 – 2026-12-29
+
+- Englische Oberfläche: Sprache unter „Projekt und Export“ umschalten (Deutsch/English), mit Programmmenü und Dialogen; rund 1.400 Texte übersetzt, darunter Möbel, Pflanzen, Materialien und Prüfhinweise. Zahlen in übersetzten Texten erscheinen im englischen Format. Pläne, Leistungsverzeichnis, Nachweise und Exporte bleiben deutsch
+- 3D-Ansicht zum Teilen: auf Handys im Hochformat mit weiterem Blickwinkel
+- Produktseite: neuer Abschnitt „Neu“ mit Umbau, Leistungsverzeichnis, 3D-Ansicht zum Teilen, amtlichen Daten und Doppelhaus
+- Mac: Der Bau bei 2.5.0 kam nicht zustande (kein Mac-Rechner zugeteilt). Der Download ist wieder ausgeblendet; der Mac-Bau läuft bei jedem Release weiter mit, ohne die übrigen Pakete aufzuhalten
+- Behoben: seltener Fehler beim Neuladen, wenn sich das Fenster vor dem Laden des Projekts änderte
+
 ## 2.5.0 – 2026-12-29
 
 - Flurstück aus amtlichen Daten: Shapefile (.shp mit .dbf) oder GeoJSON einlesen, Flurstück per Nummer suchen, Straßenseite wählen; Grundstücksgrenzen, Nordrichtung, Breiten- und Längengrad werden übernommen (ETRS89/UTM Zone 32 oder 33, auch mit Zonenkennung, oder Längen/Breiten)

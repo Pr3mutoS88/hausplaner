@@ -219,6 +219,14 @@ await ev(() => document.querySelector('#dNew').click()); await pg.waitForTimeout
     `Flurstück aus GeoJSON (UTM 32): ${r.area} m², Rückseite ${r.north}°, Gelände aus XYZ: 0,00 = ${r.h0} m ü. NHN`); }
 await pg.keyboard.press('Escape'); await ev(() => document.body.focus()); await pg.keyboard.press('?'); await pg.waitForTimeout(300);
 ok(await ev(() => document.querySelector('#dlg').open && /Tastenkürzel/.test(document.querySelector('#dlg').textContent)), 'Übersicht der Tastenkürzel mit ?'); await pg.click('#dlg button[value=ok]');
+// 2.6: englische Oberfläche
+await ev(() => localStorage.setItem('hp_lang', 'en')); await pg.reload(); await pg.waitForTimeout(3000);
+{ await ev(() => document.querySelectorAll('details').forEach(d => d.open = true)); await pg.waitForTimeout(400);
+  const r = await ev(() => { let all = 0, de = 0; const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) { const t = n.nodeValue.trim(); if (t.length < 3 || !/[a-zA-Z]{3}/.test(t) || n.parentElement.closest('script,style,textarea')) continue; all++; if (/[äöüß]|\b(und|der|die|das|mit|für|nach|oder)\b/.test(t)) de++; }
+    return { exp: document.querySelector('#bExport').textContent.trim(), lang: document.documentElement.lang, all, de, sel: document.querySelector('#langSel')?.value }; });
+  ok(r.exp === 'Export' && r.lang === 'en' && r.sel === 'en' && r.de / r.all < .03 && !errors.length, `Englische Oberfläche: ${r.all - r.de} von ${r.all} Texten übersetzt`); }
+await ev(() => localStorage.setItem('hp_lang', 'de')); await pg.reload(); await pg.waitForTimeout(2500);
+ok(await ev(() => document.querySelector('#bExport').textContent.trim() === 'Exportieren'), 'zurück auf Deutsch');
 ok(!errors.length, 'keine Fehler im Browser' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 await browser.close(); srv.close();
 console.log(fails ? `\n${fails} Test(s) fehlgeschlagen` : '\nAlle Tests bestanden');
