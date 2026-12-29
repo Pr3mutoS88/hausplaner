@@ -16,7 +16,7 @@ Hausplaner 3D ist ein Programm für Linux und Windows (Mac in Vorbereitung), mit
 | [SHA256SUMS.txt](https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/SHA256SUMS.txt) | Prüfsummen zum Kontrollieren der Downloads |
 | [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) | Lizenzen der enthaltenen Bausteine Dritter |
 
-**Systemvoraussetzungen:** Linux 64 Bit (x86_64) mit grafischer Oberfläche und OpenGL, getestet unter Ubuntu 24.04. Windows 10/11 64 Bit; der Windows-Installer wird automatisch gebaut und auf einem Windows-Server gestartet, ist aber noch nicht auf echten PCs erprobt. Eine Mac-Version (DMG) ist in Vorbereitung; der Bau im Release-Workflow ist eingerichtet, lief aber noch nicht durch.
+**Systemvoraussetzungen:** Linux 64 Bit (x86_64) mit grafischer Oberfläche und OpenGL, getestet unter Ubuntu 24.04. Windows 10/11 64 Bit; der Windows-Installer wird automatisch gebaut und auf einem Windows-Server gestartet, ist aber noch nicht auf echten PCs erprobt. Eine Mac-Version ist in Vorbereitung: Die Einstellungen zum Bauen (`npm run dist:mac`) sind vorhanden, der automatische Bau im Release-Workflow ist pausiert, weil GitHub keinen Mac-Rechner zugeteilt hat.
 
 ## Installation und Update
 

@@ -129,35 +129,6 @@ jobs:
           name: flatpak
           path: dist/*.flatpak
 
-  mac:
-    needs: plan
-    if: needs.plan.outputs.bauen == 'true'
-    runs-on: macos-latest
-    timeout-minutes: 60
-    continue-on-error: true   # Mac ist noch im Aufbau: ein Fehler hält den Release für Linux und Windows nicht auf
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.ref || github.ref }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - name: Programm für Mac bauen (DMG, Apple Silicon und Intel, ad hoc signiert)
-        run: npm run dist:mac
-      - name: Programm startet
-        run: |
-          APP=$(ls -d dist/mac-arm64/*.app 2>/dev/null | head -1)
-          "$APP/Contents/MacOS/Hausplaner 3D" & PID=$!
-          sleep 20
-          kill -0 $PID || { echo "::error::Programm wurde vorzeitig beendet"; exit 1; }
-          kill $PID
-      - uses: actions/upload-artifact@v7
-        with:
-          name: mac
-          path: dist/hausplaner-mac-*.dmg
-
   release:
     needs: [linux, windows, flatpak]
     if: ${{ !cancelled() && needs.linux.result == 'success' && needs.windows.result == 'success' && needs.flatpak.result == 'success' }}
@@ -202,28 +173,3 @@ jobs:
           else
             gh release create "$TAG" $FILES --target "$(git rev-parse HEAD)" --title "Hausplaner 3D ${VERSION}" --notes-file notes.md $FLAG
           fi
-
-  # Mac-DMGs kommen nachträglich ins Release, sobald GitHub einen Mac-Rechner zuteilt.
-  # Der Release für Linux und Windows wartet nicht darauf.
-  mac-upload:
-    needs: [mac, release]
-    if: ${{ !cancelled() && needs.mac.result == 'success' && needs.release.result == 'success' }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.ref || github.ref }}
-      - uses: actions/download-artifact@v8
-        with:
-          name: mac
-          path: mac
-      - name: DMGs und Prüfsummen ergänzen
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG=v$(node -p "require('./package.json').version")
-          gh release download "$TAG" -p SHA256SUMS.txt -D sums
-          cd mac && sha256sum *.dmg >> ../sums/SHA256SUMS.txt && cd ..
-          gh release upload "$TAG" mac/*.dmg sums/SHA256SUMS.txt --clobber
