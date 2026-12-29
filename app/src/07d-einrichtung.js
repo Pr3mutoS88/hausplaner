@@ -189,7 +189,7 @@ function applyStyle(key, { rooms = true, furn = true } = {}) {
 // Deko des Stils in Wohn- und Schlafräume setzen (je Raum höchstens drei Stücke, keine doppelten)
 function decorate(key) {
   const St = STYLES[key]; let n = 0;
-  for (const r of HR().filter(q => ['wohnen', 'schlafen', 'kind', 'arbeit', 'essen'].includes(q.type) && FL().includes(q.f))) {
+  for (const r of HR().filter(q => ['wohnen', 'schlafen', 'kind', 'arbeiten', 'essen'].includes(q.type) && FL().includes(q.f))) {
     const [cx, cz] = roomCenter(r), have = new Set(S.items.filter(i => !i.b && i.f === r.f && roomHas(r, i.x, i.z)).map(i => i.k)), pick = St.deco.filter(k => !have.has(k)).slice(0, r.type === 'wohnen' ? 3 : 2);
     for (const k of pick) { const L = LIB[k]; let x = cx, z = cz;
       if (L.shape === 'pflanze' || L.shape === 'palme' || L.shape === 'vase') { const poly = r.poly || [[r.x, r.z], [r.x + r.w, r.z], [r.x + r.w, r.z + r.d], [r.x, r.z + r.d]], c0 = poly.reduce((m, p) => p[0] + p[1] > m[0] + m[1] ? p : m); x = c0[0] * .8 + cx * .2; z = c0[1] * .8 + cz * .2; }

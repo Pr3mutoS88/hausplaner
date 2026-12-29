@@ -98,13 +98,15 @@ const isImg = f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|avi
 const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 const isCsv = f => /\.(csv|txt|tsv)$/i.test(f.name) || f.type === 'text/csv';
 const isProj = f => /\.(hausplan|json)$/i.test(f.name);
+const isCad = f => /\.(dxf|ifc)$/i.test(f.name);
 
 async function handleFiles(files) {
   files = [...files]; if (!files.length) return;
   const proj = files.find(isProj); if (proj) return openProjectText(await proj.text(), null, proj.name);
   for (const f of files.filter(isCsv)) await importCsv(await f.text(), f.name);
+  for (const f of files.filter(isCad)) { const t = await f.text(); if (/\.ifc$/i.test(f.name)) await importIfc(t, f.name); else await importDxf(t, f.name); }
   const media = files.filter(f => isImg(f) || isPdf(f));
-  const other = files.filter(f => !isImg(f) && !isPdf(f) && !isCsv(f) && !isProj(f));
+  const other = files.filter(f => !isImg(f) && !isPdf(f) && !isCsv(f) && !isProj(f) && !isCad(f));
   if (other.length) toast(`Nicht unterstützt: ${other.map(f => f.name).join(', ')}`);
   if (!media.length) return;
   const anyPdf = media.some(isPdf);
