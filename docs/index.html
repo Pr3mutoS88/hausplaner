@@ -130,13 +130,13 @@
 <nav class="top">
   <div class="wrap">
     <a class="brand" href="#"><img src="icon.svg" alt="" width="28" height="28">Hausplaner 3D</a>
-    <div class="links"><a href="#haeuser">Häuser</a><a href="#funktionen">Funktionen</a><a href="#highlights">Highlights</a><a href="#ausgaben">Ausgaben</a><a href="#herunterladen">Herunterladen</a><a href="#datenschutz">Datenschutz</a><a href="https://github.com/Pr3mutoS88/hausplaner">GitHub</a></div>
+    <div class="links"><a href="#neu">Neu</a><a href="#haeuser">Häuser</a><a href="#funktionen">Funktionen</a><a href="#highlights">Highlights</a><a href="#ausgaben">Ausgaben</a><a href="#herunterladen">Herunterladen</a><a href="#datenschutz">Datenschutz</a><a href="https://github.com/Pr3mutoS88/hausplaner">GitHub</a></div>
   </div>
 </nav>
 
 <header class="hero">
   <div class="wrap">
-    <p class="eyebrow">Version 2.5.0 · Linux, Windows und Mac · offline</p>
+    <p class="eyebrow">Version 2.6.0 · Linux und Windows · offline</p>
     <h1>Haus planen.<br><span>Bis in die Leitung.</span></h1>
     <p class="lead">Grundstück, Haus und Räume als 3D-Modell, dazu Schnitte durch alle Hausanschlüsse, von der Versorgungsleitung in der Straße bis in jeden Raum. Grundrisse als PDF einlegen, Räume nachzeichnen, Fotos der Baustelle zuordnen. Lokal auf dem eigenen Rechner.</p>
     <div class="buttons">
@@ -154,6 +154,68 @@
     </div>
   </div>
 </header>
+
+<section id="neu">
+  <div class="wrap">
+    <span class="tag">Neu in den Versionen 2.3 bis 2.6</span>
+    <h2>Umbauen, ausschreiben, teilen</h2>
+    <p class="sub">Die letzten Updates führen vom ersten Entwurf bis zu den Angeboten der Handwerker – und sie helfen auch bei Häusern, die schon stehen.</p>
+    <div class="split">
+      <div>
+        <span class="tag">Umbau und Anbau</span>
+        <h2>Was bleibt, was kommt, was geht</h2>
+        <p class="sub">Den heutigen Stand mit einem Klick als Bestand festhalten, dann planen: Alles Neue erscheint rot, Abbrüche gelb – in 3D, in den Plänen und im DXF, so wie es Bauämter erwarten.</p>
+        <ul>
+          <li><b>Bauteile einstufen:</b> Wände, Fenster, Flügel, Garage, Teich oder Zaun als Bestand, Neu oder Abbruch</li>
+          <li><b>Ansichten:</b> geplant, vorher oder alles farbig zusammen</li>
+          <li><b>Kosten nur für den Umbau:</b> Neues, Abbruch, Wanddurchbrüche und geschlossene Öffnungen</li>
+        </ul>
+      </div>
+      <div><img class="shot" src="bilder/umbau.webp" width="1220" height="612" alt="Bestehendes Haus mit rot markiertem neuen Anbau, neuer Terrassentür und Terrassendach sowie gelb markiertem Teich, der abgebrochen wird" loading="lazy"></div>
+    </div>
+    <div class="split rev">
+      <div>
+        <span class="tag">Ausschreibung</span>
+        <h2>Leistungsverzeichnis auf Knopfdruck</h2>
+        <p class="sub">Aus den Mengen der Planung entsteht ein Leistungsverzeichnis je Gewerk – mit Ordnungszahlen, Kurz- und Langtexten. So bekommst du Angebote, die sich wirklich vergleichen lassen.</p>
+        <ul>
+          <li><b>PDF</b> zum Verschicken, mit leeren Preisspalten für den Betrieb</li>
+          <li><b>Excel</b> mit Formeln: Preise eintragen, Summen rechnen sich selbst</li>
+          <li><b>GAEB DA XML (X83)</b> für die Kalkulationssoftware von Handwerksbetrieben</li>
+          <li><b>Plankopf</b> mit Bauherr, Flurstück und Entwurfsverfasser auf jedem Plan</li>
+        </ul>
+      </div>
+      <div><img class="shot" src="bilder/lv.webp" width="1260" height="896" alt="Leistungsverzeichnis mit Kopfdaten des Bauvorhabens und Positionen der Erdarbeiten mit Mengen und leeren Preisspalten" loading="lazy"></div>
+    </div>
+    <div class="split">
+      <div>
+        <span class="tag">Teilen</span>
+        <h2>Das Haus in der Hosentasche</h2>
+        <p class="sub">Eine einzige HTML-Datei zeigt das Haus drehbar im Browser – am Handy, Tablet oder Rechner, ohne Installation und ohne Internet. Ideal für Familie, Bank oder Handwerker.</p>
+        <ul>
+          <li><b>3D-Modell</b> als glTF und OBJ für Blender, SketchUp und Twinmotion</li>
+          <li><b>Eigene Möbel:</b> 3D-Modelle vom Möbelhaus oder Küchenstudio hineinziehen</li>
+          <li><b>Einbauschränke nach Maß</b>, auch passend unter der Dachschräge</li>
+        </ul>
+      </div>
+      <div style="text-align:center"><img class="shot" src="bilder/viewer.webp" width="400" height="760" style="max-width:300px" alt="3D-Ansicht einer Doppelhaushälfte im Browser eines Smartphones" loading="lazy"></div>
+    </div>
+    <div class="split rev">
+      <div>
+        <span class="tag">Grundstück und Nachbarn</span>
+        <h2>Amtliche Daten statt Schätzung</h2>
+        <p class="sub">Flurstück als Shapefile oder GeoJSON und Geländemodell als XYZ aus dem Open-Data-Angebot deines Bundeslands hineinziehen: Grenzen, Nordrichtung und Höhen über NHN stimmen sofort.</p>
+        <ul>
+          <li><b>Doppelhaus:</b> die Nachbarhälfte mit einem Klick, ohne Abstandsfläche an der gemeinsamen Wand</li>
+          <li><b>Zweites Wohnhaus</b> mit bis zu drei Geschossen, eigenen Räumen und Plänen</li>
+          <li><b>PV auf Walm- und Zeltdach</b>, Reihen je Dachfläche</li>
+          <li><b>Englische Oberfläche</b> – die Sprache lässt sich im Programm umschalten</li>
+        </ul>
+      </div>
+      <div><img class="shot" src="bilder/dhh.webp" width="1220" height="680" alt="Doppelhaushälfte mit angebauter Nachbarhälfte und zweistöckigem Einliegerhaus im Garten" loading="lazy"></div>
+    </div>
+  </div>
+</section>
 
 <section id="haeuser">
   <div class="wrap">
@@ -381,7 +443,7 @@
 <section class="alt" id="herunterladen">
   <div class="wrap">
     <h2>Herunterladen</h2>
-    <p class="sub">Version 2.5.0 vom 29.12.2026 für 64-Bit-Linux, Windows und Mac. Die Pakete bringen ihre Laufzeitumgebung mit, das Programm braucht danach keine Internetverbindung. Die Links führen immer zur neuesten Version.</p>
+    <p class="sub">Version 2.6.0 vom 29.12.2026 für 64-Bit-Linux und Windows. Eine Mac-Version ist in Vorbereitung. Die Pakete bringen ihre Laufzeitumgebung mit, das Programm braucht danach keine Internetverbindung. Die Links führen immer zur neuesten Version.</p>
     <div class="dl">
       <div class="card">
         <h3>Ubuntu, Linux Mint, Debian</h3>
@@ -408,15 +470,8 @@ flatpak run io.github.hausplaner</code></pre><button class="copy" type="button">
         <a class="btn ghost" href="https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-setup-x64.exe">Installer herunterladen</a>
         <p class="meta">Der Installer ist nicht signiert. Windows zeigt beim ersten Start „Der Computer wurde durch Windows geschützt“: auf „Weitere Informationen“ und dann „Trotzdem ausführen“ klicken. Neu und noch wenig erprobt – Rückmeldungen willkommen.</p>
       </div>
-      <div class="card">
-        <h3>Mac (macOS 11 oder neuer)</h3>
-        <span class="file">hausplaner-mac-arm64.dmg · hausplaner-mac-x64.dmg</span>
-        <p class="meta">Disk-Image für Apple-Chip (M1 und neuer) oder Intel</p>
-        <a class="btn ghost" href="https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-mac-arm64.dmg">Apple-Chip</a> <a class="btn ghost" href="https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/hausplaner-mac-x64.dmg">Intel</a>
-        <p class="meta">Nicht bei Apple beglaubigt: beim ersten Öffnen unter Systemeinstellungen → Datenschutz &amp; Sicherheit „Dennoch öffnen“ wählen. Neu und noch nicht auf echten Macs erprobt – Rückmeldungen willkommen.</p>
-      </div>
     </div>
-    <p class="note">Prüfsummen: <a href="https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a> · alle Dateien und frühere Versionen: <a href="https://github.com/Pr3mutoS88/hausplaner/releases">GitHub-Releases</a> · Systemvoraussetzungen: 64-Bit-Linux (x86_64), Windows 10/11 (64 Bit) oder macOS 11 und neuer, OpenGL-fähige Grafik (integrierte Grafik reicht), 4 GB RAM, ca. 350 MB Speicherplatz. Getestet unter Ubuntu 24.04.</p>
+    <p class="note">Prüfsummen: <a href="https://github.com/Pr3mutoS88/hausplaner/releases/latest/download/SHA256SUMS.txt">SHA256SUMS.txt</a> · alle Dateien und frühere Versionen: <a href="https://github.com/Pr3mutoS88/hausplaner/releases">GitHub-Releases</a> · Systemvoraussetzungen: 64-Bit-Linux (x86_64) oder Windows 10/11 (64 Bit), OpenGL-fähige Grafik (integrierte Grafik reicht), 4 GB RAM, ca. 350 MB Speicherplatz. Getestet unter Ubuntu 24.04.</p>
   </div>
 </section>
 
@@ -463,7 +518,7 @@ flatpak run io.github.hausplaner</code></pre><button class="copy" type="button">
     <p><b>© 2026 Maximilian Baumbach · Alle Rechte vorbehalten.</b></p>
     <p>Eigentümer und Ersteller von Programm, Skripten, Produktseite, Grafiken und Beispieldateien ist Maximilian Baumbach. Das veröffentlichte Programm darf zum privaten Gebrauch genutzt werden. Der Quellcode ist zur Ansicht veröffentlicht; eine weitergehende Lizenz wird nicht erteilt. Vervielfältigung, Weitergabe oder Veränderung – auch auszugsweise – nur mit schriftlicher Zustimmung des Eigentümers.</p>
     <p>Für enthaltene Bausteine Dritter gelten deren eigene Lizenzen, siehe <a href="https://github.com/Pr3mutoS88/hausplaner/blob/main/THIRD-PARTY-NOTICES.md">THIRD-PARTY-NOTICES.md</a>.</p>
-    <p style="margin-top:14px">Hausplaner 3D · Version 2.5.0 (29.12.2026) · <a href="https://github.com/Pr3mutoS88/hausplaner">GitHub</a> · <a href="https://github.com/Pr3mutoS88/hausplaner/releases">Releases</a> · <a href="https://github.com/Pr3mutoS88/hausplaner/blob/main/CHANGELOG.md">Versionsverlauf</a></p>
+    <p style="margin-top:14px">Hausplaner 3D · Version 2.6.0 (29.12.2026) · <a href="https://github.com/Pr3mutoS88/hausplaner">GitHub</a> · <a href="https://github.com/Pr3mutoS88/hausplaner/releases">Releases</a> · <a href="https://github.com/Pr3mutoS88/hausplaner/blob/main/CHANGELOG.md">Versionsverlauf</a></p>
     <p>Diese Seite lädt keine externen Schriften oder Skripte und setzt keine Cookies.</p>
   </div>
 </footer>

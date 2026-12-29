@@ -53,54 +53,58 @@ function createWindow() {
 }
 
 const send = a => win && win.webContents.send('menu', a);
+// Sprache des Programmmenüs (die Oberfläche übersetzt sich selbst)
+let LANG = 'de';
+const MENU_EN = {"3D-Ansicht als PNG…": "3D view as PNG…", "Alles auswählen": "Select all", "Ansicht": "View", "Ausschneiden": "Cut", "Außenanlagen als CSV…": "Outdoor area as CSV…", "Bearbeiten": "Edit", "Beenden": "Quit", "Beim Start nach Updates suchen": "Check for updates at startup", "Datei": "File", "Einfügen": "Paste", "Einführung": "Introduction", "Entwicklerwerkzeuge": "Developer tools", "Exportieren": "Export", "Gebäudemodell als IFC (BIM)…": "Building model as IFC (BIM)…", "Hilfe": "Help", "Kopieren": "Copy", "Kostenschätzung als CSV…": "Cost estimate as CSV…", "Leitungsliste als CSV…": "Pipe list as CSV…", "Liste leeren": "Clear list", "Lizenzen Dritter": "Third-party licences", "Nach Updates suchen…": "Check for updates…", "Neues Projekt…": "New project…", "Originalgröße": "Actual size", "Planmappe als PDF (A3)…": "Plan set as PDF (A3)…", "Pläne, Bilder, Fotos importieren…": "Import plans, images, photos…", "Produktseite": "Product page", "Raumliste (CSV) importieren…": "Import room list (CSV)…", "Raumliste als CSV…": "Room list as CSV…", "Rückgängig": "Undo", "Schnitt als SVG…": "Section as SVG…", "Speichern": "Save", "Speichern unter…": "Save as…", "Tastenkürzel": "Keyboard shortcuts", "Vergrößern": "Zoom in", "Verkleinern": "Zoom out", "Vollbild": "Full screen", "Zeichnung als DXF (CAD)…": "Drawing as DXF (CAD)…", "Zuletzt geöffnet": "Open recent", "Öffnen…": "Open…", "Über Hausplaner 3D": "About Hausplaner 3D", "Über": "About", "Projekt öffnen": "Open project", "Projekt speichern": "Save project", "PDF speichern": "Save PDF", "Planmappe speichern": "Save plan set"};
+const ML = s => LANG === 'en' ? (MENU_EN[s] || s) : s;
 function buildMenu() {
   const tpl = [
-    { label: 'Datei', submenu: [
-      { label: 'Neues Projekt…', accelerator: 'CmdOrCtrl+N', click: () => send('new') },
-      { label: 'Öffnen…', accelerator: 'CmdOrCtrl+O', click: () => send('open') },
-      { role: 'recentDocuments', label: 'Zuletzt geöffnet', submenu: [{ role: 'clearRecentDocuments', label: 'Liste leeren' }] },
+    { label: ML('Datei'), submenu: [
+      { label: ML('Neues Projekt…'), accelerator: 'CmdOrCtrl+N', click: () => send('new') },
+      { label: ML('Öffnen…'), accelerator: 'CmdOrCtrl+O', click: () => send('open') },
+      { role: 'recentDocuments', label: ML('Zuletzt geöffnet'), submenu: [{ role: 'clearRecentDocuments', label: ML('Liste leeren') }] },
       { type: 'separator' },
-      { label: 'Speichern', accelerator: 'CmdOrCtrl+S', click: () => send('save') },
-      { label: 'Speichern unter…', accelerator: 'CmdOrCtrl+Shift+S', click: () => send('saveAs') },
+      { label: ML('Speichern'), accelerator: 'CmdOrCtrl+S', click: () => send('save') },
+      { label: ML('Speichern unter…'), accelerator: 'CmdOrCtrl+Shift+S', click: () => send('saveAs') },
       { type: 'separator' },
-      { label: 'Pläne, Bilder, Fotos importieren…', accelerator: 'CmdOrCtrl+I', click: () => send('import') },
-      { label: 'Raumliste (CSV) importieren…', click: () => send('importCsv') },
-      { label: 'Exportieren', submenu: [
-        { label: 'Planmappe als PDF (A3)…', accelerator: 'CmdOrCtrl+E', click: () => send('exportPdf') },
-        { label: 'Zeichnung als DXF (CAD)…', click: () => send('exportDxf') },
-        { label: 'Gebäudemodell als IFC (BIM)…', click: () => send('exportIfc') },
-        { label: 'Kostenschätzung als CSV…', click: () => send('exportCosts') },
+      { label: ML('Pläne, Bilder, Fotos importieren…'), accelerator: 'CmdOrCtrl+I', click: () => send('import') },
+      { label: ML('Raumliste (CSV) importieren…'), click: () => send('importCsv') },
+      { label: ML('Exportieren'), submenu: [
+        { label: ML('Planmappe als PDF (A3)…'), accelerator: 'CmdOrCtrl+E', click: () => send('exportPdf') },
+        { label: ML('Zeichnung als DXF (CAD)…'), click: () => send('exportDxf') },
+        { label: ML('Gebäudemodell als IFC (BIM)…'), click: () => send('exportIfc') },
+        { label: ML('Kostenschätzung als CSV…'), click: () => send('exportCosts') },
         { type: 'separator' },
-        { label: 'Schnitt als SVG…', click: () => send('exportSvg') },
-        { label: '3D-Ansicht als PNG…', accelerator: 'CmdOrCtrl+P', click: () => send('exportPng') },
-        { label: 'Leitungsliste als CSV…', click: () => send('exportLines') },
-        { label: 'Raumliste als CSV…', click: () => send('exportRooms') },
-        { label: 'Außenanlagen als CSV…', click: () => send('exportSite') }
+        { label: ML('Schnitt als SVG…'), click: () => send('exportSvg') },
+        { label: ML('3D-Ansicht als PNG…'), accelerator: 'CmdOrCtrl+P', click: () => send('exportPng') },
+        { label: ML('Leitungsliste als CSV…'), click: () => send('exportLines') },
+        { label: ML('Raumliste als CSV…'), click: () => send('exportRooms') },
+        { label: ML('Außenanlagen als CSV…'), click: () => send('exportSite') }
       ] },
       { type: 'separator' },
-      { role: 'quit', label: 'Beenden' }
+      { role: 'quit', label: ML('Beenden') }
     ] },
-    { label: 'Bearbeiten', submenu: [
-      { label: 'Rückgängig', accelerator: 'CmdOrCtrl+Z', click: () => send('undo') },
+    { label: ML('Bearbeiten'), submenu: [
+      { label: ML('Rückgängig'), accelerator: 'CmdOrCtrl+Z', click: () => send('undo') },
       { type: 'separator' },
-      { role: 'cut', label: 'Ausschneiden' }, { role: 'copy', label: 'Kopieren' }, { role: 'paste', label: 'Einfügen' }, { role: 'selectAll', label: 'Alles auswählen' }
+      { role: 'cut', label: ML('Ausschneiden') }, { role: 'copy', label: ML('Kopieren') }, { role: 'paste', label: ML('Einfügen') }, { role: 'selectAll', label: ML('Alles auswählen') }
     ] },
-    { label: 'Ansicht', submenu: [
+    { label: ML('Ansicht'), submenu: [
       ...['Außen', 'Innen', 'Grundriss', 'Schnitt', 'Rundgang'].map((l, i) => ({ label: l, accelerator: 'CmdOrCtrl+' + (i + 1), click: () => send('mode:' + i) })),
       { type: 'separator' },
-      { role: 'resetZoom', label: 'Originalgröße' }, { role: 'zoomIn', label: 'Vergrößern' }, { role: 'zoomOut', label: 'Verkleinern' },
-      { role: 'togglefullscreen', label: 'Vollbild' },
-      { type: 'separator' }, { role: 'toggleDevTools', label: 'Entwicklerwerkzeuge' }
+      { role: 'resetZoom', label: ML('Originalgröße') }, { role: 'zoomIn', label: ML('Vergrößern') }, { role: 'zoomOut', label: ML('Verkleinern') },
+      { role: 'togglefullscreen', label: ML('Vollbild') },
+      { type: 'separator' }, { role: 'toggleDevTools', label: ML('Entwicklerwerkzeuge') }
     ] },
-    { label: 'Hilfe', submenu: [
-      { label: 'Einführung', click: () => send('tour') },
-      { label: 'Tastenkürzel', accelerator: 'F1', click: () => send('shortcuts') },
-      { label: 'Produktseite', click: () => shell.openExternal(pkg.homepage) },
-      { label: 'Lizenzen Dritter', click: () => send('licenses') },
-      { label: 'Nach Updates suchen…', click: () => send('updateCheck') },
-      { label: 'Beim Start nach Updates suchen', type: 'checkbox', checked: true, id: 'autoUpdate', click: (it) => send(it.checked ? 'updateAutoOn' : 'updateAutoOff') },
+    { label: ML('Hilfe'), submenu: [
+      { label: ML('Einführung'), click: () => send('tour') },
+      { label: ML('Tastenkürzel'), accelerator: 'F1', click: () => send('shortcuts') },
+      { label: ML('Produktseite'), click: () => shell.openExternal(pkg.homepage) },
+      { label: ML('Lizenzen Dritter'), click: () => send('licenses') },
+      { label: ML('Nach Updates suchen…'), click: () => send('updateCheck') },
+      { label: ML('Beim Start nach Updates suchen'), type: 'checkbox', checked: true, id: 'autoUpdate', click: (it) => send(it.checked ? 'updateAutoOn' : 'updateAutoOff') },
       { type: 'separator' },
-      { label: 'Über Hausplaner 3D', click: () => dialog.showMessageBox(win, { type: 'info', title: 'Über', message: 'Hausplaner 3D ' + app.getVersion(), detail: '3D-Planer für Haus, Grundstück, Räume und Hausanschlüsse.\n\n© 2026 Maximilian Baumbach · Alle Rechte vorbehalten.\nFür enthaltene Bausteine Dritter gelten deren eigene Lizenzen (Hilfe → Lizenzen Dritter).' }) }
+      { label: ML('Über Hausplaner 3D'), click: () => dialog.showMessageBox(win, { type: 'info', title: ML('Über'), message: 'Hausplaner 3D ' + app.getVersion(), detail: '3D-Planer für Haus, Grundstück, Räume und Hausanschlüsse.\n\n© 2026 Maximilian Baumbach · Alle Rechte vorbehalten.\nFür enthaltene Bausteine Dritter gelten deren eigene Lizenzen (Hilfe → Lizenzen Dritter).' }) }
     ] }
   ];
   Menu.setApplicationMenu(Menu.buildFromTemplate(tpl));
@@ -116,7 +120,7 @@ async function atomicWrite(file, data) {
 }
 
 ipcMain.handle('project:open', async () => {
-  const r = await dialog.showOpenDialog(win, { title: 'Projekt öffnen', filters: FILTER_PROJECT, properties: ['openFile'] });
+  const r = await dialog.showOpenDialog(win, { title: ML('Projekt öffnen'), filters: FILTER_PROJECT, properties: ['openFile'] });
   if (r.canceled || !r.filePaths[0]) return null;
   const p = r.filePaths[0];
   app.addRecentDocument(p);
@@ -127,7 +131,7 @@ ipcMain.handle('project:save', async (_e, { path: p, content, name }) => {
   if (typeof content !== 'string') throw new Error('Ungültiger Inhalt');
   let target = p;
   if (!target) {
-    const r = await dialog.showSaveDialog(win, { title: 'Projekt speichern', defaultPath: (name || 'Hausprojekt') + '.' + EXT, filters: FILTER_PROJECT });
+    const r = await dialog.showSaveDialog(win, { title: ML('Projekt speichern'), defaultPath: (name || 'Hausprojekt') + '.' + EXT, filters: FILTER_PROJECT });
     if (r.canceled || !r.filePath) return null;
     target = r.filePath.toLowerCase().endsWith('.' + EXT) || r.filePath.toLowerCase().endsWith('.json') ? r.filePath : r.filePath + '.' + EXT;
   }
@@ -137,7 +141,7 @@ ipcMain.handle('project:save', async (_e, { path: p, content, name }) => {
 });
 
 ipcMain.handle('file:export', async (_e, { name, data, base64, ext }) => {
-  const r = await dialog.showSaveDialog(win, { title: 'Exportieren', defaultPath: name, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+  const r = await dialog.showSaveDialog(win, { title: ML('Exportieren'), defaultPath: name, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
   if (r.canceled || !r.filePath) return null;
   await fs.writeFile(r.filePath, base64 ? Buffer.from(data, 'base64') : data);
   return r.filePath;
@@ -147,7 +151,7 @@ ipcMain.handle('file:export', async (_e, { name, data, base64, ext }) => {
 let reportHtml = '';
 ipcMain.handle('pdf:export', async (_e, { html, name, a4 }) => {
   if (typeof html !== 'string' || html.length > 200e6) throw new Error('Ungültiger Bericht');
-  const r = await dialog.showSaveDialog(win, { title: a4 ? 'PDF speichern' : 'Planmappe speichern', defaultPath: name || 'Planmappe.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+  const r = await dialog.showSaveDialog(win, { title: ML(a4 ? 'PDF speichern' : 'Planmappe speichern'), defaultPath: name || 'Planmappe.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
   if (r.canceled || !r.filePath) return null;
   reportHtml = html;
   const pw = new BrowserWindow({ show: false, width: 1600, height: 1130, webPreferences: { javascript: false, sandbox: true, contextIsolation: true } });
@@ -209,12 +213,14 @@ ipcMain.handle('update:download', async () => {
   await u.downloadUpdate(); return { ok: true, version: r.updateInfo.version };
 });
 ipcMain.handle('update:restart', () => { if (updater) setImmediate(() => updater.quitAndInstall(false, true)); });
+ipcMain.handle('lang:set', async (_e, l) => { const st = await readSettings(); st.lang = l === 'en' ? 'en' : 'de'; LANG = st.lang; await fs.mkdir(app.getPath('userData'), { recursive: true }); await fs.writeFile(settingsFile(), JSON.stringify(st)); buildMenu(); return true; });
 ipcMain.handle('update:auto', async (_e, on) => { const st = await readSettings(); if (typeof on === 'boolean') { st.updateCheck = on; await fs.mkdir(app.getPath('userData'), { recursive: true }); await fs.writeFile(settingsFile(), JSON.stringify(st)); } return st.updateCheck !== false; });
 ipcMain.handle('update:open', () => shell.openExternal(pkg.homepage + '#herunterladen'));
 ipcMain.handle('autosave:read', async () => { try { return await fs.readFile(autosaveFile(), 'utf8'); } catch { return null; } });
 ipcMain.on('win:title', (_e, t) => { if (win && typeof t === 'string') win.setTitle(t.slice(0, 200)); });
 
 app.whenReady().then(() => {
+  readSettings().then(st => { if (st.lang === 'en') { LANG = 'en'; if (win) buildMenu(); } });
   // Die App braucht weder Kamera, Mikrofon, Standort noch Benachrichtigungen
   session.defaultSession.setPermissionRequestHandler((_wc, _p, cb) => cb(false));
   session.defaultSession.setPermissionCheckHandler(() => false);

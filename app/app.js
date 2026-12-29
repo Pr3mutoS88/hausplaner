@@ -9,11 +9,12 @@ import { objArea, KINDS, GROUPS, SURFACES, FENCES, GATES, CONN_N, floorY, isBuil
 import { PLANTS, PLANT_TYPES, plantSize, SWITCHING, pondCalc } from './garten.js';
 import { STANDARDS, GENS, EMIT, roomLoad, radiatorLen, energyBalance, PRICE_E } from './energie.js';
 import { IfcFile, str as ifcStr, real } from './ifc.js';
+import { EN } from './sprache-en.js';
 import { WALLMAT, FLOORMAT, STYLES, SHADES, RAL, NCS, FURN_CATS, finishQty, FACADE, SOCKEL, ROOFMAT, WINCOL } from './einrichtung.js';
 import { stairSteps, LIB, LIBGROUPS, isWallEl, isWallMount, newItem, itemBox, frontDir, roomAt, OPKINDS, newOp, dinSuggest, DIN_NOTE, circuits, itemChecks, stairCalc, PRICES, priceOf, costs, RUNOFF, rainCalc, sunPos, deTime, sunVec, compass, pvRoof, pvFactor, MODULE, terrainY, excavation, refMeasure, polyLen } from './ausbau.js';
 
 const NATIVE = window.native || null;
-const APP_VERSION = '2.5.0';
+const APP_VERSION = '2.6.0';
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n, d = 2) => Number(n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -22,6 +23,46 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
+/* ---------- Sprache der Oberfläche ---------- */
+// Deutsch ist die Grundsprache. Für Englisch übersetzt ein Beobachter alle Texte der Oberfläche beim Anzeigen.
+// Pläne, Leistungsverzeichnis, Nachweise und andere Ausgaben bleiben deutsch (deutsche Normen und Ämter).
+const LANG = (() => { try { return localStorage.getItem('hp_lang') === 'en' ? 'en' : 'de'; } catch (e) { return 'de'; } })();
+const I18N_NUM = /[-+−]?\d+(?:[.,]\d+)*/g, I18N_Q = /„([^“]*)“/g;
+const numEn = m => /^[-+−]?\d{1,3}(\.\d{3})*,\d+$|^[-+−]?\d+,\d+$/.test(m) ? m.replace(/\./g, '').replace(',', '.') : /^\d{1,3}(\.\d{3})+$/.test(m) ? m.replace(/\./g, ',') : m;
+function trSeg(s) {
+  if (EN[s] !== undefined) return EN[s];
+  const names = [], nums = []; const k = s.replace(I18N_Q, (m, n) => { names.push(EN[n] ?? n); return '„*“'; }).replace(I18N_NUM, m => { nums.push(m); return '#'; });
+  const t = EN[k]; if (t === undefined) return null;
+  let i = 0, j = 0; return t.replace(/„\*“/g, () => '“' + (names[j++] ?? '') + '”').replace(/#/g, () => numEn(nums[i++] ?? '#'));
+}
+function trText(s) {
+  const t = s.trim().replace(/\s+/g, ' '); if (!t || !/[A-Za-zÄÖÜäöüß]/.test(t)) return null;
+  let r = trSeg(t);
+  if (r === null && t.includes(' · ')) { const parts = t.split(' · '), out = parts.map(p => trSeg(p.trim()) ?? p); if (out.some((p, i) => p !== parts[i])) r = out.join(' · '); }
+  if (r === null && /^· /.test(t)) { const x = trSeg(t.slice(2)); if (x !== null) r = '· ' + x; }
+  return r === null ? null : (s.match(/^\s*/)[0] + r + s.match(/\s*$/)[0]);
+}
+const TR_ATTR = ['title', 'placeholder', 'aria-label'];
+function trNode(root) {
+  const one = n => {
+    if (n.nodeType === 3) { const p = n.parentElement; if (!p || p.closest('script,style,textarea,[data-notr]')) return; const v = trText(n.nodeValue); if (v !== null && v !== n.nodeValue) n.nodeValue = v; return; }
+    if (n.nodeType !== 1) return; for (const a of TR_ATTR) { const v0 = n.getAttribute(a); if (v0) { const v = trText(v0); if (v !== null && v !== v0) n.setAttribute(a, v); } }
+  };
+  if (root.nodeType === 3) return one(root); if (root.nodeType !== 1) return; one(root);
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT); let n; while ((n = w.nextNode())) one(n);
+}
+if (LANG === 'en') {
+  document.documentElement.lang = 'en';
+  const run = () => { trNode(document.body); new MutationObserver(recs => { for (const r of recs) { if (r.type === 'childList') r.addedNodes.forEach(trNode); else trNode(r.target); } })
+    .observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: TR_ATTR }); };
+  if (document.body) run(); else document.addEventListener('DOMContentLoaded', run);
+}
+// Umschalten: Stand sichern, Menü des Programms anpassen, neu laden
+function setLang(l) {
+  try { localStorage.setItem('hp_lang', l); } catch (e) { /* egal */ }
+  try { persist(true); } catch (e) { /* egal */ }
+  Promise.resolve(NATIVE?.setLang?.(l)).finally(() => location.reload());
+}
 /* ---------- Stammdaten ---------- */
 const MED = {
   strom: { n: 'Strom', c: '#e8b400', r: .035, mat: 'NAYY-J 4×35 mm² (Anschluss), innen NYM-J' },
@@ -2456,7 +2497,7 @@ function setHint() { $('#hint').textContent = ui.mode === 'grundriss' ? TOOLHINT
 const curBld = () => ui.bld && S.objects.find(o => o.id === ui.bld && KINDS[o.k].rooms);
 
 function resize() {
-  const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
+  const w = view.clientWidth, h = view.clientHeight; if (!w || !h || !S) return; // vor dem Laden des Projekts noch nichts zu tun
   renderer.setSize(w, h); lab.setSize(w, h); pcam.aspect = w / h; pcam.updateProjectionMatrix(); invalidate();
   const hh = H(), P = S.plot, a = w / h;
   const b = !ui.site && curBld();
@@ -3916,7 +3957,8 @@ async function showLicenses() {
 }
 function renderData() {
   const PK = S.pk || {}, pki = (k, l, ph = '') => `<label class="f">${l}<input type="text" data-pk="${k}" value="${esc(PK[k] || '')}" placeholder="${ph}"></label>`;
-  $('#pData').innerHTML = `<label class="f">Projektname<input type="text" id="pnIn" value="${esc(S.name)}"></label>
+  $('#pData').innerHTML = `<label class="f">Sprache / Language<select id="langSel"><option value="de" ${LANG === 'de' ? 'selected' : ''}>Deutsch</option><option value="en" ${LANG === 'en' ? 'selected' : ''}>English</option></select></label>${LANG === 'en' ? '<p class="note" style="margin:0">Plans, bills of quantities and permit documents stay in German (German standards and authorities).</p>' : ''}
+  <label class="f">Projektname<input type="text" id="pnIn" value="${esc(S.name)}"></label>
   <details class="sub"><summary>Plankopf für Pläne und Leistungsverzeichnis</summary><div class="g2">${pki('bauherr', 'Bauherr')}${pki('ort', 'Baustelle (Adresse)')}${pki('gemarkung', 'Gemarkung')}${pki('flur', 'Flur')}${pki('flst', 'Flurstück')}${pki('stand', 'Planstand', 'z. B. Entwurf, Index A')}</div>${pki('verfasser', 'Entwurfsverfasser (Name, Kammer-Nr.)', 'für Bauantrag nach Landesbauordnung')}<p class="note" style="margin:0">Erscheint im Schriftfeld jeder Planseite und im Kopf des Leistungsverzeichnisses.</p></details>
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="dNew">Neu…</button><button class="btn" id="dOpen">Öffnen…</button><button class="btn pri" id="dSave">Speichern</button><button class="btn" id="dSaveAs">Speichern unter…</button></div>
   <div class="h3">Exportieren</div>
@@ -3926,6 +3968,7 @@ function renderData() {
   <p class="note" style="margin:0">Die Raumliste ist zugleich Vorlage für den CSV-Import: in einer Tabellenkalkulation bearbeiten und wieder hineinziehen. Spalten: Name; Typ; Geschoss; x; z; Breite; Tiefe (oder nur Fläche).</p>
   <button class="btn" id="dLic">Lizenzen Dritter</button>
   <p class="note" style="margin:0">${NATIVE ? 'Änderungen werden laufend automatisch gesichert und beim nächsten Start wiederhergestellt.' : 'Im Browser wird automatisch lokal gesichert; zum Weitergeben „Speichern“ nutzen.'} Bilder sind in der .hausplan-Datei enthalten.</p>`;
+  $('#langSel').onchange = e => setLang(e.target.value);
   $('#pnIn').onchange = e => { S.name = e.target.value.trim() || 'Unbenannt'; save(); };
   $('#pData').querySelectorAll('[data-pk]').forEach(i => i.onchange = () => { push(); S.pk ||= {}; const v = i.value.trim().slice(0, 120); if (v) S.pk[i.dataset.pk] = v; else delete S.pk[i.dataset.pk]; save(); });
   $('#dNew').onclick = newProject; $('#dOpen').onclick = openProject; $('#dSave').onclick = () => saveProject(false); $('#dSaveAs').onclick = () => saveProject(true);
@@ -4789,7 +4832,7 @@ const home = () => { cam.position.set(${c[0] + 18}, ${c[1] + 16}, ${c[2] + 26});
 const top = () => { cam.position.set(${c[0]}, ${c[1] + 48}, ${c[2] + .01}); ctl.target.set(${c.join(', ')}); };
 home(); document.getElementById('bHome').onclick = home; document.getElementById('bTop').onclick = top;
 new THREE.ObjectLoader().parse(JSON.parse(document.getElementById('scene').textContent), g => { sc.add(g); document.getElementById('load').remove(); });
-const size = () => { r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
+const size = () => { r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 45 + 30 * (1 - cam.aspect) : 45; cam.updateProjectionMatrix(); };
 addEventListener('resize', size); size();
 r.setAnimationLoop(() => { ctl.update(); r.render(sc, cam); });
 </script>
@@ -5210,7 +5253,7 @@ async function checkUpdate(manual) {
 // Beispielhaus mit Elektro-Vorschlag in allen Räumen
 function sampleFull() { S = sample(); suggestElec(allSpaces()); return S; }
 // Testzugang für automatische Prüfungen (nur mit ?selftest in der Adresse)
-if (new URLSearchParams(location.search).has('selftest')) window.__hp = { world, get ui() { return ui; }, get draft() { return draft; }, buildReport, sitePrims, floorPrims, allSheets, toDxf, buildIfc, costs: () => costs(S, costMeasures()), costsU: () => costs(S, costMeasuresU()), setPhase, umbauMeasures, umbauPrims, migrate, geoFromGeoJson, importParcel, importTerrain, llToUtm, utmToLL, build, get renderer() { return renderer; }, get scene() { return scene; }, get cam() { return cam; }, importModel, fitAdj, itemPrice, pvNow, pack: () => JSON.parse(JSON.stringify(S)), buildGlb, buildObj, buildViewer, lvData, lvXlsx, lvGaeb, lvHtml, exportGroup, set S(v) { S = v; }, get S() { return S; }, scr(x, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, fy(ui.f), z).applyMatrix4(world.matrixWorld).project(ocam); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, wallFaces, footprint, houseRoof, plotCheck, wallPath, LIB, finishTable, roomSurfaces, KINDS, PLANTS, importDxf, importIfc, ifcModel, parseDxf, floorPrimsF: f => floorPrims(f), din277, abstandsflaechen, barrierefrei, facadeQty, TEMPLATES };
+if (new URLSearchParams(location.search).has('selftest')) window.__hp = { world, get ui() { return ui; }, get draft() { return draft; }, buildReport, sitePrims, floorPrims, allSheets, toDxf, buildIfc, costs: () => costs(S, costMeasures()), costsU: () => costs(S, costMeasuresU()), setPhase, umbauMeasures, umbauPrims, migrate, geoFromGeoJson, importParcel, importTerrain, llToUtm, utmToLL, build, get renderer() { return renderer; }, get scene() { return scene; }, get cam() { return cam; }, importModel, fitAdj, itemPrice, pvNow, pack: () => JSON.parse(JSON.stringify(S)), buildGlb, buildObj, buildViewer, lvDialog, lvData, lvXlsx, lvGaeb, lvHtml, exportGroup, set S(v) { S = v; }, get S() { return S; }, scr(x, z) { const r = renderer.domElement.getBoundingClientRect(), v = new THREE.Vector3(x, fy(ui.f), z).applyMatrix4(world.matrixWorld).project(ocam); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }, wallFaces, footprint, houseRoof, plotCheck, wallPath, LIB, finishTable, roomSurfaces, KINDS, PLANTS, importDxf, importIfc, ifcModel, parseDxf, floorPrimsF: f => floorPrims(f), din277, abstandsflaechen, barrierefrei, facadeQty, TEMPLATES };
 
 /* ---------- Start ---------- */
 async function boot() {

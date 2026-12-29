@@ -112,7 +112,7 @@ const home = () => { cam.position.set(${c[0] + 18}, ${c[1] + 16}, ${c[2] + 26});
 const top = () => { cam.position.set(${c[0]}, ${c[1] + 48}, ${c[2] + .01}); ctl.target.set(${c.join(', ')}); };
 home(); document.getElementById('bHome').onclick = home; document.getElementById('bTop').onclick = top;
 new THREE.ObjectLoader().parse(JSON.parse(document.getElementById('scene').textContent), g => { sc.add(g); document.getElementById('load').remove(); });
-const size = () => { r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); };
+const size = () => { r.setSize(innerWidth, innerHeight); cam.aspect = innerWidth / innerHeight; cam.fov = cam.aspect < 1 ? 45 + 30 * (1 - cam.aspect) : 45; cam.updateProjectionMatrix(); };
 addEventListener('resize', size); size();
 r.setAnimationLoop(() => { ctl.update(); r.render(sc, cam); });
 </script>

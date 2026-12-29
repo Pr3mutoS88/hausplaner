@@ -42,7 +42,7 @@ function setHint() { $('#hint').textContent = ui.mode === 'grundriss' ? TOOLHINT
 const curBld = () => ui.bld && S.objects.find(o => o.id === ui.bld && KINDS[o.k].rooms);
 
 function resize() {
-  const w = view.clientWidth, h = view.clientHeight; if (!w || !h) return;
+  const w = view.clientWidth, h = view.clientHeight; if (!w || !h || !S) return; // vor dem Laden des Projekts noch nichts zu tun
   renderer.setSize(w, h); lab.setSize(w, h); pcam.aspect = w / h; pcam.updateProjectionMatrix(); invalidate();
   const hh = H(), P = S.plot, a = w / h;
   const b = !ui.site && curBld();
