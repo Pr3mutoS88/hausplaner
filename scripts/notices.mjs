@@ -21,6 +21,12 @@ const parts = [
   { pkg: 'pdfjs-dist', sub: 'pdf.js – Standardschriften (Foxit)', what: 'Ersatzschriften für PDFs ohne eingebettete Schriften', files: ['standard_fonts/LICENSE_FOXIT'] },
   { pkg: '@fontsource/archivo', what: 'Schrift Archivo der Oberfläche', files: [firstLicenseFile('@fontsource/archivo')] }
 ];
+// electron-updater (Windows-Updates) samt Abhängigkeiten liegt im Programmpaket (app.asar)
+{
+  const seen = new Set(), walk = n => { if (seen.has(n)) return; seen.add(n); for (const d of Object.keys(pkgOf(n).dependencies || {})) walk(d); };
+  walk('electron-updater');
+  for (const n of [...seen].sort()) parts.push({ pkg: n, what: n === 'electron-updater' ? 'Automatische Updates unter Windows' : 'Teil von electron-updater', files: [firstLicenseFile(n) || `../../build/licenses/${n}.LICENSE`] });
+}
 
 const texts = new Map(); // gleicher Lizenztext nur einmal
 let out = `# Hinweise zu Bausteinen Dritter
@@ -54,8 +60,13 @@ writeFileSync(join(root, 'THIRD-PARTY-NOTICES.md'), out);
 console.log(`THIRD-PARTY-NOTICES.md: ${parts.length} Bausteine, ${texts.size} Lizenztexte`);
 
 function guess(t) {
-  if (/GNU (LESSER|LIBRARY|GENERAL) PUBLIC/i.test(t)) throw new Error('GPL/LGPL gefunden – vor Veröffentlichung prüfen');
   const found = [];
+  // Python-Lizenz (PSF-2.0, freizügig): erwähnt die GPL nur in der Vorgeschichte von Python 1.6.1 (argparse)
+  const psf = /PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2/.test(t);
+  if (psf) found.push('Python-2.0');
+  if (!psf && /GNU (LESSER|LIBRARY|GENERAL) PUBLIC/i.test(t)) throw new Error('GPL/LGPL gefunden – vor Veröffentlichung prüfen');
+  if (/^#? ?(The )?Blue Oak Model License/m.test(t)) found.push('BlueOak-1.0.0');
+  if (/Permission to use, copy, modify, and\/or distribute this software for any/i.test(t)) found.push('ISC');
   if (/Redistribution and use in source and binary forms/i.test(t)) found.push(/Neither the name|endorse or promote/i.test(t) ? 'BSD-3-Clause' : 'BSD-2-Clause');
   if (/Permission is hereby granted, free of charge/i.test(t)) found.push('MIT');
   if (/Apache License[\s\S]*Version 2\.0/i.test(t)) found.push('Apache-2.0');

@@ -1,7 +1,7 @@
 {
   "name": "hausplaner",
   "productName": "Hausplaner 3D",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "3D-Planer für Haus, Grundstück und Räume mit Schnitten und Hausanschlüssen (Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser, Heizung).",
   "private": true,
   "license": "UNLICENSED",
@@ -73,7 +73,13 @@
       ],
       "maintainer": "Maximilian Baumbach <Pr3mutoS88@users.noreply.github.com>",
       "syncDesktopName": true,
-      "vendor": "Maximilian Baumbach"
+      "vendor": "Maximilian Baumbach",
+      "extraResources": [
+        {
+          "from": "build/linux/hausplaner-archive-keyring.gpg",
+          "to": "hausplaner-archive-keyring.gpg"
+        }
+      ]
     },
     "deb": {
       "depends": [
@@ -82,7 +88,9 @@
         "libxss1",
         "libasound2 | libasound2t64"
       ],
-      "packageName": "hausplaner"
+      "packageName": "hausplaner",
+      "afterInstall": "build/linux/after-install.sh",
+      "afterRemove": "build/linux/after-remove.sh"
     },
     "extraFiles": [
       {
@@ -95,7 +103,13 @@
       "de",
       "en-US"
     ],
-    "publish": null,
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "Pr3mutoS88",
+        "repo": "hausplaner"
+      }
+    ],
     "win": {
       "target": [
         {
@@ -133,5 +147,8 @@
   },
   "overrides": {
     "tar": "^8.1.4"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
   }
 }

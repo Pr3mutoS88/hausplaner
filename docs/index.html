@@ -127,7 +127,7 @@
 
 <header class="hero">
   <div class="wrap">
-    <p class="eyebrow">Version 2.0.0 · Linux und Windows · offline</p>
+    <p class="eyebrow">Version 2.1.0 · Linux und Windows · offline</p>
     <h1>Haus planen.<br><span>Bis in die Leitung.</span></h1>
     <p class="lead">Grundstück, Haus und Räume als 3D-Modell, dazu Schnitte durch alle Hausanschlüsse, von der Versorgungsleitung in der Straße bis in jeden Raum. Grundrisse als PDF einlegen, Räume nachzeichnen, Fotos der Baustelle zuordnen. Lokal auf dem eigenen Rechner.</p>
     <div class="buttons">
@@ -348,7 +348,7 @@
 <section class="alt" id="herunterladen">
   <div class="wrap">
     <h2>Herunterladen</h2>
-    <p class="sub">Version 2.0.0 vom 28.12.2026 für 64-Bit-Linux und Windows. Die Pakete bringen ihre Laufzeitumgebung mit, das Programm braucht danach keine Internetverbindung. Die Links führen immer zur neuesten Version.</p>
+    <p class="sub">Version 2.1.0 vom 29.12.2026 für 64-Bit-Linux und Windows. Die Pakete bringen ihre Laufzeitumgebung mit, das Programm braucht danach keine Internetverbindung. Die Links führen immer zur neuesten Version.</p>
     <div class="dl">
       <div class="card">
         <h3>Ubuntu, Linux Mint, Debian</h3>
@@ -399,7 +399,7 @@ flatpak run io.github.hausplaner</code></pre><button class="copy" type="button">
       </div>
       <div class="step">
         <h3>Speichern und aktualisieren</h3>
-        <p>Mit <code>Strg+S</code> als <code>.hausplan</code>-Datei speichern. Für ein Update die neue <code>.deb</code> genauso installieren, Projekte und die automatische Sicherung bleiben erhalten. Entfernen mit <code>sudo apt remove hausplaner</code>.</p>
+        <p>Mit <code>Strg+S</code> als <code>.hausplan</code>-Datei speichern. Updates kommen beim .deb über die Aktualisierungsverwaltung (die Paketquelle wird bei der Installation eingetragen), unter Windows lädt die App sie selbst. Projekte und die automatische Sicherung bleiben erhalten. Entfernen mit <code>sudo apt remove hausplaner</code>.</p>
       </div>
     </div>
   </div>
@@ -410,9 +410,9 @@ flatpak run io.github.hausplaner</code></pre><button class="copy" type="button">
     <h2>Datenschutz und Sicherheit</h2>
     <p class="sub">Grundrisse und Fotos vom eigenen Haus sind privat. Deshalb bleibt alles auf dem eigenen Rechner.</p>
     <div class="grid">
-      <div class="card"><h3>Ohne Cloud und Konto</h3><p>Keine Anmeldung, kein Server. Anfragen ins Internet sind im Programm gesperrt, auch Rechtschreib-Wörterbücher werden nicht geladen. Einzige Ausnahme: Beim Start fragt die App bei GitHub nach, ob es eine neue Version gibt – ohne Daten über dich oder deine Projekte; im Menü Hilfe abschaltbar.</p></div>
+      <div class="card"><h3>Ohne Cloud und Konto</h3><p>Keine Anmeldung, kein Server. Anfragen ins Internet sind im Programm gesperrt, auch Rechtschreib-Wörterbücher werden nicht geladen. Einzige Ausnahme: Beim Start fragt die App bei GitHub nach, ob es eine neue Version gibt – ohne Daten über dich oder deine Projekte; im Menü Hilfe abschaltbar. Unter Windows lädt sie ein Update erst nach deiner Zustimmung.</p></div>
       <div class="card"><h3>Daten bleiben bei dir</h3><p>Projekte, Pläne und Fotos liegen in deinen <code>.hausplan</code>-Dateien und in der automatischen Sicherung im Benutzerordner.</p></div>
-      <div class="card"><h3>Abgeschottet und geprüft</h3><p>Die Oberfläche läuft in einer Sandbox ohne direkten Dateizugriff. Projektdateien werden beim Öffnen geprüft. Jedes Release enthält SHA-256-Prüfsummen.</p></div>
+      <div class="card"><h3>Abgeschottet und geprüft</h3><p>Die Oberfläche läuft in einer Sandbox ohne direkten Dateizugriff. Projektdateien werden beim Öffnen geprüft. Jedes Release enthält SHA-256-Prüfsummen; die Paketquelle für das .deb ist mit einem eigenen Schlüssel signiert (<a href="hausplaner-archive-keyring.asc">öffentlicher Schlüssel</a>, Fingerabdruck A8F8 FE64 7C7D 9CB7 502D F16D B894 490B 3A47 84C4).</p></div>
     </div>
     <div class="notice" style="margin-top:28px"><b>Planungshilfe, keine Fachplanung.</b> Tiefen, Materialien, Abstände und Prüfungen sind übliche Richtwerte (u. a. DIN 1998, DIN 18012, DIN 1986-100). Sie ersetzen nicht die Planung durch Fachleute. Trassen, Tiefen und Hauseinführung immer mit Versorgern und Kommune abstimmen.</div>
   </div>
@@ -423,7 +423,7 @@ flatpak run io.github.hausplaner</code></pre><button class="copy" type="button">
     <p><b>© 2026 Maximilian Baumbach · Alle Rechte vorbehalten.</b></p>
     <p>Eigentümer und Ersteller von Programm, Skripten, Produktseite, Grafiken und Beispieldateien ist Maximilian Baumbach. Das veröffentlichte Programm darf zum privaten Gebrauch genutzt werden. Der Quellcode ist zur Ansicht veröffentlicht; eine weitergehende Lizenz wird nicht erteilt. Vervielfältigung, Weitergabe oder Veränderung – auch auszugsweise – nur mit schriftlicher Zustimmung des Eigentümers.</p>
     <p>Für enthaltene Bausteine Dritter gelten deren eigene Lizenzen, siehe <a href="https://github.com/Pr3mutoS88/hausplaner/blob/main/THIRD-PARTY-NOTICES.md">THIRD-PARTY-NOTICES.md</a>.</p>
-    <p style="margin-top:14px">Hausplaner 3D · Version 2.0.0 (28.12.2026) · <a href="https://github.com/Pr3mutoS88/hausplaner">GitHub</a> · <a href="https://github.com/Pr3mutoS88/hausplaner/releases">Releases</a> · <a href="https://github.com/Pr3mutoS88/hausplaner/blob/main/CHANGELOG.md">Versionsverlauf</a></p>
+    <p style="margin-top:14px">Hausplaner 3D · Version 2.1.0 (29.12.2026) · <a href="https://github.com/Pr3mutoS88/hausplaner">GitHub</a> · <a href="https://github.com/Pr3mutoS88/hausplaner/releases">Releases</a> · <a href="https://github.com/Pr3mutoS88/hausplaner/blob/main/CHANGELOG.md">Versionsverlauf</a></p>
     <p>Diese Seite lädt keine externen Schriften oder Skripte und setzt keine Cookies.</p>
   </div>
 </footer>
