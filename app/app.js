@@ -12,7 +12,7 @@ import { WALLMAT, FLOORMAT, STYLES, SHADES, RAL, NCS, FURN_CATS, finishQty, FACA
 import { stairSteps, LIB, LIBGROUPS, isWallEl, isWallMount, newItem, itemBox, frontDir, roomAt, OPKINDS, newOp, dinSuggest, DIN_NOTE, circuits, itemChecks, stairCalc, PRICES, priceOf, costs, RUNOFF, rainCalc, sunPos, deTime, sunVec, compass, pvRoof, MODULE, terrainY, excavation, refMeasure, polyLen } from './ausbau.js';
 
 const NATIVE = window.native || null;
-const APP_VERSION = '2.1.0';
+const APP_VERSION = '2.2.0';
 const $ = s => document.querySelector(s);
 const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const fmt = (n, d = 2) => Number(n).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -417,12 +417,13 @@ function roomLoads() {
 // Schornsteine: von Kaminöfen und Schornstein-Elementen sowie Pellet- und Gaskessel bis über das Dach
 function chimneys() {
   const h = H(), p = houseRoof(), list = [], ridgeY = p.base + roofRise(p);
-  const top = (lx, lz) => { const ry = roofG(p, lx, lz) ?? p.base, dr = p.roof === 'sattel' ? Math.abs((p.ridge === 'x' ? lz - h.d / 2 : lx - h.w / 2)) : 99; return { y: p.roof === 'flach' ? p.base + 1.3 : Math.max(ridgeY + .4, ry + 1.0), dr }; };
+  // Feste Brennstoffe (1. BImSchV § 19): mindestens 40 cm über First bzw. 1 m über Dachfläche; Brennwert-Abgasleitung: 40 cm über Dachfläche
+  const top = (lx, lz, brennwert) => { const ry = roofG(p, lx, lz) ?? p.base, dr = p.roof === 'flach' ? 0 : Math.max(0, ridgeY - ry) / Math.tan(Math.max(5, h.pitch) * RAD); return { y: p.roof === 'flach' ? p.base + (brennwert ? .7 : 1.3) : brennwert ? ry + .4 : Math.max(ridgeY + .4, ry + 1.0), dr }; };
   for (const it of S.items.filter(i => LIB[i.k]?.flue && !i.b && FL().includes(i.f))) {
     const [bx, bz] = it.k === 'kamin' ? o2w(it, 0, it.d / 2 + .25) : [it.x, it.z], t = top(bx, bz);
     list.push({ name: it.k === 'kamin' ? 'Schornstein ' + it.name : it.name, x: h.x + bx, z: h.z + bz, lx: bx, lz: bz, y0: fy(it.f) + (it.k === 'kamin' ? .9 : 0), f: it.f, top: t.y, dr: t.dr, src: it.k });
   }
-  if (GENS[C().heat]?.flue) { const cel = h.cellar, bx = clamp(C().shaft.x + .9, .4, h.w - .4), bz = clamp(C().shaft.z, .4, h.d - .4), t = top(bx, bz); list.push({ name: C().heat === 'gas' ? 'Abgasleitung Gaskessel' : 'Schornstein Pelletkessel', x: h.x + bx, z: h.z + bz, lx: bx, lz: bz, y0: fy(cel ? -1 : 0) + 1.6, f: cel ? -1 : 0, top: t.y, dr: t.dr, src: C().heat, thin: C().heat === 'gas' }); }
+  if (GENS[C().heat]?.flue) { const cel = h.cellar, bx = clamp(C().shaft.x + .9, .4, h.w - .4), bz = clamp(C().shaft.z, .4, h.d - .4), t = top(bx, bz, C().heat === 'gas' || C().heat === 'oel'); list.push({ name: C().heat === 'gas' ? 'Abgasleitung Gaskessel' : C().heat === 'oel' ? 'Abgasleitung Ölkessel' : 'Schornstein Pelletkessel', x: h.x + bx, z: h.z + bz, lx: bx, lz: bz, y0: fy(cel ? -1 : 0) + 1.6, f: cel ? -1 : 0, top: t.y, dr: t.dr, src: C().heat, thin: C().heat === 'gas' || C().heat === 'oel' }); }
   return list;
 }
 
@@ -595,7 +596,7 @@ function compute() {
   for (const ch of chs) {
     const ridgeY = houseRoof().base + roofRise(houseRoof());
     checks.push(ch.top >= ridgeY + .39 || houseRoof().roof === 'flach' ? ['ok', `${ch.name}: Mündung ${fmt(ch.top - ridgeY)} m über First (Richtwert 1. BImSchV: firstnah, mind. 0,40 m).`] : ['warn', `${ch.name}: Mündung liegt unter First + 0,40 m.`]);
-    if (houseRoof().roof === 'sattel' && ch.dr > 2.3) checks.push(['info', `${ch.name}: ${fmt(ch.dr)} m vom First entfernt – firstnah anordnen, sonst muss der Schornstein sehr hoch werden.`]);
+    if (H().roof !== 'flach' && !['gas', 'oel'].includes(ch.src) && ch.dr > 2.3) checks.push(['info', `${ch.name}: ${fmt(ch.dr)} m vom First entfernt – firstnah anordnen, sonst muss der Schornstein sehr hoch werden.`]);
     const above = HR().filter(r => r.f > ch.f && FL().includes(r.f) && ch.lx > r.x && ch.lx < r.x + r.w && ch.lz > r.z && ch.lz < r.z + r.d);
     if (above.length) checks.push(['info', `${ch.name} läuft durch ${above.map(r => `„${r.name}“ (${fname(r.f)})`).join(', ')} – Platz für den Schornsteinschacht einplanen.`]);
   }
