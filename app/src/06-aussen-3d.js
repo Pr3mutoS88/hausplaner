@@ -92,8 +92,8 @@ function buildSite() {
   for (const o of S.objects) {
     const K = KINDS[o.k], G = K.g;
     if (G === 'bau') buildBuilding(o, cut); else if (G === 'wasser') { buildWater(o); buildPondExtra(o); } else if (G === 'flaeche') { if (o.poly) buildPolySurface(o); else buildSurface(o); }
-    else if (K.plant) buildPlant(o); else if (G === 'garten') buildGardenEl(o); else if (G === 'bewaesserung') buildIrrigation(o); else if (G === 'licht') buildLight(o); else buildTree(o);
-    if (K.plant || G === 'licht' || G === 'bewaesserung' || (G === 'garten' && !['pergola', 'spielturm', 'hochbeet'].includes(o.k))) continue; // kleine Dinge ohne Schild
+    else if (K.plant) buildPlant(o); else if (G === 'anbau') buildAnbau(o); else if (G === 'garten') buildGardenEl(o); else if (G === 'bewaesserung') buildIrrigation(o); else if (G === 'licht') buildLight(o); else buildTree(o);
+    if (K.plant || G === 'licht' || G === 'bewaesserung' || G === 'anbau' || (G === 'garten' && !['pergola', 'spielturm', 'hochbeet'].includes(o.k))) continue; // kleine Dinge ohne Schild
     const top = G === 'bau' ? floorY(o) + o.h + .6 : G === 'pflanze' ? o.h + .3 : G === 'garten' ? o.h + .4 : .5;
     label(o.name, [o.x, top, o.z], '', { kind: 'obj' }, '#ff6a2b');
   }

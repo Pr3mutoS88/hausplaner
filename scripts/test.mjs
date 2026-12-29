@@ -43,6 +43,18 @@ ok(/ENTITIES/.test(dxf) && /EOF\s*$/.test(dxf) && (dxf.match(/POLYLINE\r?\n/g) |
 const rep = await ev(() => window.__hp.buildReport());
 ok(rep.length > 100000 && /Wohnfläche nach WoFlV/.test(rep) && /Kostenschätzung/.test(rep), 'PDF-Planmappe (HTML)');
 
+// 2.2: Fassade, Anbauten, Nachweise
+await pg.click('button[data-mode=aussen]'); await pg.waitForTimeout(300);
+await ev(() => { const d = document.querySelector('details.fac'); d.open = true; const set = (k, v) => { const e = d.querySelector(`[data-fac="${k}"]`); e.value = v; e.dispatchEvent(new Event('change')); }; set('mat', 'klinker'); });
+await pg.waitForTimeout(300); await ev(() => { const d = document.querySelector('details.fac'), e = d.querySelector('[data-fac="roofMat"]'); e.value = 'ziegel'; e.dispatchEvent(new Event('change')); });
+await pg.waitForTimeout(300); await ev(() => { const e = document.querySelector('details.fac [data-fac="upperOn"]'); e.click(); });
+await pg.waitForTimeout(300); await ev(() => { document.querySelector('#dSite').open = true; for (const k of ['balkon', 'terrassendach', 'wintergarten', 'vordach', 'markise']) document.querySelector(`[data-add="${k}"]`).click(); });
+await pg.waitForTimeout(500); await pg.click('button[data-mode=begehen]'); await pg.waitForTimeout(300); await pg.click('button[data-mode=aussen]'); await pg.waitForTimeout(400);
+const fq = await ev(() => ({ rows: window.__hp.facadeQty().rows.length, mat: window.__hp.S.facade.mat, roof: window.__hp.S.facade.roofMat, up: !!window.__hp.S.facade.upper }));
+ok(fq.rows >= 5 && fq.mat === 'klinker' && fq.roof === 'ziegel' && fq.up && !errors.length, 'Fassade (Klinker, Obergeschoss abweichend), Dacheindeckung und fünf Anbauten');
+const nw = await ev(() => { document.querySelector('#dNach').open = true; const D = window.__hp.din277(), A = window.__hp.abstandsflaechen(), B = window.__hp.barrierefrei(); document.querySelector('#abstShow').click(); return { bgf: D.bgf, nrf: D.nrf, bri: D.bri, areas: A.areas.length, bf: B.length, txt: document.querySelector('#pNach').textContent }; });
+ok(nw.bgf > 200 && nw.nrf < nw.bgf && nw.nrf > nw.bgf * .6 && nw.bri > 500 && nw.areas >= 4 && nw.bf >= 5 && /DIN 277/.test(nw.txt) && /Stellplätze/.test(nw.txt) && !errors.length, `Nachweise: BGF ${Math.round(nw.bgf)} m², NRF ${Math.round(nw.nrf)} m², BRI ${Math.round(nw.bri)} m³, Abstandsflächen, Barrierefreiheit`);
+await ev(() => document.querySelector('#abstShow').click());
 // Etappe 4: Innengestaltung – Stil, Oberflächen, alle neuen Möbel, Deko und Leuchten
 await pg.click('button[data-mode=innen]'); await pg.waitForTimeout(400);
 await ev(() => { document.querySelector('#dAus').open = true; document.querySelector('#styK').value = 'landhaus'; document.querySelector('#styRooms').click(); document.querySelector('#styFurn').click(); document.querySelector('#styDeco').click(); });
@@ -130,6 +142,23 @@ const keep = await ev(() => ({ n: window.__hp.S.walls.length, r: window.__hp.S.r
 await pg.reload(); await pg.waitForTimeout(2500);
 const back = await ev(() => ({ mode: window.__hp.S.house.mode, n: window.__hp.S.walls.length, r: window.__hp.S.rooms.filter(r => r.poly).length }));
 ok(back.mode === 'frei' && back.n === keep.n && back.r === keep.r && nAfterDel < keep.n + 2, 'freier Grundriss bleibt nach Neustart erhalten');
+// 2.2: Vorlagen, Import von DXF und IFC, Hilfe
+await ev(() => document.querySelector('#dNew').click()); await pg.waitForTimeout(300); await ev(() => document.querySelector('#dlg input[value="sample"]').click()); await pg.click('#dlg button[value=ok]'); await pg.waitForTimeout(800);
+const ifcSrc = await ev(() => window.__hp.buildIfc()), dxfSrc = await ev(() => window.__hp.toDxf(window.__hp.floorPrimsF(0), 'EG'));
+{ const p1 = ev(t => window.__hp.importIfc(t, 'haus.ifc'), ifcSrc); await pg.waitForTimeout(500); await pg.click('#dlg button[value=ok]'); await p1; await pg.waitForTimeout(800);
+  const r = await ev(() => { const S = window.__hp.S; return [-1, 0, 1].map(f => [S.walls.filter(w => w.f === f).length, S.rooms.filter(q => q.f === f && !q.b).length, (S.ops || []).filter(o => o.f === f && o.wall).length]); });
+  ok(r[0][0] >= 6 && r[1][0] >= 8 && r[2][0] >= 8 && r[1][1] >= 5 && r[1][2] >= 8 && !errors.length, `IFC-Import (eigener Export): Wände/Räume/Öffnungen je Geschoss ${r.map(x => x.join('/')).join(', ')}`); }
+{ const p1 = ev(t => window.__hp.importDxf(t, 'eg.dxf'), dxfSrc); await pg.waitForTimeout(500); await pg.click('#dlg button[value=ok]'); await p1; await pg.waitForTimeout(800);
+  const r = await ev(() => { const S = window.__hp.S; return { w: S.walls.filter(w => w.f === 0).length, a: S.walls.filter(w => w.f === 0 && w.k === 'aussen').length, rooms: S.rooms.filter(q => q.f === 0 && !q.b).map(q => q.name) }; });
+  ok(r.w >= 10 && r.a >= 4 && r.rooms.includes('Küche') && r.rooms.includes('WC') && !errors.length, `DXF-Import (eigener Export): ${r.w} Wände, Räume ${r.rooms.length} mit Namen aus Texten`); }
+for (const k of ['stadtvilla', 'bungalow', 'dhh', 'hanghaus', 'lhaus']) {
+  await ev(() => document.querySelector('#dNew').click()); await pg.waitForTimeout(300); await ev(t => document.querySelector(`#dlg input[value="${t}"]`).click(), k); await pg.click('#dlg button[value=ok]'); await pg.waitForTimeout(700);
+  for (const m of ['aussen', 'grundriss']) { await pg.click(`button[data-mode=${m}]`); await pg.waitForTimeout(250); }
+  const r = await ev(() => ({ n: window.__hp.S.name, rooms: window.__hp.S.rooms.filter(q => !q.b).length, items: window.__hp.S.items.length }));
+  ok(r.rooms >= 5 && r.items > 5 && !errors.length, `Vorlage ${r.n}: ${r.rooms} Räume, ${r.items} Elemente`);
+}
+await pg.keyboard.press('Escape'); await ev(() => document.body.focus()); await pg.keyboard.press('?'); await pg.waitForTimeout(300);
+ok(await ev(() => document.querySelector('#dlg').open && /Tastenkürzel/.test(document.querySelector('#dlg').textContent)), 'Übersicht der Tastenkürzel mit ?'); await pg.click('#dlg button[value=ok]');
 ok(!errors.length, 'keine Fehler im Browser' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
 await browser.close(); srv.close();
 console.log(fails ? `\n${fails} Test(s) fehlgeschlagen` : '\nAlle Tests bestanden');

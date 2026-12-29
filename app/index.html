@@ -151,6 +151,9 @@ dialog .opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--
 dialog .opt:has(input:checked){border-color:var(--acc);background:var(--panel)}
 dialog .lb{width:100%;max-height:60vh;object-fit:contain;background:#000;border-radius:6px}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#13202c;color:#fff;padding:10px 16px;border-radius:8px;z-index:60;font-size:14px;display:none;max-width:90vw}
+#tourBox{position:fixed;z-index:60;max-width:340px;background:var(--panel,#fff);color:inherit;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.35);padding:14px 16px;border:2px solid #ff5a1f}
+#tourBox h3{margin:2px 0 6px;font-size:16px}#tourBox p{margin:0 0 10px;font-size:14px;line-height:1.45}#tourBox div{display:flex;gap:6px;justify-content:flex-end}#tourBox small{opacity:.7}
+.tourHi{outline:3px solid #ff5a1f !important;outline-offset:2px;border-radius:8px}
 </style>
 </head>
 <body>
@@ -220,13 +223,14 @@ dialog .lb{width:100%;max-height:60vh;object-fit:contain;background:#000;border-
     <div id="pUnder"></div>
     <div id="pPhotos"></div>
   </div></details>
-  <details open><summary>Grundstück und Haus</summary><div class="pb" id="pHaus"></div></details>
+  <details open id="dHaus"><summary>Grundstück und Haus</summary><div class="pb" id="pHaus"></div></details>
   <details open id="dSite"><summary>Außenanlagen und Nebengebäude</summary><div class="pb" id="pSite"></div></details>
   <details open id="dRooms"><summary>Räume</summary><div class="pb" id="pRooms"></div></details>
   <details id="dAus"><summary>Einrichtung, Elektro, Fenster</summary><div class="pb" id="pAus"></div></details>
   <details><summary>Anschlüsse, Technik, Regenwasser</summary><div class="pb" id="pConn"></div></details>
   <details id="dEnergy"><summary>Heizung und Energie</summary><div class="pb" id="pEnergy"></div></details>
   <details id="dCost"><summary>Kosten (Schätzung)</summary><div class="pb" id="pCost"></div></details>
+  <details id="dNach"><summary>Nachweise für den Bauantrag</summary><div class="pb" id="pNach"></div></details>
   <details id="dBau"><summary>Bauablauf, Tagebuch, Budget</summary><div class="pb" id="pBau"></div></details>
   <details id="dAsb"><summary>Bestand (wie gebaut)</summary><div class="pb" id="pAsb"></div></details>
   <details id="dVar"><summary>Varianten</summary><div class="pb" id="pVar"></div></details>
@@ -234,7 +238,7 @@ dialog .lb{width:100%;max-height:60vh;object-fit:contain;background:#000;border-
 </aside>
 </div>
 
-<input type="file" id="fileIn" multiple hidden accept=".pdf,image/*,.csv,.txt,.json,.hausplan">
+<input type="file" id="fileIn" multiple hidden accept=".pdf,image/*,.csv,.txt,.json,.hausplan,.dxf,.ifc">
 <input type="file" id="projIn" hidden accept=".hausplan,.json">
 <div id="drop">Loslassen zum Importieren<span>Pläne (PDF, Bild) · Fotos · Raumliste (CSV) · Projekt (.hausplan)</span></div>
 <dialog id="dlg"></dialog>

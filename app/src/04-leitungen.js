@@ -167,7 +167,7 @@ function compute() {
   for (const ch of chs) {
     const ridgeY = houseRoof().base + roofRise(houseRoof());
     checks.push(ch.top >= ridgeY + .39 || houseRoof().roof === 'flach' ? ['ok', `${ch.name}: Mündung ${fmt(ch.top - ridgeY)} m über First (Richtwert 1. BImSchV: firstnah, mind. 0,40 m).`] : ['warn', `${ch.name}: Mündung liegt unter First + 0,40 m.`]);
-    if (houseRoof().roof === 'sattel' && ch.dr > 2.3) checks.push(['info', `${ch.name}: ${fmt(ch.dr)} m vom First entfernt – firstnah anordnen, sonst muss der Schornstein sehr hoch werden.`]);
+    if (H().roof !== 'flach' && !['gas', 'oel'].includes(ch.src) && ch.dr > 2.3) checks.push(['info', `${ch.name}: ${fmt(ch.dr)} m vom First entfernt – firstnah anordnen, sonst muss der Schornstein sehr hoch werden.`]);
     const above = HR().filter(r => r.f > ch.f && FL().includes(r.f) && ch.lx > r.x && ch.lx < r.x + r.w && ch.lz > r.z && ch.lz < r.z + r.d);
     if (above.length) checks.push(['info', `${ch.name} läuft durch ${above.map(r => `„${r.name}“ (${fname(r.f)})`).join(', ')} – Platz für den Schornsteinschacht einplanen.`]);
   }

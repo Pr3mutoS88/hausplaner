@@ -107,7 +107,7 @@ function migrate(src) {
     if (K.g === 'flaeche') v.mat = SURFACES[q.mat] ? q.mat : b.mat;
     if (K.g === 'pflanze' && !K.plant) v.h = N(q.h, b.h, .5, 30);
     if (K.plant) { v.sp = PLANTS[q.sp] ? q.sp : 'feldahorn'; v.h = PLANTS[v.sp].h; if (Number.isFinite(+q.n) && +q.n > 1) v.n = Math.round(clamp(+q.n, 1, 500)); }
-    if (['garten', 'licht', 'bewaesserung'].includes(K.g)) v.h = N(q.h, b.h, .01, 6);
+    if (['garten', 'licht', 'bewaesserung', 'anbau'].includes(K.g)) v.h = N(q.h, b.h, .01, 8);
     if (K.g === 'licht') { v.circ = ['A', 'B', 'C', 'D'].includes(q.circ) ? q.circ : 'A'; v.sw = SWITCHING[q.sw] ? q.sw : 'daemmerung'; }
     if (q.k === 'teich') { if (q.zones === false) v.zones = false; v.tech = Object.fromEntries(['pumpe', 'filter', 'skimmer', 'uv', 'bachlauf', 'licht'].map(k => [k, !!q.tech?.[k]])); }
     if (K.g === 'flaeche' && PTS(q.poly, 3)) v.poly = PTS(q.poly, 3);
@@ -128,6 +128,8 @@ function migrate(src) {
   const wIds = new Set(o.walls.map(q => q.id));
   o.ops = Array.isArray(s.ops) ? s.ops.slice(0, 600).filter(q => q && OPKINDS[q.k] && (['front', 'back', 'left', 'right'].includes(q.side) || wIds.has(q.wall))).map(q => ({ id: ID(q.id) || uid('w'), f: Math.round(N(q.f, 0, -1, 2)), side: q.wall && wIds.has(q.wall) ? null : q.side, ...(wIds.has(q.wall) ? { wall: q.wall } : {}), k: q.k, pos: N(q.pos, 1, 0, 60), w: N(q.w, 1.2, .4, 8), h: N(q.h, 1.4, .3, 3), sill: N(q.sill, .9, 0, 2) })) : null;
   if (STYLES[s.style]) o.style = s.style;
+  if (s.permit && typeof s.permit === 'object') { const P = s.permit; o.permit = { we: Math.round(N(P.we, 1, 1, 20)), perWE: N(P.perWE, 2, 0, 4), extra: Math.round(N(P.extra, 0, 0, 20)), abstF: N(P.abstF, .4, .2, 1), abstMin: N(P.abstMin, 3, 0, 10) }; }
+  if (s.facade && typeof s.facade === 'object') { const f = s.facade; o.facade = { mat: FACADE[f.mat] ? f.mat : 'putz', col: COL(f.col, FACADE[f.mat]?.col || '#efe9df'), sockel: SOCKEL[f.sockel] ? f.sockel : 'putz_dunkel', sockelH: N(f.sockelH, .5, 0, 1.5), win: COL(f.win, '#f4f4f2'), roll: !!f.roll, sill: !!f.sill, roofMat: ROOFMAT[f.roofMat] ? f.roofMat : null, upper: f.upper && FACADE[f.upper.mat] ? { mat: f.upper.mat, col: COL(f.upper.col, FACADE[f.upper.mat].col) } : null }; }
   o.prices = {}; for (const [k] of PRICES) if (Number.isFinite(s.prices?.[k])) o.prices[k] = N(s.prices[k], 0, 0, 1e7);
   const L0 = s.loc || {}; o.loc = { lat: N(L0.lat, 51.2, -66, 66), lon: N(L0.lon, 10.4, -180, 180), north: N(L0.north, 0, -360, 360), place: STR(L0.place, '', 80) };
   o.pv = { on: !!s.pv?.on, faces: [s.pv?.faces?.[0] !== false, s.pv?.faces?.[1] !== false] };

@@ -195,5 +195,5 @@ function renderList() {
 }
 function refresh2D() { syncSecCtl(); drawSection(); renderList(); }
 
-function commit(keepRooms) { save(); if (!keepRooms) renderRooms(); renderSite(); renderAus(); renderCost(); renderAsb(); renderVariants(); renderEnergy(); renderBau(); renderHaus(); renderConn(); renderFloors(); renderTools(); renderUnder(); renderPhotos(); renderData(); build(); resize(); refresh2D(); setTitle(); }
+function commit(keepRooms) { save(); if (!keepRooms) renderRooms(); renderSite(); renderAus(); renderCost(); renderNach(); renderAsb(); renderVariants(); renderEnergy(); renderBau(); renderHaus(); renderConn(); renderFloors(); renderTools(); renderUnder(); renderPhotos(); renderData(); build(); resize(); refresh2D(); setTitle(); }
 

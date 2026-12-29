@@ -2,7 +2,7 @@
 
 Hausplaner 3D ist ein Programm für Linux und Windows, mit dem du Haus, Grundstück, Räume, Einrichtung und Garten in 3D planst. Schnitte zeigen dabei alle Hausanschlüsse und Leitungen: Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser und Heizung.
 
-**Produktseite:** https://pr3mutos88.github.io/hausplaner/ · aktuelle Version **2.1.0**
+**Produktseite:** https://pr3mutos88.github.io/hausplaner/ · aktuelle Version **2.2.0**
 
 ![Hausplaner 3D – Haus mit Garage, Teich und Zaun auf dem Grundstück](docs/bilder/hero.webp)
 
@@ -66,6 +66,15 @@ Projekte, die du nicht ausdrücklich speicherst, sichert die App automatisch in 
 - **Bedienen**: im Lageplan ziehen, an den Ecken in der Größe ändern, mit R drehen, mit Entf löschen
 - **Anschlüsse**: Nebengebäude an Strom (mit Wallbox in der Garage), Wasser, Telekom und Abwasser anschließen. Die Leitungen laufen im Graben ums Haus, das Gefälle zum Revisionsschacht wird geprüft.
 - **Prüfung und Mengen**: Grenzbebauung, Abstände, Überschneidungen; überbaute und versiegelte Fläche mit Grundflächenzahl
+
+### Neu in 2.2
+
+- **Fassade und Dach**: Putz, Klinker, Holz, Faserzement, Naturstein oder Sichtbeton, Obergeschoss abweichend, Sockel, Fensterfarben, Rollläden und Fensterbänke; Dacheindeckung mit Ziegel, Betonstein, Schiefer, Stehfalz, Gründach oder Bitumen; Mengen und Richtpreise.
+- **Anbauten**: Balkon, Terrassenüberdachung, Wintergarten, Vordach und Markise.
+- **Vorlagen**: Stadtvilla, Bungalow, Doppelhaushälfte, Haus am Hang und Winkelhaus; geführte Einführung beim ersten Start; Tastenkürzel mit `?` oder F1.
+- **Nachweise für den Bauantrag**: Flächen nach DIN 277 und Brutto-Rauminhalt, GRZ und GFZ, Abstandsflächen im Lageplan mit Grenzprüfung, Stellplatznachweis, Barrierefreiheit nach DIN 18040-2 (Richtwerte).
+- **Import**: DXF (Wandkanten, Bögen, Raumnamen aus Texten) und IFC (Wände, Räume, Fenster und Türen) als freie Wände übernehmen.
+- Schornsteinhöhe: Brennwert-Abgasleitungen (Gas, Öl) mit 0,4 m über Dach, feste Brennstoffe weiter mit 0,4 m über First bzw. 1 m über Dach.
 
 ### Neu in 2.0
 

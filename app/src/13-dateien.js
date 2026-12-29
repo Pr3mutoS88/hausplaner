@@ -98,13 +98,15 @@ const isImg = f => f.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|avi
 const isPdf = f => f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
 const isCsv = f => /\.(csv|txt|tsv)$/i.test(f.name) || f.type === 'text/csv';
 const isProj = f => /\.(hausplan|json)$/i.test(f.name);
+const isCad = f => /\.(dxf|ifc)$/i.test(f.name);
 
 async function handleFiles(files) {
   files = [...files]; if (!files.length) return;
   const proj = files.find(isProj); if (proj) return openProjectText(await proj.text(), null, proj.name);
   for (const f of files.filter(isCsv)) await importCsv(await f.text(), f.name);
+  for (const f of files.filter(isCad)) { const t = await f.text(); if (/\.ifc$/i.test(f.name)) await importIfc(t, f.name); else await importDxf(t, f.name); }
   const media = files.filter(f => isImg(f) || isPdf(f));
-  const other = files.filter(f => !isImg(f) && !isPdf(f) && !isCsv(f) && !isProj(f));
+  const other = files.filter(f => !isImg(f) && !isPdf(f) && !isCsv(f) && !isProj(f) && !isCad(f));
   if (other.length) toast(`Nicht unterstützt: ${other.map(f => f.name).join(', ')}`);
   if (!media.length) return;
   const anyPdf = media.some(isPdf);
@@ -235,9 +237,11 @@ async function saveProject(as) {
 async function newProject() {
   const r = await ask('Neues Projekt', `<label class="f">Name<input name="n" value="Mein Haus" autofocus></label>
     <label class="opt"><input type="radio" name="t" value="empty" checked><span><b>Leer</b> – Grundstück und Haus mit Standardmaßen, keine Räume. Ideal, um einen Plan zu importieren und nachzuzeichnen.</span></label>
-    <label class="opt"><input type="radio" name="t" value="sample"><span><b>Beispielhaus</b> – zweigeschossig mit Keller und allen Anschlüssen.</span></label>`, [['Abbrechen', ''], ['Anlegen', 'ok', 1]]);
+    <label class="opt"><input type="radio" name="t" value="sample"><span><b>Beispielhaus</b> – zweigeschossig mit Keller und allen Anschlüssen.</span></label>
+    ${Object.entries(TEMPLATES).map(([k, t]) => `<label class="opt"><input type="radio" name="t" value="${k}"><span><b>${esc(t.n)}</b> – ${esc(t.d)}</span></label>`).join('')}
+    <p class="note" style="margin:0">Vorlagen enthalten Räume, Zuweg und Terrasse; Elektro wird nach DIN 18015 vorgeschlagen. Alles lässt sich danach ändern.</p>`, [['Abbrechen', ''], ['Anlegen', 'ok', 1]], true);
   if (!r) return;
-  hist = []; S = r.t === 'sample' ? sampleFull() : baseProject(); S.name = r.n || S.name; filePath = null; ui.s = null; ui.sel = null; commit();
+  hist = []; if (TEMPLATES[r.t]) { S = migrate(JSON.parse(JSON.stringify(TEMPLATES[r.t].make()))); suggestElec(allSpaces()); } else S = r.t === 'sample' ? sampleFull() : baseProject(); S.name = r.n && r.n !== 'Mein Haus' ? r.n : TEMPLATES[r.t]?.n || r.n || S.name; filePath = null; ui.s = null; ui.sel = null; commit();
   if (r.t === 'empty') toast('Tipp: Grundriss als PDF oder Bild ins Fenster ziehen.');
 }
 function download(name, data, mime) {

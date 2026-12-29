@@ -1,5 +1,17 @@
 # Änderungen
 
+## 2.2.0 – 2026-12-29
+
+- Fassade: neun Materialien (Putz, Edelputz, Klinker, Holz, Faserzement, Naturstein, Sichtbeton), Obergeschosse auf Wunsch anders, Sockel mit Höhe, Fenster- und Türfarbe, Rollladenkästen und Fensterbänke; Mengen und Richtpreise
+- Dacheindeckung mit Textur: Tondachziegel, Betondachstein, Schiefer, Stehfalz, Gründach, Bitumen
+- Anbauten am Haus: Balkon, Terrassenüberdachung aus Glas, Wintergarten, Vordach, Markise; Rollläden und Anbauten in der Kostenschätzung
+- Hausvorlagen: Stadtvilla, Bungalow, Doppelhaushälfte, Haus am Hang und Winkelhaus (L-Form), jeweils mit Räumen, Zuweg, Terrasse und Elektro-Vorschlag
+- Geführte Einführung beim ersten Start (Hilfe → Einführung) und Übersicht der Tastenkürzel (Taste ? oder F1)
+- Nachweise für den Bauantrag: Flächen nach DIN 277 (BGF, NRF, KGF), Brutto-Rauminhalt, GRZ und GFZ, Abstandsflächen mit Faktor und Mindesttiefe im Lageplan und in 3D mit Prüfung an der Grundstücksgrenze, Stellplatznachweis, Prüfung Barrierefreiheit nach DIN 18040-2
+- Import von DXF (Linien, Polylinien, Bögen; Wandpaare werden zu Wänden mit Dicke, Raumnamen aus Texten) und IFC (Wände, Räume, Fenster und Türen des Hauptgebäudes, Geschosse zuordenbar)
+- Schornstein: Brennwert-Abgasleitungen für Gas und Öl enden 0,4 m über der Dachfläche; der Hinweis auf Firstnähe gilt für alle geneigten Dächer
+- Produktseite mit Hausvarianten
+
 ## 2.1.0 – 2026-12-29
 
 - Automatische Updates für Linux: Das .deb trägt eine signierte Paketquelle ein, neue Versionen kommen über die Aktualisierungsverwaltung bzw. `apt upgrade`. Abschaltbar mit `HAUSPLANER_REPO=nein` in `/etc/default/hausplaner`; beim Entfernen wird die Quelle ausgetragen.

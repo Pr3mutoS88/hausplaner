@@ -12,6 +12,10 @@ function finTex(pat, col, tile = .3) {
   else if (pat === 'fliese') { size = tile * 2; g.strokeStyle = sh(.72, .9); g.lineWidth = 3; for (let i = 0; i <= 2; i++) { g.beginPath(); g.moveTo(i * N / 2, 0); g.lineTo(i * N / 2, N); g.moveTo(0, i * N / 2); g.lineTo(N, i * N / 2); g.stroke(); } for (let j = 0; j < 400; j++) { g.fillStyle = sh(.92 + R() * .12, .25); g.fillRect(R() * N, R() * N, 2, 2); } }
   else if (pat === 'ziegel') { size = 1; const rh = N / 14; for (let i = 0; i < 14; i++) for (let j = -1; j < 5; j++) { g.fillStyle = sh(.8 + R() * .3); g.fillRect(j * N / 4 + (i % 2) * N / 8 + 2, i * rh + 2, N / 4 - 4, rh - 4); } }
   else if (pat === 'paneel') { size = 1.2; for (let i = 0; i < 8; i++) { g.fillStyle = sh(.85 + R() * .25); g.fillRect(i * N / 8, 0, N / 8, N); g.fillStyle = sh(.55, .8); g.fillRect(i * N / 8, 0, 2, N); } }
+  else if (pat === 'dachziegel') { size = 1.2; const rows = 8, cols = 6; for (let i = 0; i < rows; i++) for (let j = 0; j < cols; j++) { const x = j * N / cols, y = i * N / rows; g.fillStyle = sh(.85 + R() * .25); g.beginPath(); g.moveTo(x + 2, y); g.lineTo(x + N / cols - 2, y); g.lineTo(x + N / cols - 2, y + N / rows - 6); g.quadraticCurveTo(x + N / cols / 2, y + N / rows + 4, x + 2, y + N / rows - 6); g.fill(); g.fillStyle = sh(.55, .6); g.fillRect(x, y + N / rows - 3, N / cols, 3); } }
+  else if (pat === 'schiefer') { size = .9; for (let i = 0; i < 10; i++) for (let j = -1; j < 8; j++) { const x = j * 34 + (i % 2) * 17, y = i * 26; g.fillStyle = sh(.8 + R() * .35); g.beginPath(); g.moveTo(x, y); g.lineTo(x + 32, y); g.lineTo(x + 32, y + 18); g.quadraticCurveTo(x + 16, y + 30, x, y + 22); g.fill(); g.strokeStyle = sh(.5, .6); g.stroke(); } }
+  else if (pat === 'stehfalz') { size = 2; for (let i = 0; i < 4; i++) { g.fillStyle = sh(.95 + R() * .08); g.fillRect(i * N / 4, 0, N / 4, N); g.fillStyle = sh(1.35); g.fillRect(i * N / 4, 0, 3, N); g.fillStyle = sh(.6); g.fillRect(i * N / 4 + 3, 0, 2, N); } }
+  else if (pat === 'gruen') { size = 1.5; for (let j = 0; j < 5000; j++) { g.fillStyle = ['#6f8f45', '#8aa35a', '#a7b56a', '#c98aa8', '#d9c36a'][j % 17 === 0 ? 3 + (j % 2) : j % 3]; g.fillRect(R() * N, R() * N, 2 + R() * 3, 2 + R() * 3); } }
   else if (pat === 'muster') { size = .53; g.fillStyle = sh(.82); for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.beginPath(); g.ellipse(i * 64 + 32 + (j % 2) * 32, j * 64 + 32, 12, 22, 0, 0, Math.PI * 2); g.fill(); } }
   else if (pat === 'teppich' || pat === 'kork' || pat === 'putz' || pat === 'beton' || pat === 'kalk' || pat === 'vlies' || pat === 'terrazzo') {
     size = pat === 'beton' ? 2 : 1; const n = pat === 'terrazzo' ? 900 : pat === 'teppich' ? 6000 : 3000;
@@ -35,7 +39,7 @@ function openingsLocal(f) {
   if (isFree()) for (const w of wallsOf(f)) for (const o of wallOps(w)) { const q = pathAt(wallPath(w), o.pos); out.push({ c: q.p, d: q.d, w: o.w, sill: o.sill, h: o.h }); }
   else for (const side of ['front', 'back', 'left', 'right']) for (const o of openings(side, f)) {
     const c = (o.a + o.b) / 2, hor = side === 'front' || side === 'back';
-    out.push({ c: side === 'front' ? [c, T / 2] : side === 'back' ? [c, h.d - T / 2] : side === 'left' ? [T / 2, c] : [h.w - T / 2, c], d: hor ? [1, 0] : [0, 1], w: o.b - o.a, sill: o.y0, h: o.y1 - o.y0 });
+    out.push({ c: side === 'front' ? [c, T / 2] : side === 'back' ? [c, h.d - T / 2] : side === 'left' ? [T / 2, c] : [h.w - T / 2, c], d: hor ? [1, 0] : [0, 1], w: o.b - o.a, sill: o.y0, h: o.y1 - o.y0, garage: !!o.garage });
   }
   for (const it of S.items.filter(i => i.k === 'innentuer' && !i.b && i.f === f)) out.push({ c: [it.x, it.z], d: [Math.cos(it.rot * RAD), Math.sin(it.rot * RAD)], w: it.w, sill: 0, h: 2.01, door: 1 });
   return out;
@@ -185,7 +189,7 @@ function applyStyle(key, { rooms = true, furn = true } = {}) {
 // Deko des Stils in Wohn- und Schlafräume setzen (je Raum höchstens drei Stücke, keine doppelten)
 function decorate(key) {
   const St = STYLES[key]; let n = 0;
-  for (const r of HR().filter(q => ['wohnen', 'schlafen', 'kind', 'arbeit', 'essen'].includes(q.type) && FL().includes(q.f))) {
+  for (const r of HR().filter(q => ['wohnen', 'schlafen', 'kind', 'arbeiten', 'essen'].includes(q.type) && FL().includes(q.f))) {
     const [cx, cz] = roomCenter(r), have = new Set(S.items.filter(i => !i.b && i.f === r.f && roomHas(r, i.x, i.z)).map(i => i.k)), pick = St.deco.filter(k => !have.has(k)).slice(0, r.type === 'wohnen' ? 3 : 2);
     for (const k of pick) { const L = LIB[k]; let x = cx, z = cz;
       if (L.shape === 'pflanze' || L.shape === 'palme' || L.shape === 'vase') { const poly = r.poly || [[r.x, r.z], [r.x + r.w, r.z], [r.x + r.w, r.z + r.d], [r.x, r.z + r.d]], c0 = poly.reduce((m, p) => p[0] + p[1] > m[0] + m[1] ? p : m); x = c0[0] * .8 + cx * .2; z = c0[1] * .8 + cz * .2; }

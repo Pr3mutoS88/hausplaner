@@ -154,12 +154,13 @@ function roomLoads() {
 // Schornsteine: von Kaminöfen und Schornstein-Elementen sowie Pellet- und Gaskessel bis über das Dach
 function chimneys() {
   const h = H(), p = houseRoof(), list = [], ridgeY = p.base + roofRise(p);
-  const top = (lx, lz) => { const ry = roofG(p, lx, lz) ?? p.base, dr = p.roof === 'sattel' ? Math.abs((p.ridge === 'x' ? lz - h.d / 2 : lx - h.w / 2)) : 99; return { y: p.roof === 'flach' ? p.base + 1.3 : Math.max(ridgeY + .4, ry + 1.0), dr }; };
+  // Feste Brennstoffe (1. BImSchV § 19): mindestens 40 cm über First bzw. 1 m über Dachfläche; Brennwert-Abgasleitung: 40 cm über Dachfläche
+  const top = (lx, lz, brennwert) => { const ry = roofG(p, lx, lz) ?? p.base, dr = p.roof === 'flach' ? 0 : Math.max(0, ridgeY - ry) / Math.tan(Math.max(5, h.pitch) * RAD); return { y: p.roof === 'flach' ? p.base + (brennwert ? .7 : 1.3) : brennwert ? ry + .4 : Math.max(ridgeY + .4, ry + 1.0), dr }; };
   for (const it of S.items.filter(i => LIB[i.k]?.flue && !i.b && FL().includes(i.f))) {
     const [bx, bz] = it.k === 'kamin' ? o2w(it, 0, it.d / 2 + .25) : [it.x, it.z], t = top(bx, bz);
     list.push({ name: it.k === 'kamin' ? 'Schornstein ' + it.name : it.name, x: h.x + bx, z: h.z + bz, lx: bx, lz: bz, y0: fy(it.f) + (it.k === 'kamin' ? .9 : 0), f: it.f, top: t.y, dr: t.dr, src: it.k });
   }
-  if (GENS[C().heat]?.flue) { const cel = h.cellar, bx = clamp(C().shaft.x + .9, .4, h.w - .4), bz = clamp(C().shaft.z, .4, h.d - .4), t = top(bx, bz); list.push({ name: C().heat === 'gas' ? 'Abgasleitung Gaskessel' : 'Schornstein Pelletkessel', x: h.x + bx, z: h.z + bz, lx: bx, lz: bz, y0: fy(cel ? -1 : 0) + 1.6, f: cel ? -1 : 0, top: t.y, dr: t.dr, src: C().heat, thin: C().heat === 'gas' }); }
+  if (GENS[C().heat]?.flue) { const cel = h.cellar, bx = clamp(C().shaft.x + .9, .4, h.w - .4), bz = clamp(C().shaft.z, .4, h.d - .4), t = top(bx, bz, C().heat === 'gas' || C().heat === 'oel'); list.push({ name: C().heat === 'gas' ? 'Abgasleitung Gaskessel' : C().heat === 'oel' ? 'Abgasleitung Ölkessel' : 'Schornstein Pelletkessel', x: h.x + bx, z: h.z + bz, lx: bx, lz: bz, y0: fy(cel ? -1 : 0) + 1.6, f: cel ? -1 : 0, top: t.y, dr: t.dr, src: C().heat, thin: C().heat === 'gas' || C().heat === 'oel' }); }
   return list;
 }
 

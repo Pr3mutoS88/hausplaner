@@ -93,6 +93,8 @@ function buildMenu() {
       { type: 'separator' }, { role: 'toggleDevTools', label: 'Entwicklerwerkzeuge' }
     ] },
     { label: 'Hilfe', submenu: [
+      { label: 'Einführung', click: () => send('tour') },
+      { label: 'Tastenkürzel', accelerator: 'F1', click: () => send('shortcuts') },
       { label: 'Produktseite', click: () => shell.openExternal(pkg.homepage) },
       { label: 'Lizenzen Dritter', click: () => send('licenses') },
       { label: 'Nach Updates suchen…', click: () => send('updateCheck') },
