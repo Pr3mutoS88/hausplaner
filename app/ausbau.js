@@ -247,6 +247,8 @@ export const PRICES = [
   ['f_rasen', 'Außenanlagen', 'Rasen (Fertigrasen)', 'm²', 12], ['f_wiese', 'Außenanlagen', 'Blumenwiese', 'm²', 8], ['f_mulch', 'Außenanlagen', 'Rindenmulch-Fläche', 'm²', 15], ['f_splitt', 'Außenanlagen', 'Splittfläche', 'm²', 30],
   ['f_naturstein', 'Außenanlagen', 'Natursteinplatten', 'm²', 140], ['f_wpc', 'Außenanlagen', 'WPC-Deck', 'm²', 130], ['f_sand', 'Außenanlagen', 'Sand-Spielfläche', 'm²', 25],
   ['pflanzen', 'Außenanlagen', 'Pflanzen (Richtpreise Containerware)', '€', 1], ['garten_el', 'Außenanlagen', 'Gartenelemente, Möbel und Bewässerung (Richtpreise)', '€', 1], ['anbau', 'Gebäude', 'Anbauten: Balkon, Überdachung, Wintergarten, Vordach (Richtpreise)', '€', 1], ['rolllaeden', 'Gebäude', 'Rollläden mit Kasten', 'Stück', 480],
+  ['abbruch_wand', 'Umbau', 'Abbruch Wände inkl. Entsorgung', 'm²', 95], ['durchbruch', 'Umbau', 'Wanddurchbruch mit Sturz', 'Stück', 1600], ['zumauern', 'Umbau', 'Öffnung schließen', 'Stück', 700],
+  ['abbruch_bau', 'Umbau', 'Rückbau Anbauten und Nebengebäude', 'm²', 120], ['abbruch_teil', 'Umbau', 'Rückbau sonstiger Bauteile (Pauschale)', 'Stück', 600],
   ['aussenlicht', 'Elektro', 'Außenleuchten (Richtpreise, ohne Leitung)', '€', 1],
   ['teich', 'Außenanlagen', 'Teich mit Folie und Technik', 'm²', 180], ['pool', 'Außenanlagen', 'Pool mit Technik', 'm²', 1100],
   ['z_doppelstab', 'Zäune', 'Doppelstabmattenzaun', 'm', 90], ['z_holz', 'Zäune', 'Holzzaun', 'm', 110], ['z_maschendraht', 'Zäune', 'Maschendrahtzaun', 'm', 40],

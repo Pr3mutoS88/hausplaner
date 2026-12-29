@@ -154,6 +154,9 @@ dialog .lb{width:100%;max-height:60vh;object-fit:contain;background:#000;border-
 #tourBox{position:fixed;z-index:60;max-width:340px;background:var(--panel,#fff);color:inherit;border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.35);padding:14px 16px;border:2px solid #ff5a1f}
 #tourBox h3{margin:2px 0 6px;font-size:16px}#tourBox p{margin:0 0 10px;font-size:14px;line-height:1.45}#tourBox div{display:flex;gap:6px;justify-content:flex-end}#tourBox small{opacity:.7}
 .tourHi{outline:3px solid #ff5a1f !important;outline-offset:2px;border-radius:8px}
+.phrow{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:6px 0}.phrow span{font-size:12px;color:var(--mute);margin-right:4px}.phrow .ph.on{background:var(--phc);border-color:var(--phc);color:#fff}
+.umleg{display:flex;gap:14px;font-size:12.5px;margin:2px 0 8px}.umleg span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--c);margin-right:6px;vertical-align:-2px}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg .on{background:var(--acc,#2a8fc1);color:#fff;border-color:transparent}.umab{display:flex;gap:6px;align-items:center;font-size:13px;margin:3px 0}
 </style>
 </head>
 <body>
@@ -230,6 +233,7 @@ dialog .lb{width:100%;max-height:60vh;object-fit:contain;background:#000;border-
   <details><summary>Anschlüsse, Technik, Regenwasser</summary><div class="pb" id="pConn"></div></details>
   <details id="dEnergy"><summary>Heizung und Energie</summary><div class="pb" id="pEnergy"></div></details>
   <details id="dCost"><summary>Kosten (Schätzung)</summary><div class="pb" id="pCost"></div></details>
+  <details id="dUmbau"><summary>Umbau und Anbau am Bestand</summary><div class="pb" id="pUmbau"></div></details>
   <details id="dNach"><summary>Nachweise für den Bauantrag</summary><div class="pb" id="pNach"></div></details>
   <details id="dBau"><summary>Bauablauf, Tagebuch, Budget</summary><div class="pb" id="pBau"></div></details>
   <details id="dAsb"><summary>Bestand (wie gebaut)</summary><div class="pb" id="pAsb"></div></details>

@@ -28,7 +28,7 @@ function costMeasures() {
   return M;
 }
 const eur = v => Math.round(v).toLocaleString('de-DE') + ' €';
-function tradeCosts() { const cs = costs(S, costMeasures()); if (!tradeOn()) return cs; const rows0 = cs.rows.filter(r => r.u !== '%' && tradeCost(r)), net = rows0.reduce((a, r) => a + r.sum, 0), rows = [...rows0, ...cs.rows.filter(r => r.u === '%').map(r => ({ ...r, p: net, sum: net * r.q / 100 }))], byG = {}; for (const q of rows) byG[q.g] = (byG[q.g] || 0) + q.sum; return { rows, net, total: rows.reduce((a, q) => a + q.sum, 0), byG }; }
+function tradeCosts() { const cs = costs(S, costMeasuresU()); if (!tradeOn()) return cs; const rows0 = cs.rows.filter(r => r.u !== '%' && tradeCost(r)), net = rows0.reduce((a, r) => a + r.sum, 0), rows = [...rows0, ...cs.rows.filter(r => r.u === '%').map(r => ({ ...r, p: net, sum: net * r.q / 100 }))], byG = {}; for (const q of rows) byG[q.g] = (byG[q.g] || 0) + q.sum; return { rows, net, total: rows.reduce((a, q) => a + q.sum, 0), byG }; }
 function costTable(cs, compact) {
   const groups = [...new Set(cs.rows.map(r => r.g))];
   return `<table class="qty kv">${groups.map(g => `<tr class="grp"><th colspan="${compact ? 2 : 4}">${esc(g)}</th><th style="text-align:right">${eur(cs.byG[g])}</th></tr>${compact ? '' : cs.rows.filter(r => r.g === g).map(r => `<tr><td>${esc(r.n)}</td><td style="text-align:right">${r.u === '%' ? '' : fmt(r.q, r.u === 'Stk' ? 0 : 1)}</td><td>${r.u === '%' ? fmt(r.q, 0) + ' %' : r.u}</td><td style="text-align:right">${r.u === '%' ? '' : eur(r.p)}</td><td style="text-align:right">${eur(r.sum)}</td></tr>`).join('')}`).join('')}

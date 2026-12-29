@@ -63,7 +63,7 @@ function renderHaus() {
     ${[['off', 'Versatz m'], ['w', 'Breite m'], ['d', 'Tiefe m']].map(([k, l]) => `<label class="f">${l}<input type="number" step=".25" data-q="${k}" value="${q[k]}"></label>`).join('')}
     <label class="f">Geschosse<select data-q="floors">${[1, 2, 3].filter(n => n <= h.floors).map(n => `<option ${q.floors === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
     <label class="f">Dach<select data-q="roof">${[['flach', 'Flach'], ['pult', 'Pult'], ['sattel', 'Sattel']].map(([k, l]) => `<option value="${k}" ${q.roof === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-    <label class="f">Neigung °<input type="number" step="1" data-q="pitch" value="${q.pitch}"></label><label class="f">First<select data-q="ridge"><option value="x">quer</option><option value="z" ${q.ridge === 'z' ? 'selected' : ''}>längs</option></select></label></div></div>`).join('')}
+    <label class="f">Neigung °<input type="number" step="1" data-q="pitch" value="${q.pitch}"></label><label class="f">First<select data-q="ridge"><option value="x">quer</option><option value="z" ${q.ridge === 'z' ? 'selected' : ''}>längs</option></select></label></div>${phaseBtns('wings', q)}</div>`).join('')}
   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn" id="wgL">+ L-Form</button><button class="btn" id="wgU">+ U-Form</button><button class="btn" id="wgT">+ T-Form</button><button class="btn" id="wgAdd">+ Flügel</button></div>
   <p class="note" style="margin:0">Versatz = Lage entlang der Hausseite ab linker bzw. vorderer Ecke. Räume im Flügel zeichnest du im selben Geschoss wie im Haus; eine Innentür auf der Hauswand wird zum Durchgang.</p>${isFree() ? '-->' : ''}
   ${facadeCard()}
@@ -195,8 +195,8 @@ function removeSel() {
   ui.selObj = null; commit();
 }
 function dupObj(o) {
-  push(); const c = { ...structuredClone(o), id: uid('o'), name: o.name + ' (Kopie)', x: o.x + 1, z: o.z + 1 };
-  S.objects.push(c); S.rooms.filter(r => r.b === o.id).forEach(r => S.rooms.push({ ...r, id: uid('r'), b: c.id })); ui.selObj = c.id; commit();
+  push(); const c = { ...structuredClone(o), id: uid('o'), name: o.name + ' (Kopie)', x: o.x + 1, z: o.z + 1, ph: undefined };
+  S.objects.push(c); S.rooms.filter(r => r.b === o.id).forEach(r => S.rooms.push({ ...r, id: uid('r'), b: c.id, ph: undefined })); ui.selObj = c.id; commit();
 }
 function focusSite(id) { ui.selObj = id; ui.site = true; ui.bld = null; ui.tool = 'select'; setMode('grundriss'); renderSite(); view.scrollIntoView({ block: 'nearest' }); }
 function renderSite() {
@@ -218,7 +218,7 @@ function renderSite() {
       if (K.g === 'flaeche') body += `<label class="f">Belag<select data-o="mat">${optsOf(Object.entries(SURFACES).map(([k, v]) => [k, v[0]]), o.mat)}</select></label>`;
       if (K.can) body += `<div class="h3">Anschlüsse vom Haupthaus</div><div style="display:flex;flex-wrap:wrap;gap:4px 14px">${K.can.map(m => `<label class="ck"><input type="checkbox" data-c="${m}" ${o.conn?.[m] ? 'checked' : ''}> ${CONN_N[m]}</label>`).join('')}</div>`;
       if (K.rooms) body += `<p class="note" style="margin:0">Räume: im Grundriss oben links „${esc(o.name)}“ wählen und mit „Raum zeichnen“ aufteilen, oder unter „Räume“.</p>`;
-      body += `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" data-a="site">Im Lageplan</button><button class="sm" data-a="dup">Kopieren</button>${K.rooms ? '<button class="sm" data-a="rooms">Räume</button>' : ''}</div>`;
+      body += phaseBtns('objects', o) + `<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" data-a="site">Im Lageplan</button><button class="sm" data-a="dup">Kopieren</button>${K.rooms ? '<button class="sm" data-a="rooms">Räume</button>' : ''}</div>`;
     }
     return `<div class="obj ${on ? 'on' : ''}" data-oid="${esc(o.id)}"><div class="top"><input type="text" data-o="name" value="${esc(o.name)}" aria-label="Name"><small>${K.n}</small><button class="x" data-a="del" aria-label="Löschen">×</button></div>${body}</div>`;
   };
@@ -228,7 +228,7 @@ function renderSite() {
     if (on) body = `<div class="g2"><label class="f">Art<select data-f="t">${optsOf(Object.entries(FENCES).map(([k, v]) => [k, v.n]), f.t)}</select></label><label class="f">Höhe m<input type="number" step=".1" data-f="h" value="${f.h}"></label></div>
       <label class="ck"><input type="checkbox" data-f="closed" ${f.closed ? 'checked' : ''}> geschlossen (rundherum)</label>
       ${(f.gates || []).map((g, j) => `<div class="top" style="display:flex;gap:6px;align-items:center"><select data-g="${j}" data-gk="k" aria-label="Torart">${optsOf(Object.entries(GATES).map(([k, v]) => [k, v[0]]), g.k)}</select><input type="number" step=".1" data-g="${j}" data-gk="w" value="${g.w}" aria-label="Torbreite" style="width:80px"><small>m</small><button class="x" data-gdel="${j}" aria-label="Tor entfernen">×</button></div>`).join('')}
-      <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" data-a="gate">Tor setzen</button><button class="sm" data-a="site">Im Lageplan</button></div>`;
+      ${phaseBtns('fences', f)}<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sm" data-a="gate">Tor setzen</button><button class="sm" data-a="site">Im Lageplan</button></div>`;
     return `<div class="obj ${on ? 'on' : ''}" data-oid="${esc(f.id)}" data-fence="1"><div class="top"><b style="flex:1;font-size:14px">${FENCES[f.t].n} ${i + 1}</b><small>${fmt(L, 1)} m · ${f.gates?.length || 0} Tor(e)</small><button class="x" data-a="del" aria-label="Löschen">×</button></div>${body}</div>`;
   };
   const q = quants();

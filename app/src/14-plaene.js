@@ -175,8 +175,8 @@ function allSheets() {
   const sheets0 = allSheets0(); for (const sh of sheets0) if (!sh.sec) sh.prims = sh.prims.filter(keep); return sheets0;
 }
 function allSheets0() {
-  const fl = FL(), sheets = [{ title: 'Lageplan', prims: sitePrims() }];
-  fl.forEach(f => sheets.push({ title: 'Grundriss ' + fname(f), prims: floorPrims(f) }));
+  const fl = FL(), sheets = [{ title: 'Lageplan', prims: [...sitePrims(), ...umbauPrims('site')] }];
+  fl.forEach(f => sheets.push({ title: 'Grundriss ' + fname(f), prims: [...floorPrims(f), ...umbauPrims(f)] }));
   S.objects.filter(o => KINDS[o.k].rooms || KINDS[o.k].g === 'bau' && o.k !== 'carport').forEach(o => sheets.push({ title: 'Grundriss ' + o.name, prims: floorPrims(0, o) }));
   const h = H(), sA = sectionFor('x', null, true), sB = sectionFor('z', h.z + h.d / 2, false);
   sheets.push({ title: sA.title, prims: sectionPrims(sA), sec: sA }, { title: sB.title, prims: sectionPrims(sB), sec: sB });

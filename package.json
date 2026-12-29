@@ -1,7 +1,7 @@
 {
   "name": "hausplaner",
   "productName": "Hausplaner 3D",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "3D-Planer für Haus, Grundstück und Räume mit Schnitten und Hausanschlüssen (Strom, Wasser, Gas, Telekom, Abwasser, Regenwasser, Heizung).",
   "private": true,
   "license": "UNLICENSED",
